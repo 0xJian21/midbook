@@ -60,6 +60,9 @@ test("explains the drifted group with the llm result", async ({ page }) => {
     liqAlert: true,
     thresholds: { driftPct: 2, liqDistancePct: 25 },
   })
+  expect(input.netPnl.lendingYieldUsd).toEqual({ value: null, status: "not available" })
+  expect(input.netPnl.netPnlUsd.value).toBeNull()
+  expect(input.account).toMatchObject({ accountValueUsd: 98765.43, marginUsedUsd: 11111.11 })
   expect(input.driftPct).toBeCloseTo(30)
   expect(input.liqDistancePct).toBeCloseTo(10)
   expect(bodies[0]).not.toMatch(/key|sk-|bearer|OPENROUTER/i)
