@@ -43,6 +43,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/hcs/service.test.ts, server/hcs/config.test.ts | Claude Code | M8: Vitest tests for the audit service and topic config, mock client and mock fetch (written first). |
 | server/hcs/config.ts, server/hcs/mirror.ts, server/hcs/service.ts | Claude Code | M8: topic id resolution, mirror-node reader with untrusted-message validation, audit service with post cap and fixed error set. |
 | server/hcs/sdk-client.ts, server/hcs/sdk-client.test.ts | Claude Code | M8: lazy `@hashgraph/sdk` testnet client (submit message, create topic); tests cover env errors only, never real keys. |
+| server/hcs/vite-plugin.test.ts | Claude Code | M8: Vitest tests for the `/api/audit` request handler (written first). |
 | hcs.config.json | Claude Code | M8: public testnet topic id config (null until the operator creates the topic). |
 | server/hcs/tripwire.test.ts | Claude Code | M8: fails if `src/` imports the SDK, `server/` or `scripts/`, or mentions the Hedera key. |
 | vite.config.ts, tsconfig.node.json | Claude Code | M8: vitest also picks up `server/` and `scripts/` tests; typecheck covers them. |
