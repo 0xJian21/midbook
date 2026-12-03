@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import type { DataSource } from "@/lib/demo"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import {
   formatPrice,
@@ -51,7 +52,15 @@ async function requestExplanation(
 
 type Account = Parameters<typeof buildExplainInput>[1]
 
-export function HedgeGroups({ groups, account }: { groups: HedgeGroup[]; account: Account }) {
+export function HedgeGroups({
+  groups,
+  account,
+  source,
+}: {
+  groups: HedgeGroup[]
+  account: Account
+  source: DataSource
+}) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
   const controller = useRef<AbortController | null>(null)
 
@@ -117,7 +126,7 @@ export function HedgeGroups({ groups, account }: { groups: HedgeGroup[]; account
           {LIQ_ABSURD_NOTE}
         </p>
       )}
-      {explain && <ExplainPanel state={explain} />}
+      {explain && <ExplainPanel state={explain} source={source} />}
 
       {ungrouped.length > 0 && (
         <div className="space-y-2">
