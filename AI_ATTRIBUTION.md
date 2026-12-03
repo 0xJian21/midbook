@@ -49,6 +49,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | scripts/hcs-post.ts, scripts/hcs-post.test.ts | Claude Code | M8: posts one `group_detected` event from CLI flags; tests cover flag parsing only. Not run by the agent. |
 | package.json | Claude Code | M8: `hcs:create-topic` and `hcs:post` scripts. |
 | e2e/audit.spec.ts, e2e/fixtures/mock-audit.ts | Claude Code | M8: Playwright tests for the audit log panel with `page.route` mocks of `/api/audit` (written first); invented fixture data. |
+| src/AuditLog.tsx, src/lib/audit/fixtures.ts, src/Console.tsx | Claude Code | M8: read-only audit log panel in the console (Live / Demo data, HashScan links, unavailable alert); demo fixture events with invented values. |
 | hcs.config.json | Claude Code | M8: public testnet topic id config (null until the operator creates the topic). |
 | server/hcs/tripwire.test.ts | Claude Code | M8: fails if `src/` imports the SDK, `server/` or `scripts/`, or mentions the Hedera key. |
 | vite.config.ts, tsconfig.node.json | Claude Code | M8: vitest also picks up `server/` and `scripts/` tests; typecheck covers them. |

@@ -65,7 +65,9 @@ test("the panel is read-only: no post button and no POST request", async ({ page
   await page.goto("/app")
   await expect(page.getByRole("region", { name: "Audit log" }).getByTestId("audit-event-12")).toBeVisible()
   await expect(page.getByRole("button", { name: /post|submit|send/i })).toHaveCount(0)
-  expect(methods).toEqual(["GET"])
+  // StrictMode runs the effect twice in dev, so only the method matters.
+  expect(methods.length).toBeGreaterThan(0)
+  expect(methods.filter((m) => m !== "GET")).toEqual([])
 })
 
 test("page load makes no request to Hedera, HashScan or Hashgraph hosts", async ({ page }) => {

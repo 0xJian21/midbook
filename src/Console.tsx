@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { AuditLog } from "@/AuditLog"
 import { HedgeGroups } from "@/HedgeGroups"
 import { formatPrice, formatUsd, groupLegs } from "@/lib/hedge"
 import {
@@ -88,6 +89,7 @@ export function Console() {
         ) : (
           <PortfolioView p={current.portfolio} />
         )}
+        <AuditLog />
       </main>
     </div>
   )
