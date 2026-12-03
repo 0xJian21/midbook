@@ -15,6 +15,8 @@ Given an address, fetch from the public HL info API (no keys): spot balances, pe
 
 ### M2 Hedge-group view
 Group spot + perp by symbol. Show drift %, funding (current, annualized, cumulative), liquidation distance, with threshold badges.
+- Status: implemented on branch `m2-hedge-groups`; awaiting review and merge, not yet accepted.
+- Decisions: cumulative funding uses the position's `cumFunding.sinceOpen` from `clearinghouseState` (shown as received = minus the value) instead of `userFunding`, which needs an open time we do not have and could only be approximated by a window. Spot balances carry no price, so spot notional is spot total times the perp mark of the underlying (an approximation).
 - Accept: unit tests on the formulas from SPEC with fixed inputs; a Playwright check that a hedged group and a drifted group render the right values and badges.
 
 ### M3 Explain
