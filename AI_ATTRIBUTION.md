@@ -25,6 +25,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/App.tsx | Claude Code | M1: console moved to `src/Console.tsx`; landing unchanged. |
 | src/components/ui/input.tsx, button.tsx, table.tsx, alert.tsx | Claude Code | M1: added with `shadcn add` (radix-nova). |
 | e2e/portfolio.spec.ts, e2e/fixtures/portfolio.ts | Claude Code | M1: Playwright tests with `page.route` mocks of the HL info API; fixtures are invented values. |
+| e2e/fixtures/mock-info.ts | Claude Code | M2: shared `page.route` mock for the info API, moved out of portfolio.spec.ts. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
 | docs/PLAN.md | Claude Code | M1 status line. |
