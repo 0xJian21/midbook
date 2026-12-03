@@ -39,11 +39,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
 | docs/prompts/m12-landing.md | Claude Code | M12 part 1 (landing page) prompt, verbatim. |
 | src/Landing.tsx | Claude Code | M12 part 1: landing page at `/` (hero, problem, flow, security). Dark theme via the `dark` class on its root. |
-| src/App.tsx | Cursor cloud agent | Placeholder `/` landing and `/app` console shell. |
-| src/App.tsx | Claude Code | M1: console moved to `src/Console.tsx`; landing unchanged. |
-| src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
 | e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844. |
-| README.md, CLAUDE.md | Cursor cloud agent | M0 status line, and CLAUDE commands set to `dev`, `build`, `typecheck`, `lint`, `test`. |
+| src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
 | README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M12 part 1: landing status and the placeholder wording. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
