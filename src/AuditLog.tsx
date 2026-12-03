@@ -3,7 +3,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import type { AuditEvent } from "@/lib/audit/audit"
 import {
-  hashscanMessageUrl,
   hashscanTopicUrl,
   type AuditListItem,
   type AuditResponse,
@@ -114,14 +113,17 @@ function Events({ data }: { data: AuditResponse }) {
               <Badge variant="secondary">{LABELS[item.envelope.event.type]}</Badge>
               <span>{summary(item.envelope.event)}</span>
               <span className="text-muted-foreground">#{item.sequenceNumber}</span>
+              {item.consensusTimestamp && (
+                <span className="text-muted-foreground">consensus {item.consensusTimestamp}</span>
+              )}
               {topicId && (
                 <a
-                  href={hashscanMessageUrl(topicId, item.sequenceNumber)}
+                  href={hashscanTopicUrl(topicId)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline"
                 >
-                  HashScan
+                  HashScan topic
                 </a>
               )}
             </li>

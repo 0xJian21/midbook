@@ -2,7 +2,7 @@
 // Usage: pnpm hcs:post --address 0x… --underlying HYPE --spot 1000 --perp 990
 import { parseArgs } from "node:util"
 import type { AuditEvent } from "../src/lib/audit/audit.ts"
-import { hashscanMessageUrl } from "../src/lib/audit/client.ts"
+import { hashscanTopicUrl } from "../src/lib/audit/client.ts"
 import { readConfigTopicId, resolveTopicId } from "../server/hcs/config.ts"
 import { createSdkClient } from "../server/hcs/sdk-client.ts"
 import { createAuditService } from "../server/hcs/service.ts"
@@ -51,7 +51,7 @@ async function main() {
       return
     }
     console.log(`Posted to testnet topic ${result.topicId}, sequence ${result.sequenceNumber}`)
-    console.log(hashscanMessageUrl(result.topicId, result.sequenceNumber))
+    console.log(hashscanTopicUrl(result.topicId))
   } finally {
     client.close()
   }

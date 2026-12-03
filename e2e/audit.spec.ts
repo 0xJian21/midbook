@@ -21,11 +21,18 @@ test("live topic: badges, topic link and per-message links", async ({ page }) =>
   const newest = panel.getByTestId("audit-event-12")
   await expect(newest).toContainText("Drift alert")
   await expect(newest).toContainText("ETH drift -3.50%")
-  await expect(newest.getByRole("link")).toHaveAttribute("href", `${TOPIC_URL}/message/12`)
-  await expect(panel.getByTestId("audit-event-11").getByRole("link")).toHaveAttribute(
-    "href",
-    `${TOPIC_URL}/message/11`,
-  )
+  // Per-message HashScan pages 404, so every link is the topic page; the entry is identified by text.
+  await expect(newest.getByRole("link")).toHaveAttribute("href", TOPIC_URL)
+  await expect(newest).toContainText("#12")
+  await expect(newest).toContainText("consensus 1764928800.000000001")
+  await expect(panel.getByTestId("audit-event-11").getByRole("link")).toHaveAttribute("href", TOPIC_URL)
+  await expect(panel.getByTestId("audit-event-11")).toContainText("consensus 1764928700.000000001")
+  const hrefs = await panel.getByRole("link").evaluateAll((els) => els.map((a) => a.getAttribute("href")))
+  expect(hrefs.length).toBeGreaterThan(0)
+  for (const href of hrefs) {
+    expect(href).toBe(TOPIC_URL)
+    expect(href).not.toContain("/message/")
+  }
   const rows = panel.getByTestId(/^audit-event-/)
   await expect(rows.first()).toHaveAttribute("data-testid", "audit-event-12")
 })

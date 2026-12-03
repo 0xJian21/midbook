@@ -23,5 +23,5 @@ export type AuditResponse = {
 }
 
 export const hashscanTopicUrl = (topicId: string) => `https://hashscan.io/testnet/topic/${topicId}`
-export const hashscanMessageUrl = (topicId: string, sequenceNumber: number) =>
-  `${hashscanTopicUrl(topicId)}/message/${sequenceNumber}`
+// HashScan's per-message page 404s for testnet topics in a real browser, so every link points at the
+// topic page. Entries stay identifiable by the sequence number and consensus timestamp shown as text.
