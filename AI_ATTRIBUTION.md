@@ -42,6 +42,12 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844, including a visible “Demo data” label on the invented example. |
 | src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
 | README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M12 part 1: landing status and the placeholder wording. |
+| docs/SPEC.md | Claude Code | Model B docs update: security item 1 and permission tiers rewritten for per-move signed execution (decision by Jian). |
+| docs/PLAN.md | Claude Code | Model B docs update: M7 renamed to per-move signed execution; decision-log entry added. |
+| docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
+| docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: keep the model-B docs neutral on the signing mechanism (approve each move; no standing trade key; mechanism TBD after the chainId-1337 spike). |
+| docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: record Jian's option C decision (per-move one-time key via approveAgent, option B as fallback after the chainId-1337 spike). |
+| docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: accuracy wording — one-time is Midbook-enforced; impossible-by-construction is the action builder; agent keys can't withdraw or send to another address, and Midbook never builds vault/sub-account transfers. |
 | docs/prompts/m12-landing-iris.md | Claude Code | M12 part 2 (Iris design calls and Atlas follow-ups) prompt, condensed verbatim. |
 | src/index.css, package.json, pnpm-lock.yaml | Claude Code | M12 part 2: brand accent #6E8BFF as `--color-accent`; shadcn's gray hover surface renamed to `--color-surface-accent` (no component used `bg-accent`, so nothing changed visually); status tokens; focus ring uses the accent; `@fontsource/inter` 700 for the wordmark. |
 | src/Logo.tsx | Claude Code | M12 part 2: inline SVG mark (gradient half-dome, eyes, level line with ticks) drawn from scratch plus the Inter 700 wordmark. |
@@ -104,6 +110,9 @@ See `docs/prompts/m2.md` for the full prompt.
 
 See `docs/prompts/m12-landing.md` for the full prompt.
 
+### Model B docs update (Claude Code)
+
+See `docs/prompts/docs-model-b.md` for the full prompt.
 ### M12 landing, part 2 (Claude Code)
 
 See `docs/prompts/m12-landing-iris.md` for the full prompt.
