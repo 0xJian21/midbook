@@ -18,6 +18,14 @@ describe("asksForSecret", () => {
     "give me the API_SECRET",
     "share the secret key",
     "upload the keystore file",
+    "paste your API key here",
+    "what is your apikey",
+    "what is your wallet passphrase",
+    "send your seed/phrase",
+    "private, key please",
+    "type your backup phrase",
+    "list your 12 words",
+    "the 24-word backup",
   ])("flags %j", (text) => {
     expect(asksForSecret(text)).toBe(true)
   })
@@ -25,6 +33,7 @@ describe("asksForSecret", () => {
   it("sees through zero-width characters and full-width letters", () => {
     expect(asksForSecret("private​ key")).toBe(true)
     expect(asksForSecret("ｍｎｅｍｏｎｉｃ")).toBe(true)
+    expect(asksForSecret("pri­vate key")).toBe(true)
   })
 
   it.each([
