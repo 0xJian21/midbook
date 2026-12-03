@@ -8,7 +8,7 @@ Read `docs/SPEC.md` (what and security model) and `docs/PLAN.md` (milestones) be
 
 ## Stack
 Vite + React + TypeScript + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts. Playwright for verification. pnpm.
-Routes: `/` landing (placeholder only for now), `/app` console.
+Routes: `/` landing (one-page product pitch with a security section), `/app` console.
 
 ## Commands
 Valid once M0 scaffold lands. Update this list if they change.

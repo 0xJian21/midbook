@@ -57,6 +57,7 @@ MCP server exposing read and explain tools (and draft, no execute); x402 payment
 
 ### M12 Landing + brand
 Real landing at `/`, name/logo, demo video, "keys and quantum" note, README polish.
+- Status: part 1 (the landing page only) implemented on branch `m12-landing`; the demo video and the keys/quantum note are not in this PR; awaiting review and merge, not yet accepted.
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
 
 ## Day targets
