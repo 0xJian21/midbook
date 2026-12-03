@@ -129,8 +129,10 @@ export default function Landing() {
         <section id="security" data-testid="security" className="space-y-4">
           <h2 className="text-xl font-semibold">Security</h2>
           <p className="max-w-2xl text-muted-foreground">
-            Midbook is built so that a bug or a hostile message cannot move
-            your funds.
+            Today Midbook is read-only and holds no keys. Once trading lands, it
+            is designed so that a bug or a hostile message has no way to
+            withdraw or transfer your funds. Approved trades can still open or
+            close hedges, within the caps below.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {security.map((s) => (
