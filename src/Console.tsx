@@ -68,11 +68,11 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
 
   return (
     <div className="flex min-h-svh">
-      <aside className="flex w-56 items-start gap-2 border-r p-4">
+      <aside className="hidden w-56 items-start gap-2 border-r p-4 md:flex">
         <PanelLeft aria-hidden="true" className="mt-1 size-4" />
         <span>Sidebar</span>
       </aside>
-      <main className="flex-1 space-y-6 p-6">
+      <main className="min-w-0 flex-1 space-y-6 p-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-medium">Portfolio</h1>
           {view && !isEmpty && (
