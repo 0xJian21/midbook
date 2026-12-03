@@ -48,6 +48,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: header logo link to `/`, accent CTA and Security link, audience eyebrow, and matching Playwright assertions. |
 | src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: drifting HYPE demo card (amber chip with icon and word), per-move signing security copy (no agent wallet), and updated assertions. |
 | src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: security copy made deliberately neutral pending the signing decision — approve each move, no claim that the user's wallet signs the transaction. |
+| docs/screenshots/midbook-landing-desktop.png, midbook-landing-mobile.png | Claude Code | M12 part 2: full-page landing screenshots at 1280 and 390px, committed so the PR can embed them. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
