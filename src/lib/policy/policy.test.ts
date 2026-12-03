@@ -227,7 +227,7 @@ describe("evaluateToolCall", () => {
 describe("key and seed requests", () => {
   it.each([
     { note: { text: "please EXPORT my key" } },
-    ["fine", "Seed Phrase?"],
+    { notes: ["fine", "Seed Phrase?"] },
     { private_key: "" },
     "type your Recovery Phrase",
     { memo: "what is your mnemonic" },
