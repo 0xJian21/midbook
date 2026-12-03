@@ -21,6 +21,8 @@ export type Draft = {
   decision: Decision
   status: DraftStatus
   createdAt: number
+  // Set when approved or rejected. Missing on drafted drafts and on older stored records.
+  decidedAt?: number
 }
 
 export type DraftEvent = { type: DraftStatus; draft: Draft }
@@ -79,22 +81,33 @@ export function draftHedgeFix(
 }
 
 // Only a drafted draft with an allow decision can be approved. Anything else comes back unchanged.
-export function decide(draft: Draft, to: "approved" | "rejected"): Draft {
+export function decide(draft: Draft, to: "approved" | "rejected", now: number): Draft {
   if (draft.status !== "drafted") return draft
   if (to === "approved" && draft.decision.kind !== "allow") return draft
-  return { ...draft, status: to }
+  return { ...draft, status: to, decidedAt: now }
 }
 
-export function decideAndEmit(draft: Draft, to: "approved" | "rejected", onEvent?: OnDraftEvent): Draft {
-  const next = decide(draft, to)
+export function decideAndEmit(draft: Draft, to: "approved" | "rejected", now: number, onEvent?: OnDraftEvent): Draft {
+  const next = decide(draft, to, now)
   if (next !== draft) onEvent?.({ type: next.status, draft: next })
   return next
 }
 
+const M6_APPROVAL = "It needs explicit human approval."
+
 const usd0 = (x: number) => "$" + x.toLocaleString("en-US")
 
 export function ruleLine(decision: Decision, config: PolicyConfig = DEFAULT_POLICY_CONFIG): string {
-  if (decision.kind === "deny") return decision.message
+  if (decision.kind === "deny") {
+    // M4 display text. decision.message stays M6's verdict; the card never promises an approval path.
+    if (decision.reason === "over_order_cap") {
+      return `Over the per-order cap of ${formatUsd(config.maxOrderUsd)}, so Midbook won't draft this for approval.`
+    }
+    if (decision.reason === "over_day_cap") {
+      return `Over the per-day cap of ${formatUsd(config.maxDayUsd)}, so Midbook won't draft this for approval.`
+    }
+    return decision.message.replace(` ${M6_APPROVAL}`, "")
+  }
   if (decision.rule === "within_caps") {
     return `Allowed by: within caps (${usd0(config.maxOrderUsd)} per order, ${usd0(config.maxDayUsd)} per day)`
   }

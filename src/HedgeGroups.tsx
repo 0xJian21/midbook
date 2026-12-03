@@ -100,7 +100,7 @@ export function HedgeGroups({
   }
 
   function decideDraft(draft: Draft, to: "approved" | "rejected") {
-    commit({ ...drafts, [draft.underlying]: decideAndEmit(draft, to, onDraftEvent) })
+    commit({ ...drafts, [draft.underlying]: decideAndEmit(draft, to, Date.now(), onDraftEvent) })
   }
 
   const hedged = groups.filter((g) => g.hedged)

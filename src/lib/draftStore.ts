@@ -30,6 +30,7 @@ function isStoredDraft(x: unknown): x is Draft {
     isNum(x.driftBefore) &&
     isNum(x.driftAfter) &&
     isNum(x.createdAt) &&
+    (x.decidedAt === undefined || isNum(x.decidedAt)) &&
     isDecision(x.decision) &&
     // A denied draft can never have been approved.
     !(x.status === "approved" && isRecord(x.decision) && x.decision.kind === "deny")

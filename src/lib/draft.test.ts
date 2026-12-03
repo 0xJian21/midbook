@@ -47,6 +47,8 @@ const under = () => group({ spot: "10", short: "7", mark: 3000, szDecimals: 4 })
 // Small: spot 0.1, short 0.07 at $3000: sell 0.03 ETH = $90, inside the caps.
 const small = () => group({ spot: "0.1", short: "0.07", mark: 3000, szDecimals: 4 })
 
+const T2 = Date.UTC(2026, 11, 4, 13)
+
 describe("draftHedgeFix size and side", () => {
   it("sells the missing perp size when under-hedged, and drift after is about 0", () => {
     const d = draftOf(under())
@@ -145,13 +147,13 @@ describe("draftHedgeFix policy", () => {
     const d = draftHedgeFix(small(), config, undefined, NOW)!
     expect(ruleLine(d.decision, config)).toBe("Allowed by: within caps ($1,500 per order, $10,000 per day)")
   })
-  it("denies over the per-order cap with M6's message", () => {
+  it("denies over the per-order cap and keeps M6's message", () => {
     const d = draftOf(under())
     expect(d.decision.kind).toBe("deny")
     if (d.decision.kind === "deny") {
       expect(d.decision.reason).toBe("over_order_cap")
       expect(d.decision.message).toMatch(/^No action taken: /)
-      expect(ruleLine(d.decision)).toBe(d.decision.message)
+      expect(ruleLine(d.decision)).toBe("Over the per-order cap of $500.00, so Midbook won't draft this for approval.")
     }
   })
   it("denies over the day cap when the state already holds $1,800", () => {
@@ -174,31 +176,58 @@ describe("draftHedgeFix policy", () => {
   })
 })
 
+describe("ruleLine for other denies", () => {
+  it("frames the day cap with the config value and no approval promise", () => {
+    const state: PolicyState = { day: "2026-12-04", dayNotionalUsd: 1800, frozen: false }
+    const d = draftOf(group({ spot: "0.2", short: "0.1", mark: 3000, szDecimals: 4 }), state)
+    expect(ruleLine(d.decision)).toBe("Over the per-day cap of $2,000.00, so Midbook won't draft this for approval.")
+  })
+  it("strips the approval sentence from other denies", () => {
+    const d = draftOf(group({ coin: "DOGE", spot: "100", short: "50", mark: 0.2 }))
+    expect(d.decision.kind === "deny" && d.decision.message).toContain("explicit human approval")
+    expect(ruleLine(d.decision)).not.toContain("explicit human approval")
+    expect(ruleLine(d.decision)).toMatch(/^No action taken: /)
+  })
+})
+
+describe("decidedAt", () => {
+  it("is set on a real decision and absent otherwise", () => {
+    const d = draftOf(small())
+    expect(d).not.toHaveProperty("decidedAt")
+    expect(decide(d, "approved", T2).decidedAt).toBe(T2)
+    expect(decide(d, "rejected", T2).decidedAt).toBe(T2)
+    const denied = draftOf(under())
+    expect(decide(denied, "approved", T2)).toBe(denied)
+    const done = decide(d, "approved", T2)
+    expect(decide(done, "rejected", T2 + 1)).toBe(done)
+  })
+})
+
 describe("decide", () => {
   it("approves a drafted, allowed draft", () => {
-    expect(decide(draftOf(small()), "approved").status).toBe("approved")
+    expect(decide(draftOf(small()), "approved", T2).status).toBe("approved")
   })
   it("rejects a drafted draft, allowed or denied", () => {
-    expect(decide(draftOf(small()), "rejected").status).toBe("rejected")
-    expect(decide(draftOf(under()), "rejected").status).toBe("rejected")
+    expect(decide(draftOf(small()), "rejected", T2).status).toBe("rejected")
+    expect(decide(draftOf(under()), "rejected", T2).status).toBe("rejected")
   })
   it("never approves a denied draft", () => {
     const d = draftOf(under())
-    expect(decide(d, "approved")).toBe(d)
-    expect(decide(d, "approved").status).toBe("drafted")
+    expect(decide(d, "approved", T2)).toBe(d)
+    expect(decide(d, "approved", T2).status).toBe("drafted")
   })
   it("leaves approved and rejected drafts alone", () => {
-    const approved = decide(draftOf(small()), "approved")
-    const rejected = decide(draftOf(small()), "rejected")
+    const approved = decide(draftOf(small()), "approved", T2)
+    const rejected = decide(draftOf(small()), "rejected", T2)
     for (const next of ["approved", "rejected"] as const) {
-      expect(decide(approved, next)).toBe(approved)
-      expect(decide(rejected, next)).toBe(rejected)
+      expect(decide(approved, next, T2)).toBe(approved)
+      expect(decide(rejected, next, T2)).toBe(rejected)
     }
   })
   it("does not mutate its input", () => {
     const d = Object.freeze(draftOf(small()))
     const copy = structuredClone(d)
-    const next = decide(d, "approved")
+    const next = decide(d, "approved", T2)
     expect(d).toEqual(copy)
     expect(next).not.toBe(d)
   })
@@ -223,17 +252,17 @@ describe("describeDraft", () => {
 describe("decideAndEmit (the M8 hook point)", () => {
   it("emits one event when the decision changes the draft", () => {
     const events: DraftEvent[] = []
-    const next = decideAndEmit(draftOf(small()), "approved", (e) => events.push(e))
+    const next = decideAndEmit(draftOf(small()), "approved", T2, (e) => events.push(e))
     expect(events).toEqual([{ type: "approved", draft: next }])
   })
   it("emits nothing when the draft is unchanged", () => {
     const onEvent = vi.fn()
-    decideAndEmit(draftOf(under()), "approved", onEvent)
-    decideAndEmit(decide(draftOf(small()), "rejected"), "approved", onEvent)
+    decideAndEmit(draftOf(under()), "approved", T2, onEvent)
+    decideAndEmit(decide(draftOf(small()), "rejected", T2), "approved", T2, onEvent)
     expect(onEvent).not.toHaveBeenCalled()
   })
   it("works with no handler", () => {
-    expect(decideAndEmit(draftOf(small()), "rejected").status).toBe("rejected")
+    expect(decideAndEmit(draftOf(small()), "rejected", T2).status).toBe("rejected")
   })
 })
 
@@ -245,8 +274,8 @@ describe("nothing calls the exchange", () => {
     vi.stubGlobal("fetch", spy)
     try {
       const d = draftOf(small())
-      decideAndEmit(d, "approved")
-      decideAndEmit(draftOf(small()), "rejected")
+      decideAndEmit(d, "approved", T2)
+      decideAndEmit(draftOf(small()), "rejected", T2)
       describeDraft(d)
       expect(spy).not.toHaveBeenCalled()
     } finally {

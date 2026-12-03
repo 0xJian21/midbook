@@ -21,7 +21,7 @@ const [g] = groupLegs(
   { ETH: { markPx: 3000, funding: 0 } },
 )
 const drafted = draftHedgeFix(g, undefined, undefined, NOW)!
-const approved = decide(drafted, "approved")
+const approved = decide(drafted, "approved", NOW + 1000)
 
 let store: Map<string, string>
 beforeEach(() => {
@@ -37,6 +37,17 @@ describe("draftStore", () => {
   it("round-trips decided drafts per scope", () => {
     saveDrafts("0xabc", { ETH: approved })
     expect(loadDrafts("0xabc")).toEqual({ ETH: approved })
+    expect(loadDrafts("demo")).toEqual({})
+  })
+  it("keeps decidedAt, and still loads an old record without it", () => {
+    saveDrafts("demo", { ETH: approved })
+    expect(loadDrafts("demo").ETH.decidedAt).toBe(NOW + 1000)
+    const { decidedAt: _gone, ...old } = approved
+    store.set(DRAFTS_KEY, JSON.stringify({ demo: { ETH: old } }))
+    expect(loadDrafts("demo")).toEqual({ ETH: old })
+  })
+  it("ignores a record whose decidedAt is not a finite number", () => {
+    store.set(DRAFTS_KEY, JSON.stringify({ demo: { ETH: { ...approved, decidedAt: "soon" } } }))
     expect(loadDrafts("demo")).toEqual({})
   })
   it("does not store a draft that is still undecided", () => {

@@ -50,6 +50,11 @@ export function DraftCard({
       <p className={`break-words text-sm ${denied ? "text-destructive" : ""}`} data-testid={`draft-rule-${u}`}>
         {ruleLine(d.decision)}
       </p>
+      {d.decidedAt !== undefined && (
+        <p className="text-sm text-muted-foreground" data-testid={`draft-decided-at-${u}`}>
+          {new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
+        </p>
+      )}
       {d.status === "drafted" && (
         <div className="flex flex-wrap gap-2">
           {!denied && (
