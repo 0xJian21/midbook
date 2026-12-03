@@ -20,6 +20,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | playwright.config.ts, e2e/smoke.spec.ts | Cursor cloud agent | One Playwright smoke test that loads both routes. |
 | .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. |
 | docs/prompts/ci.md | Claude Code | Verbatim prompt for the CI workflow. |
+| src/components/ui/input.tsx, button.tsx, table.tsx, alert.tsx | Claude Code | M1: added with `shadcn add` (radix-nova). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
