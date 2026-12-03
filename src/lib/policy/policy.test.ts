@@ -143,6 +143,9 @@ describe("evaluateOrder: per-day cap", () => {
     const used = { ...state, dayNotionalUsd: 1900 }
     expect(recordOrder(used, notional, now)).toEqual({ ...used, frozen: true })
   })
+  it.each([undefined, null])("recordOrder freezes instead of throwing on a %s state", (missing) => {
+    expect(recordOrder(missing as unknown as PolicyState, 100, NOW)).toEqual({ frozen: true })
+  })
   it("denies when the recorded day is not text", () => {
     const corrupt = { ...state, day: undefined, dayNotionalUsd: 1900 } as unknown as PolicyState
     expectDeny(evaluateOrder(corrupt, config, order()), "invalid_data", corrupt)

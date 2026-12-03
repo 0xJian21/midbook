@@ -209,7 +209,7 @@ export function recordOrder(state: PolicyState, notionalUsd: number, now: number
     day !== null &&
     isAmount(notionalUsd) &&
     notionalUsd > 0 &&
-    typeof state.day === "string" &&
+    typeof state?.day === "string" &&
     day >= state.day &&
     isAmount(state.dayNotionalUsd)
   if (!valid) return { ...state, frozen: true }
