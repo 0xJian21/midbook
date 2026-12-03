@@ -41,7 +41,7 @@ const security = [
   {
     icon: KeyRound,
     title: "You approve every move",
-    text: "No standing trade key. Each move you approve gets a one-time, trade-only key that can't withdraw, used once and discarded.",
+    text: "No standing trade key. Each move you approve gets a one-time, trade-only key that can't withdraw to another address; Midbook uses it for that one move and never stores it.",
   },
   {
     icon: SlidersHorizontal,
@@ -182,9 +182,9 @@ export default function Landing() {
           <p className="max-w-2xl text-muted-foreground">
             Today Midbook is read-only and holds no keys. When trading lands,
             you approve each move: Midbook drafts it, you check it, and it
-            runs with a one-time, trade-only key that can't withdraw and is
-            thrown away after that one move. There's no standing trade key, so
-            a bug or a hostile message can't move your funds.
+            runs with a one-time, trade-only key that can't withdraw to
+            another address; Midbook uses it for that one move and never
+            stores it. There's no standing trade key.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {security.map((s) => (
