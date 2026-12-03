@@ -39,6 +39,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
 | docs/SPEC.md | Claude Code | Model B docs update: security item 1 and permission tiers rewritten for per-move signed execution (decision by Jian). |
 | docs/PLAN.md | Claude Code | Model B docs update: M7 renamed to per-move signed execution; decision-log entry added. |
+| docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -87,3 +88,7 @@ See `docs/prompts/m1.md` for the full prompt.
 ### M2 hedge-group view (Claude Code)
 
 See `docs/prompts/m2.md` for the full prompt.
+
+### Model B docs update (Claude Code)
+
+See `docs/prompts/docs-model-b.md` for the full prompt.
