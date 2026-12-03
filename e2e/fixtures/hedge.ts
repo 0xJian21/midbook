@@ -1,4 +1,4 @@
-// Invented numbers, made-up address. Marks: HYPE 60, ETH 3000, SOL 150, MEME 0.0000123, BTC 90000.
+// Invented numbers, made-up address. Marks: HYPE 60, ETH 3000, SOL 150, MEME 0.0000123, BTC 90000, DOGE 0.2.
 export const ADDRESS = "0x2222222222222222222222222222222222222222"
 
 const perp = (coin: string, szi: string, entryPx: string, positionValue: string, rest = {}) => ({
@@ -33,6 +33,8 @@ export const clearinghouse = {
     perp("SOL", "-100.0", "140.0", "15000.0"),
     // Tiny price: spot 1,000,000 * 0.0000123 = 12.30 vs perp 6.15. Liq 0.0000184.
     perp("MEME", "-500000.0", "0.00001", "6.15", { liquidationPx: "0.0000184" }),
+    // Absurd liq distance: liq 4.0 is 20x the mark 0.2, +1900%. Spot 1000 * 0.2 = 200 = perp 200.
+    perp("DOGE", "-1000.0", "0.2", "200.0", { liquidationPx: "4.0" }),
   ],
 }
 
@@ -43,6 +45,7 @@ export const spot = {
     { coin: "UETH", total: "10.0", hold: "0.0" },
     { coin: "SOL", total: "100.0", hold: "0.0" },
     { coin: "MEME", total: "1000000.0", hold: "0.0" },
+    { coin: "DOGE", total: "1000.0", hold: "0.0" },
     // No BTC perp: ungrouped.
     { coin: "UBTC", total: "0.5", hold: "0.0" },
   ],
@@ -50,7 +53,7 @@ export const spot = {
 
 export const meta = [
   {
-    universe: [{ name: "HYPE" }, { name: "ETH" }, { name: "SOL" }, { name: "MEME" }, { name: "BTC" }],
+    universe: [{ name: "HYPE" }, { name: "ETH" }, { name: "SOL" }, { name: "MEME" }, { name: "BTC" }, { name: "DOGE" }],
   },
   [
     { markPx: "60.0", funding: "0.0000125" },
@@ -58,5 +61,6 @@ export const meta = [
     { markPx: "150.0", funding: "0.00002" },
     { markPx: "0.0000123", funding: "0.0000125" },
     { markPx: "90000.0", funding: "0.00001" },
+    { markPx: "0.2", funding: "0.00001" },
   ],
 ]

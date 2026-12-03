@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
   DRIFT_ALERT_PCT,
+  LIQ_DISTANCE_ABSURD_PCT,
   LIQ_DISTANCE_ALERT_PCT,
+  MIN_LEG_RATIO,
   annualizedFundingPct,
   currentFundingPct,
   driftPct,
@@ -9,6 +11,7 @@ import {
   groupLegs,
   isDriftAlert,
   isLiqAlert,
+  isLiqDistanceAbsurd,
   liqDistancePct,
   underlyingOf,
 } from "./hedge"
@@ -215,5 +218,63 @@ describe("groupLegs", () => {
 
   it("drops zero-balance spot entries", () => {
     expect(groupLegs([], [{ coin: "HYPE", total: "0", hold: "0" }], marks)).toEqual([])
+  })
+})
+
+describe("spot dust", () => {
+  const marks = { HYPE: { markPx: 100, funding: 0.00001 } }
+  // Perp short is always 10000 notional; spot varies.
+  const group = (spotTotal: string) =>
+    groupLegs(
+      [position("HYPE", "-100", "10000")],
+      [{ coin: "HYPE", total: spotTotal, hold: "0" }],
+      marks,
+    )[0]
+
+  it("has the ratio constant", () => {
+    expect(MIN_LEG_RATIO).toBe(0.01)
+  })
+  it("leaves dust spot vs a big short ungrouped", () => {
+    const g = group("0.042")
+    expect(g.hedged).toBe(false)
+    expect(g.drift).toBeNull()
+  })
+  it("groups exactly at the ratio", () => {
+    const g = group("1")
+    expect(g.hedged).toBe(true)
+    expect(g.drift).toBeCloseTo(-9900)
+  })
+  it("leaves just under the ratio ungrouped", () => {
+    expect(group("0.99").hedged).toBe(false)
+  })
+  it("leaves a dust short vs a big spot ungrouped", () => {
+    const [g] = groupLegs(
+      [position("HYPE", "-0.5", "50")],
+      [{ coin: "HYPE", total: "100", hold: "0" }],
+      marks,
+    )
+    expect(g.hedged).toBe(false)
+  })
+  it("still groups a real drift (spot 28k vs short 6.6k)", () => {
+    const [g] = groupLegs(
+      [position("HYPE", "-66", "6600")],
+      [{ coin: "HYPE", total: "280", hold: "0" }],
+      marks,
+    )
+    expect(g.hedged).toBe(true)
+    expect(g.drift).toBeCloseTo(76.43, 1)
+  })
+})
+
+describe("isLiqDistanceAbsurd", () => {
+  it("is above 1000% in magnitude", () => {
+    expect(LIQ_DISTANCE_ABSURD_PCT).toBe(1000)
+    expect(isLiqDistanceAbsurd(1000)).toBe(false)
+    expect(isLiqDistanceAbsurd(1000.1)).toBe(true)
+    expect(isLiqDistanceAbsurd(-1500)).toBe(true)
+    expect(isLiqDistanceAbsurd(50)).toBe(false)
+  })
+  it("is false for null", () => {
+    expect(isLiqDistanceAbsurd(null)).toBe(false)
   })
 })
