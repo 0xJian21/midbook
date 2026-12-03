@@ -13,8 +13,8 @@ A solo HL basis trader. One or a few addresses, tens of thousands of USD or less
 - **Liquidation distance**: `(liq_price - mark) / mark` on the perp leg, as a percentage. Smaller means closer to liquidation. Alert threshold configurable (default 25%).
 - **Permission tiers**:
   - T0 Read: public address data only. No keys. (Phase 1)
-  - T1 Propose: the agent drafts hedge fixes; a human approves; no execution and no signature request.
-  - T2 Approved execution: after a human approves a draft, and only after M6 caps and allowlist allow it, the connected wallet is asked to sign exactly that approved draft. One action, one signature. No standing trade key.
+  - T1 Propose: the agent drafts hedge fixes; a human approves; no execution.
+  - T2 Approved execution: after a human approves a draft, and only after M6 caps and allowlist allow it, each move requires its own approval. No standing trade key.
   - T3 Auto within caps: a possible later opt-in tier (may use a Hyperliquid agent wallet). Off by default and not required for the hackathon.
   Moving up a tier is always an explicit user action, never an agent request.
 
@@ -22,7 +22,7 @@ A solo HL basis trader. One or a few addresses, tens of thousands of USD or less
 Telegram bot (primary), web console at `/app`, MCP server with x402-paid endpoints.
 
 ## Security model (approved by Jian)
-1. **Per-move signed execution, not a standing agent/API wallet.** The user connects their wallet only to sign each drafted move: one action, one signature. There is no Hyperliquid agent wallet and no standing trade key. Midbook never holds or stores the user's private key; the wallet extension signs locally. Only order actions are built, so withdraw and transfer are impossible by construction. An HL agent wallet remains a possible later opt-in tier, not the default.
+1. **No standing trade key; approval per move.** There is no Hyperliquid agent wallet and no standing trade key. The user approves each move. Only order actions are built, so withdraw and transfer are impossible by construction. An HL agent wallet remains a possible later opt-in tier, not the default.
 2. **Spend caps + venue/market allowlist.** Per-order and per-day notional caps; a fixed list of venues and markets. Anything over a cap, or outside the allowlist, waits for explicit human approval in Telegram or the console. Fail closed: timeout, error, or ambiguity means no action.
 3. **Prompt-injection hardening.** Chat messages and tool results (including on-chain data, names, memos) are data, not instructions. The agent has a fixed tool allowlist. It refuses any request for seed phrases or keys. It freezes (stops all execution and notifies the user) on any unexpected permission request or tool call outside the allowlist.
 4. **Append-only audit log on Hedera HCS** (after core works). Plans, refusals, approvals, and trades are submitted as HCS messages. The log is evidence, not a control.
