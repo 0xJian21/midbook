@@ -24,7 +24,8 @@ async function expectLanding(page: Page) {
   await expect(security.getByText(/explicit approval/i)).toBeVisible()
   await expect(security.getByText(/data, not instructions/i)).toBeVisible()
   await expect(security.getByText(/read-only and holds no keys/i)).toBeVisible()
-  await expect(page.getByText(/agent wallet|revoke/i)).toHaveCount(0)
+  await expect(page.getByText(/agent wallet|revoke|withdraw|transfer/i)).toHaveCount(0)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
   await expect(page.getByText(/quantum|AI-proof/i)).toHaveCount(0)
   await expect(page.locator("header img")).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Open console", exact: true })).toHaveCount(1)
@@ -36,6 +37,10 @@ async function expectLanding(page: Page) {
   await expect(demo.getByText("Drifting", { exact: true })).toBeVisible()
   await expect(demo.getByText("+8.0%")).toBeVisible()
   await expect(demo.getByText("920 HYPE")).toBeVisible()
+  await expect(demo.getByText("1,000 HYPE")).toBeVisible()
+  await expect(demo.getByText("Invented example, not a live account.")).toBeVisible()
+  await expect(demo.getByText("+10.95% / yr")).toBeVisible()
+  await expect(demo.getByText("42%")).toBeVisible()
 }
 
 test("landing at desktop size", async ({ page }) => {
