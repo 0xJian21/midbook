@@ -11,6 +11,8 @@ export type PerpPosition = {
   unrealizedPnl: string
   leverage: { type: string; value: number }
   liquidationPx: string | null
+  // HL sign convention: positive = paid by the user, negative = received.
+  cumFunding?: { sinceOpen: string }
 }
 
 export type SpotBalance = {
