@@ -62,6 +62,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3: framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
 | vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
 | src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3: Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
+| docs/PLAN.md, CLAUDE.md | Claude Code | M3: status line and server-choice note; server-side env names. |
 | docs/prompts/m3.md | Claude Code | M3 prompt, verbatim. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
