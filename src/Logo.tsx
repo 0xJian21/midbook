@@ -22,8 +22,8 @@ export default function Logo() {
           d="M4 30C4 12 14 2 28 2s24 10 24 28q0 2-2 2H6q-2 0-2-2Z"
           fill={`url(#${gradientId})`}
         />
-        <ellipse cx="21" cy="17" rx="2.6" ry="3.6" fill="#0B1020" />
-        <ellipse cx="35" cy="17" rx="2.6" ry="3.6" fill="#0B1020" />
+        <ellipse cx="21" cy="14.5" rx="2.6" ry="3.6" fill="#0B1020" />
+        <ellipse cx="35" cy="14.5" rx="2.6" ry="3.6" fill="#0B1020" />
         <path
           d="M4 37H52M4 33.5v7M52 33.5v7"
           stroke="currentColor"
