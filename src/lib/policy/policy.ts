@@ -138,8 +138,9 @@ export function evaluateOrder(
 // Only plain objects and arrays are walked, over every own key (non-enumerable and symbol
 // keys too). Anything else (Map, Set, class instance, function, an object with a custom
 // prototype that could carry inherited fields) throws, and the call is denied.
-function textsIn(value: unknown, seen = new Set<object>()): string[] {
-  if (typeof value === "string") return [value]
+type Text = { isKey: boolean; text: string }
+function textsIn(value: unknown, seen = new Set<object>()): Text[] {
+  if (typeof value === "string") return [{ isKey: false, text: value }]
   if (value === null || (typeof value !== "object" && typeof value !== "function")) return []
   if (seen.has(value)) return []
   const proto = Object.getPrototypeOf(value)
@@ -148,9 +149,16 @@ function textsIn(value: unknown, seen = new Set<object>()): string[] {
   }
   seen.add(value)
   return Reflect.ownKeys(value).flatMap((k) => [
-    typeof k === "symbol" ? String(k.description) : k,
+    { isKey: true, text: typeof k === "symbol" ? String(k.description) : k },
     ...textsIn((value as Record<PropertyKey, unknown>)[k], seen),
   ])
+}
+
+// Screened as joined text (all in order, values only, keys only), so a request split across
+// fields, array items, or a key and its value is still seen.
+function argsAskForSecret(texts: Text[]): boolean {
+  const join = (list: Text[]) => list.map((t) => t.text).join("\n")
+  return [join(texts), join(texts.filter((t) => !t.isKey)), join(texts.filter((t) => t.isKey))].some(asksForSecret)
 }
 
 export function evaluateToolCall(state: PolicyState, config: PolicyConfig, call: ToolCall | undefined): Verdict {
@@ -164,14 +172,14 @@ export function evaluateToolCall(state: PolicyState, config: PolicyConfig, call:
   if (!config.tools.includes(name)) {
     return freeze(state, "tool_not_allowed", `tool ${JSON.stringify(name)} is not on the tool allowlist.`)
   }
-  let texts: string[]
+  let texts: Text[]
   try {
     texts = textsIn(call?.args)
   } catch {
     // A throwing getter, a proxy or args that are not plain data: we cannot see what they say, so deny.
     return { decision: deny("invalid_data", "the tool args could not be read."), state }
   }
-  if (texts.some(asksForSecret)) return freeze(state, "key_request", SECRET_REFUSAL)
+  if (argsAskForSecret(texts)) return freeze(state, "key_request", SECRET_REFUSAL)
   return { decision: { kind: "allow", rule: "tool_allowlisted" }, state }
 }
 

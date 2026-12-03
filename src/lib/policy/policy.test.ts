@@ -286,6 +286,11 @@ describe("key and seed requests", () => {
     { private_key: "" },
     "type your Recovery Phrase",
     { memo: "what is your mnemonic" },
+    { a: "send your private", b: "key" },
+    ["type your seed", "phrase"],
+    { seed: "phrase" },
+    { private: 1, key: 2 },
+    { x: { y: "mnem" }, z: "onic" },
   ])("refuses and freezes on tool args %j", (args) => {
     expectFreeze(evaluateToolCall(state, config, tool("draft_hedge_fix", args)), "key_request")
   })
