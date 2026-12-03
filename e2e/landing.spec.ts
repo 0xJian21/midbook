@@ -8,7 +8,6 @@ async function expectLanding(page: Page) {
   await expect(cta).toBeVisible()
   await expect(cta).toHaveAttribute("href", "/app")
 
-  await expect(page.getByText("For solo Hyperliquid basis traders")).toBeVisible()
   const home = page.locator("header").getByRole("link", { name: "Midbook home" })
   await expect(home).toBeVisible()
   await expect(home).toHaveAttribute("href", "/")
@@ -39,6 +38,7 @@ async function expectLanding(page: Page) {
   await expect(demo.getByText("Demo data", { exact: true })).toBeVisible()
   await expect(demo.getByText("Drifting", { exact: true })).toBeVisible()
   await expect(demo.getByText("+8.0%")).toBeVisible()
+  await expect(demo.getByText("under-hedged", { exact: true })).toBeVisible()
   await expect(demo.getByText("920 HYPE")).toBeVisible()
   await expect(demo.getByText("1,000 HYPE")).toBeVisible()
   await expect(demo.getByText("Invented example, not a live account.")).toBeVisible()

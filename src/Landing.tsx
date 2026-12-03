@@ -81,12 +81,6 @@ export default function Landing() {
 
       <main className="mx-auto max-w-5xl space-y-16 px-6 pb-16">
         <section data-testid="hero" className="space-y-5 pt-8 sm:pt-14">
-          <p
-            data-testid="audience"
-            className="text-sm font-medium uppercase tracking-wide text-muted-foreground"
-          >
-            For solo Hyperliquid basis traders
-          </p>
           <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl">
             Midbook
           </h1>
@@ -153,6 +147,7 @@ export default function Landing() {
                     <TriangleAlert className="size-3" aria-hidden />
                     Drifting
                   </span>
+                  <span className="text-muted-foreground">under-hedged</span>
                 </dd>
               </div>
               <div>
