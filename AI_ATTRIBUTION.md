@@ -82,6 +82,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
 | docs/prompts/m4.md | Claude Code | M4 prompt, verbatim. |
+| docs/prompts/m4b.md | Claude Code | M4 follow-up prompt, verbatim. |
 | src/lib/hedge.ts, src/lib/hedge.test.ts, src/lib/hyperliquid.ts | Claude Code | M4: optional `szDecimals` on `Market` and `HedgeGroup`, filled from `meta.universe`; test written first. |
 | src/lib/draft.test.ts | Claude Code | M4: unit tests for drafting, size/rounding, policy decisions, decide, the event hook and the no-exchange guard (written first, red before green). |
 | src/lib/draft.ts | Claude Code | M4: pure hedge-fix drafts (size, side, rounding, expected drift, M6 verdict), `decide`, `describeDraft`, `ruleLine` and the `OnDraftEvent` hook type. No execution. |
@@ -166,6 +167,11 @@ See `docs/prompts/m3b.md` for the full prompt.
 ### M4 draft and approve (Claude Code)
 
 See `docs/prompts/m4.md` for the full prompt.
+
+### M4 follow-up: under-cap demo, deny copy, decision time (Claude Code)
+
+See `docs/prompts/m4b.md` for the full prompt.
+
 ### M3 formatter fix: one formatter path (Claude Code)
 
 See `docs/prompts/m3c.md` for the full prompt.
