@@ -8,6 +8,12 @@ async function expectLanding(page: Page) {
   await expect(cta).toBeVisible()
   await expect(cta).toHaveAttribute("href", "/app")
 
+  await expect(page.getByText("For solo Hyperliquid basis traders")).toBeVisible()
+  const home = page.locator("header").getByRole("link", { name: "Midbook home" })
+  await expect(home).toBeVisible()
+  await expect(home).toHaveAttribute("href", "/")
+  await expect(page.getByRole("link", { name: "Security" })).toHaveAttribute("href", "#security")
+
   const security = page.getByTestId("security")
   await expect(security.getByRole("heading", { name: /Security/ })).toBeVisible()
   await expect(security.getByText(/trade-only/i)).toBeVisible()

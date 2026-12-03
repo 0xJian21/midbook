@@ -10,6 +10,7 @@ import {
   PenLine,
 } from "lucide-react"
 import { Link } from "react-router"
+import Logo from "@/Logo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
@@ -62,13 +63,16 @@ export default function Landing() {
   return (
     <div className="dark min-h-svh bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <span className="flex items-center gap-2 text-sm font-medium">
-          {/* TODO(Iris): add a real logo here; /favicon.svg is the Vite scaffold mark. */}
-          Midbook
-        </span>
+        <Link
+          to="/"
+          aria-label="Midbook home"
+          className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Logo />
+        </Link>
         <a
           href="#security"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="rounded-sm text-sm text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           Security
         </a>
@@ -76,6 +80,12 @@ export default function Landing() {
 
       <main className="mx-auto max-w-5xl space-y-16 px-6 pb-16">
         <section data-testid="hero" className="space-y-5 pt-8 sm:pt-14">
+          <p
+            data-testid="audience"
+            className="text-sm font-medium uppercase tracking-wide text-muted-foreground"
+          >
+            For solo Hyperliquid basis traders
+          </p>
           <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl">
             Midbook
           </h1>
@@ -87,7 +97,11 @@ export default function Landing() {
             short) and tells you when one is breaking. It drafts the fix. You
             approve it.
           </p>
-          <Button asChild size="lg" className="h-10 px-4 text-base">
+          <Button
+            asChild
+            size="lg"
+            className="h-10 bg-accent px-4 text-base text-accent-foreground hover:bg-accent/90"
+          >
             <Link to="/app" data-testid="cta-app">
               Open console
               <ArrowRight aria-hidden />
