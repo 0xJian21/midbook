@@ -19,6 +19,9 @@ type Result = { status: number; json: unknown }
 
 const MAX_STRING = 64
 
+// Reasoning-capable models spend part of max_tokens thinking, so a low cap truncates the JSON reply.
+const MAX_TOKENS = 2000
+
 const isNumberOrNull = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v))
 const isBool = (v: unknown) => typeof v === "boolean"
 const isFiniteNumber = (v: unknown) => typeof v === "number" && Number.isFinite(v)
@@ -71,7 +74,7 @@ async function askModel(
     res = await fetchImpl(OPENROUTER_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages: buildMessages(input), temperature: 0.2, max_tokens: 600 }),
+      body: JSON.stringify({ model, messages: buildMessages(input), temperature: 0.2, max_tokens: MAX_TOKENS }),
       signal: AbortSignal.timeout(20000),
     })
   } catch {

@@ -56,7 +56,7 @@ describe("handleExplain", () => {
     const body = JSON.parse(init?.body as string)
     expect(body.model).toBe(DEFAULT_MODEL)
     expect(body.temperature).toBe(0.2)
-    expect(body.max_tokens).toBe(600)
+    expect(body.max_tokens).toBe(2000)
     expect(String(init?.body)).not.toContain(KEY)
     expect(body.messages[0].role).toBe("system")
     expect(body.messages[1].content).toMatch(/<<<DATA\n[\s\S]*\nDATA>>>$/)
@@ -110,6 +110,10 @@ describe("handleExplain", () => {
     ["unexpected shape", () => fetchReturning(new Response('{"nope":1}', { status: 200 }))],
     ["non-JSON body", () => fetchReturning(new Response("<html>", { status: 200 }))],
     ["unparseable content", () => fetchReturning(reply("sure, here you go"))],
+    [
+      "truncated reply",
+      () => fetchReturning(reply('{"whatsOff":"HYPE drift is 76.24%","whyItMatters":"About $1,356,692 of sp')),
+    ],
   ])("falls back to the template when %s", async (_name, make) => {
     const { status, json } = await handleExplain({ input }, { OPENROUTER_API_KEY: KEY }, make())
     expect(status).toBe(200)
