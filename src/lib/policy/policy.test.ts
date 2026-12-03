@@ -196,6 +196,15 @@ describe("evaluateOrder: fail closed", () => {
   it("denies a non-string market", () => {
     expectDeny(evaluateOrder(state, config, raw({ ...order(), market: ["HYPE"] })), "invalid_data")
   })
+  it.each(["status", "venue", "notionalUsd"])("denies instead of throwing when reading %s throws", (field) => {
+    const bad = {
+      ...order(),
+      get [field]() {
+        throw new Error("boom")
+      },
+    }
+    expectDeny(evaluateOrder(state, config, raw(bad)), "invalid_data")
+  })
   it.each([NaN, -1, Infinity])("denies corrupt day usage %j", (dayNotionalUsd) => {
     const bad = { ...state, dayNotionalUsd }
     expectDeny(evaluateOrder(bad, config, order()), "invalid_data", bad)
