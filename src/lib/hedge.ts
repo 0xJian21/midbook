@@ -34,6 +34,8 @@ const usd = new Intl.NumberFormat("en-US", {
   currency: "USD",
 })
 
+export const formatUsd = (x: number) => usd.format(x)
+
 // 2 decimals from $1 up; below $1 keep 4 significant digits.
 export function formatPrice(x: number): string {
   if (x === 0 || Math.abs(x) >= 1) return usd.format(x)

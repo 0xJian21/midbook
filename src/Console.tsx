@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { HedgeGroups } from "@/HedgeGroups"
+import { formatPrice, formatUsd, groupLegs } from "@/lib/hedge"
 import {
   ADDRESS_RE,
   fetchPortfolio,
@@ -20,12 +22,11 @@ import {
 
 type Result = { address: string; portfolio: Portfolio } | { address: string; error: string }
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 const num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
 
-const money = (v: string) => usd.format(Number(v))
+const money = (v: string) => formatUsd(Number(v))
 const signedMoney = (v: string) => (Number(v) > 0 ? "+" : "") + money(v)
-const price = (v: string | null) => (v === null ? "—" : money(v))
+const price = (v: string | null) => (v === null ? "—" : formatPrice(Number(v)))
 
 export function Console() {
   const [params, setParams] = useSearchParams()
@@ -105,6 +106,7 @@ function PortfolioView({ p }: { p: Portfolio }) {
   if (p.positions.length === 0 && p.balances.length === 0) {
     return <p>No perp positions or spot balances for this address.</p>
   }
+  const lastUpdated = new Date(p.fetchedAt).toLocaleTimeString("en-GB")
   return (
     <div className="space-y-8">
       <dl className="flex flex-wrap gap-10">
@@ -112,6 +114,11 @@ function PortfolioView({ p }: { p: Portfolio }) {
         <Stat label="Margin used" value={money(p.totalMarginUsed)} />
         <Stat label="Withdrawable" value={money(p.withdrawable)} />
       </dl>
+      <p className="text-sm text-muted-foreground">
+        Last updated <span data-testid="last-updated">{lastUpdated}</span>
+      </p>
+
+      <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} />
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">Perp positions</h2>

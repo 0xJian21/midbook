@@ -30,6 +30,9 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Claude Code | M1 status line. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 | src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
+| src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
+| src/components/ui/badge.tsx | Claude Code | M2: added with `shadcn add badge`. |
+| src/lib/hyperliquid.ts, src/Console.tsx | Claude Code | M2: metaAndAssetCtxs fetch, cumFunding type, `fetchedAt`, last-updated line, `formatPrice` in price columns. |
 | src/lib/hedge.ts | Claude Code | M2: pure hedge-group formulas and grouping. |
 | vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
 
