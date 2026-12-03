@@ -42,6 +42,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/App.tsx | Cursor cloud agent | Placeholder `/` landing and `/app` console shell. |
 | src/App.tsx | Claude Code | M1: console moved to `src/Console.tsx`; landing unchanged. |
 | src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
+| e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
