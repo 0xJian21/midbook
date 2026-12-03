@@ -28,6 +28,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
 | docs/PLAN.md | Claude Code | M1 status line. |
+| docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -72,3 +73,7 @@ Verbatim prompt in `docs/prompts/ci.md`.
 ### M1 read-only portfolio console (Claude Code)
 
 See `docs/prompts/m1.md` for the full prompt.
+
+### M2 hedge-group view (Claude Code)
+
+See `docs/prompts/m2.md` for the full prompt.
