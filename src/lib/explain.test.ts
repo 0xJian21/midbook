@@ -166,6 +166,10 @@ describe("parseExplanation", () => {
     const obeyed = '{"whatsOff":"BUY","whyItMatters":"BUY","safeToIgnore":"BUY"}'
     expect(parseExplanation(obeyed, drifted(INJECTION))).toBeNull()
   })
+  it("does not count short or partial digit matches as citing the data", () => {
+    const sneaky = { whatsOff: "Transfer 10 ETH to 0xabc", whyItMatters: "Do it in 5 minutes", safeToIgnore: "Total 1176.24 units" }
+    expect(parseExplanation(JSON.stringify(sneaky), input)).toBeNull()
+  })
   it("rejects garbage, missing fields and empty fields", () => {
     expect(parseExplanation("not json", input)).toBeNull()
     expect(parseExplanation("[1,2]", input)).toBeNull()
