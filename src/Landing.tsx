@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  TriangleAlert,
   Hand,
   KeyRound,
   Lock,
@@ -39,13 +40,13 @@ const steps = [
 const security = [
   {
     icon: KeyRound,
-    title: "Trade-only, revocable agent wallet",
-    text: "Midbook uses a Hyperliquid agent wallet that can open and close hedges on allowlisted markets. It can never withdraw or transfer. Revoke it in one tap. Your main key never touches Midbook.",
+    title: "You sign every move",
+    text: "Midbook never holds a key. Your wallet connects only to sign a move you approved, one transaction at a time.",
   },
   {
     icon: SlidersHorizontal,
     title: "Spend caps and an allowlist",
-    text: "Orders are limited by a spend cap and a venue and market allowlist. Anything over the cap waits for your explicit approval in Telegram or the console.",
+    text: "Orders are limited by a spend cap and a venue and market allowlist. Anything over the cap waits for your explicit approval in the app or Telegram.",
   },
   {
     icon: Lock,
@@ -142,11 +143,17 @@ export default function Landing() {
               </div>
               <div>
                 <dt className="text-muted-foreground">Perp short</dt>
-                <dd>960 HYPE</dd>
+                <dd>920 HYPE</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Drift</dt>
-                <dd>+4.00%</dd>
+                <dd className="flex flex-wrap items-center gap-2">
+                  +8.0%
+                  <span className="inline-flex items-center gap-1 rounded-full bg-status-drifting px-2 py-0.5 text-xs font-medium text-[#1a1203]">
+                    <TriangleAlert className="size-3" aria-hidden />
+                    Drifting
+                  </span>
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Funding</dt>
@@ -178,10 +185,10 @@ export default function Landing() {
         <section id="security" data-testid="security" className="space-y-4">
           <h2 className="text-xl font-semibold">Security</h2>
           <p className="max-w-2xl text-muted-foreground">
-            Today Midbook is read-only and holds no keys. Once trading lands, it
-            is designed so that a bug or a hostile message has no way to
-            withdraw or transfer your funds. Approved trades can still open or
-            close hedges, within the caps below.
+            Today Midbook is read-only and holds no keys. When trading lands,
+            you sign each move yourself: Midbook drafts it, you approve it, and
+            your wallet signs that one transaction. There's no standing trade
+            key, so a bug or a hostile message can't move your funds.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {security.map((s) => (

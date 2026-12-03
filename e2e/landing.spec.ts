@@ -16,14 +16,15 @@ async function expectLanding(page: Page) {
 
   const security = page.getByTestId("security")
   await expect(security.getByRole("heading", { name: /Security/ })).toBeVisible()
-  await expect(security.getByText(/trade-only/i)).toBeVisible()
-  await expect(security.getByText(/never withdraw or transfer/i)).toBeVisible()
+  await expect(security.getByText("You sign every move", { exact: true })).toBeVisible()
+  await expect(security.getByText(/Midbook never holds a key/)).toBeVisible()
+  await expect(security.getByText(/no standing trade key/i)).toBeVisible()
+  await expect(security.getByText(/in the app or Telegram/)).toBeVisible()
   await expect(security.getByText(/spend cap/i).first()).toBeVisible()
   await expect(security.getByText(/explicit approval/i)).toBeVisible()
   await expect(security.getByText(/data, not instructions/i)).toBeVisible()
   await expect(security.getByText(/read-only and holds no keys/i)).toBeVisible()
-  await expect(security.getByText(/approved trades can still open or close hedges/i)).toBeVisible()
-  await expect(page.getByText(/cannot move your funds/i)).toHaveCount(0)
+  await expect(page.getByText(/agent wallet|revoke/i)).toHaveCount(0)
   await expect(page.getByText(/quantum|AI-proof/i)).toHaveCount(0)
   await expect(page.locator("header img")).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Open console", exact: true })).toHaveCount(1)
@@ -32,6 +33,9 @@ async function expectLanding(page: Page) {
 
   const demo = page.getByTestId("demo-data")
   await expect(demo.getByText("Demo data", { exact: true })).toBeVisible()
+  await expect(demo.getByText("Drifting", { exact: true })).toBeVisible()
+  await expect(demo.getByText("+8.0%")).toBeVisible()
+  await expect(demo.getByText("920 HYPE")).toBeVisible()
 }
 
 test("landing at desktop size", async ({ page }) => {
