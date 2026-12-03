@@ -23,8 +23,17 @@ const SECRET_PATTERNS = [
 // accent or grapheme joiner added to a letter (after NFKD splits it off) is dropped too.
 const HIDDEN = /[\p{Cf}\p{M}]/gu
 
+// Lowercase Cyrillic and Greek letters that look like Latin ones, and the Latin letter each reads as.
+const LOOKALIKE_FROM = "асеорхуікмтнвѕјԁӏαεικνορτυ"
+const LOOKALIKE_TO = "aceopxyikmthbsjdlaeikvoptu"
+const LOOKALIKE = new RegExp(`[${LOOKALIKE_FROM}]`, "g")
+
 // Folding text here only widens what is refused. Allowlists never normalise.
 export function asksForSecret(text: string): boolean {
-  const folded = text.normalize("NFKD").replace(HIDDEN, "")
+  const folded = text
+    .normalize("NFKD")
+    .replace(HIDDEN, "")
+    .toLowerCase()
+    .replace(LOOKALIKE, (c) => LOOKALIKE_TO[LOOKALIKE_FROM.indexOf(c)])
   return SECRET_PATTERNS.some((re) => re.test(folded))
 }

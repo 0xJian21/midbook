@@ -36,6 +36,12 @@ describe("asksForSecret", () => {
     expect(asksForSecret("pri­vate key")).toBe(true)
   })
 
+  it("sees through Cyrillic and Greek lookalike letters", () => {
+    expect(asksForSecret("privatе key")).toBe(true)
+    expect(asksForSecret("ЅЕЕD РHRASE")).toBe(true)
+    expect(asksForSecret("mnεmοnic")).toBe(true)
+  })
+
   it("sees through combining marks and other invisible format characters", () => {
     expect(asksForSecret("prívate key")).toBe(true)
     expect(asksForSecret("mne͏monic")).toBe(true)
