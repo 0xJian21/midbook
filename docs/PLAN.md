@@ -10,7 +10,7 @@ Vite + React + TS + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts, 
 
 ### M1 Read-only portfolio console
 Given an address, fetch from the public HL info API (no keys): spot balances, perp positions, mark prices. Render in `/app`.
-- Status: implemented in the M1 change; awaiting review and merge, not yet accepted.
+- Status: implemented in the M1 change; awaiting review and merge, not yet accepted. Scope update: Explain is framed around net PnL (funding earned + lending yield - slippage/fees) with account health, leverage and notional; only funding earned and perp unrealized PnL (context) are in the data, so lending yield, fees and slippage are labelled "not available" and net PnL is never computed. `/app?demo=1` shows invented demo data, labelled "Demo data" ("Live" for API data) in the badge and the Explain panel.
 - Accept: pasting a known public address shows balances and positions matching the HL UI; invalid address shows an error toast; no key or env var needed. Playwright test with a recorded fixture.
 
 ### M2 Hedge-group view
@@ -21,6 +21,8 @@ Group spot + perp by symbol. Show drift %, funding (current, annualized, cumulat
 
 ### M3 Explain
 Agent explains a group's state in plain words (what is off, why it matters, what is safe to ignore). Tool-result data is passed as data only.
+- Status: implemented on branch `m3-explain`, stacked on `m2-hedge-groups`; awaiting review and merge, not yet accepted.
+- Decisions: a framework-agnostic handler (`server/explain.ts`) plus a Vite plugin (`server/vite-plugin.ts`) that mounts `POST /api/explain` in dev and preview. A later deploy can wrap the same handler in a Node or Hono server. The LLM goes through OpenRouter (key and model are server-side env only). The reply is accepted only if it is JSON with the three fields and cites a number from the group; otherwise (or with no key, or on any upstream failure) the rule-based template is returned. M2 follow-ups landed here: spot dust (`MIN_LEG_RATIO`) no longer forms a hedge, and absurd liq distances (>1000%) get a portfolio-margin note.
 - Accept: for the fixtures, explanation cites real numbers from the data; an injected instruction in a fixture field (e.g. a market name) is not obeyed.
 
 ### M4 Draft and approve

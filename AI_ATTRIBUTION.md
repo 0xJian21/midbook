@@ -18,7 +18,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | components.json, src/lib/utils.ts | Cursor cloud agent | `shadcn init` with the nova preset and Lucide. No UI components added. |
 | src/App.tsx | Cursor cloud agent | Placeholder `/` landing and `/app` console shell. |
 | playwright.config.ts, e2e/smoke.spec.ts | Cursor cloud agent | One Playwright smoke test that loads both routes. |
-| .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. |
+| .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. M3: Playwright browsers cached by Playwright version. |
 | docs/prompts/ci.md | Claude Code | Verbatim prompt for the CI workflow. |
 | src/lib/hyperliquid.ts | Claude Code | M1: public HL info API types and fetch helper (read-only, no keys). |
 | src/Console.tsx | Claude Code | M1: `/app` console with address input, URL query, loading/empty/error states, tables. |
@@ -63,6 +63,17 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
 | src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
 | src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
+| src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
+| src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. |
+| server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3: framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
+| vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
+| src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3: Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
+| docs/PLAN.md, CLAUDE.md | Claude Code | M3: status line and server-choice note; server-side env names. |
+| docs/prompts/m3.md | Claude Code | M3 prompt, verbatim. |
+| src/lib/explain.ts, src/lib/explain.test.ts, server/explain.ts, server/explain.test.ts, src/HedgeGroups.tsx, src/Console.tsx | Claude Code | M3 scope update: net PnL terms and account context in the explain input, prompt and template; tests written first. |
+| src/lib/demo.ts | Claude Code | M3 scope update: invented demo portfolio and the Demo data / Live labels. |
+| src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
+| docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -127,3 +138,10 @@ See `docs/prompts/m12-landing-iris.md` for the full prompt.
 See `docs/prompts/m6.md` for the full prompt.
 
 Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
+### M3 explain (Claude Code)
+
+See `docs/prompts/m3.md` for the full prompt.
+
+### M3 scope update: net PnL framing and demo/live labels (Claude Code)
+
+See `docs/prompts/m3b.md` for the full prompt.
