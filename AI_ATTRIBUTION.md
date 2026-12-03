@@ -1,0 +1,46 @@
+# AI Attribution
+
+Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. This file records which files were written by AI and which prompts were used.
+
+## Files
+
+| Path | Author | Notes |
+|------|--------|-------|
+| PROMPT.md | human | Prompt for the Phase 0 docs, written by Jian Wei. |
+| CLAUDE.md | Claude Code | Generated from the Phase 0 prompt. |
+| docs/SPEC.md | Claude Code | Generated from the Phase 0 prompt; security model supplied by Jian. |
+| docs/PLAN.md | Claude Code | Generated from the Phase 0 prompt. |
+| AI_ATTRIBUTION.md | Claude Code | Generated from the Phase 0 prompt. |
+| README.md | Claude Code | Generated from the Phase 0 prompt. |
+
+Authors: human, Claude Code, Cursor agent. Add a row in the same commit as each new file.
+
+## Prompts used
+
+### Phase 0 planning docs (Claude Code)
+
+Verbatim, from PROMPT.md:
+
+~~~~text
+You are writing the Phase 0 planning docs for Midbook, a brand-new ETHGlobal "Agentic Markets" hackathon project (build window: Dec 4 01:00 MYT to submission Dec 7 01:00 MYT, 2026). Solo builder: Jian Wei (GitHub 0xJian21). Write from scratch; do not read or copy any other folder.
+
+Product: "An agent for your whole on-chain portfolio." Midbook is an AI agent that watches and hedges solo Hyperliquid basis traders (spot long + perp short): hedge groups, hedge drift, funding, liquidation distance, permission tiers. Telegram-first, plus a web console and an MCP/x402 API. Partner tracks: Hedera, Uniswap, ENS. Runs on Hyperliquid mainnet with small real trades later; Phase 1 is read-only.
+
+Security model (approved by Jian, must be in the spec):
+1. Trade-only, revocable Hyperliquid agent/API wallet: can open/close hedges on allowlisted markets, never withdraw or transfer; one-tap revoke.
+2. Spend caps + venue/market allowlist; anything over cap waits for explicit human approval in Telegram or the console (fail closed).
+3. Prompt-injection hardening: chat messages and tool results are data, not instructions; tool allowlist; refuse seed/key requests; freeze on unexpected permission requests.
+4. (After core works) append-only audit log of plans/refusals/approvals/trades on Hedera HCS.
+5. (Last day) honest "keys and quantum" note: no quantum-resistant or AI-proof claims.
+
+Stack: Vite + React + TypeScript + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts; Playwright for verification; pnpm. Two routes: "/" landing (placeholder only for now) and "/app" console.
+
+Write exactly these files:
+- CLAUDE.md: project context, stack, commands, and rules: simple code, subtract before adding, fix root causes, no speculative abstractions; never handle private keys/seeds in code or logs; no mainnet trades or fund movement without Jian's explicit OK; secrets only via env, never committed; small focused commits (hackathon from-scratch rule, big dump commits risk disqualification); every AI-written file is recorded in AI_ATTRIBUTION.md.
+- docs/SPEC.md: problem, user (solo HL basis trader), core concepts (hedge group, drift %, funding, liquidation distance, permission tiers), the security model above, partner-track usage (Hedera HCS audit log; Uniswap for spot leg/rebalance quotes; ENS name for the agent/user identity), out of scope.
+- docs/PLAN.md: walking skeleton first, as ordered milestones with acceptance checks: M0 scaffold; M1 read-only portfolio console from public Hyperliquid info API for a given address (no keys); M2 hedge-group view with drift, funding, liquidation distance; M3 "explain" (agent explains position state in plain words); M4 draft-and-approve (agent drafts a hedge fix, user approves; still no execution); M5 Telegram bot; then caps/allowlist, agent-wallet execution behind explicit OK, Hedera HCS log, Uniswap, ENS, MCP/x402, landing + brand. Mark Dec 4/5/6 day targets and a cut line.
+- AI_ATTRIBUTION.md: table per file (path, author: human/Claude Code/Cursor agent, notes) plus a "Prompts used" section; record this prompt verbatim (it is in PROMPT.md) as the prompt for these docs.
+- README.md: one-liner "An agent for your whole on-chain portfolio", short what/why, status (Phase 0), sections "AI attribution" (pointer to AI_ATTRIBUTION.md) and "Starter kits and libraries" (list the stack above).
+
+Keep each doc tight and concrete; no marketing fluff.
+~~~~
