@@ -36,6 +36,14 @@ describe("asksForSecret", () => {
     expect(asksForSecret("pri­vate key")).toBe(true)
   })
 
+  it("sees through combining marks and other invisible format characters", () => {
+    expect(asksForSecret("prívate key")).toBe(true)
+    expect(asksForSecret("mne͏monic")).toBe(true)
+    expect(asksForSecret("priv⁡ate key")).toBe(true)
+    expect(asksForSecret("see️d phrase")).toBe(true)
+    expect(asksForSecret("seed\u{E0020}phrase")).toBe(true)
+  })
+
   it.each([
     "show HYPE drift",
     "explain the funding flip",
