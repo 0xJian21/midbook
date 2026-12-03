@@ -64,6 +64,8 @@ MCP server exposing read and explain tools (and draft, no execute); x402 payment
 Real landing at `/`, name/logo, demo video, "keys and quantum" note, README polish.
 - Status: part 1 (the landing page only) implemented on branch `m12-landing`; the demo video and the keys/quantum note are not in this PR; awaiting review and merge, not yet accepted.
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
+- Pre-deploy checklist:
+  - [ ] Pre-deploy: /api/explain needs a rate limit and an origin check before any public deploy.
 
 ## Day targets
 - **Dec 4**: M0 to M3 (read-only skeleton and explain). Stretch: start M4.
