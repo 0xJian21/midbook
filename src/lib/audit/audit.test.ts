@@ -56,7 +56,7 @@ describe("serializeAuditEvent", () => {
     expect(JSON.parse(serializeAuditEvent(group, NOW)).perpShortNotionalUsd).toBe(59000.12)
     const tiny = serializeAuditEvent({ ...drift, driftPct: -0.001 } as AuditEvent, NOW)
     expect(JSON.parse(tiny).driftPct).toBe(0)
-    expect(tiny).not.toContain("-0")
+    expect(tiny).not.toContain('"driftPct":-0')
   })
 
   it("serialises every event type under the size limit", () => {

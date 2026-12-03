@@ -40,6 +40,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m8.md | Claude Code | M8 prompt, verbatim. |
 | package.json, pnpm-lock.yaml | Claude Code | M8: `pnpm add @hashgraph/sdk` (server-side only, testnet). |
 | src/lib/audit/audit.test.ts | Claude Code | M8: Vitest tests for the audit event module (written first, red before green). |
+| src/lib/audit/audit.ts | Claude Code | M8: audit event schema, deterministic serialiser, untrusted-message parser. |
+| src/lib/audit/client.ts | Claude Code | M8: `HcsClient` interface, API response types, HashScan URL helpers (no SDK import). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
