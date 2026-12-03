@@ -145,6 +145,8 @@ describe("templateExplanation", () => {
     const e = templateExplanation(ungrouped)
     expect(e.whatsOff).toContain("no matching")
     expect(e.whatsOff).toContain("$45,000.00")
+    expect(e.whyItMatters).toContain("smaller is at least 1% of the larger")
+    expect(e.whyItMatters).not.toContain("within 1%")
   })
 })
 
