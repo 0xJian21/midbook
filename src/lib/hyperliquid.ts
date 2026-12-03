@@ -1,0 +1,70 @@
+// Public Hyperliquid info API. Read-only, no keys. Numbers arrive as strings.
+const INFO_URL = "https://api.hyperliquid.xyz/info"
+
+export const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
+
+export type PerpPosition = {
+  coin: string
+  szi: string
+  entryPx: string | null
+  positionValue: string
+  unrealizedPnl: string
+  leverage: { type: string; value: number }
+  liquidationPx: string | null
+}
+
+export type SpotBalance = {
+  coin: string
+  total: string
+  hold: string
+}
+
+export type Portfolio = {
+  accountValue: string
+  totalMarginUsed: string
+  withdrawable: string
+  positions: PerpPosition[]
+  balances: SpotBalance[]
+}
+
+type ClearinghouseState = {
+  marginSummary: { accountValue: string; totalMarginUsed: string }
+  withdrawable: string
+  assetPositions: { position: PerpPosition }[]
+}
+
+type SpotClearinghouseState = {
+  balances: SpotBalance[]
+}
+
+async function info<T>(body: object, signal: AbortSignal): Promise<T> {
+  const res = await fetch(INFO_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  })
+  if (!res.ok) throw new Error(`Hyperliquid API returned HTTP ${res.status}`)
+  try {
+    return (await res.json()) as T
+  } catch {
+    throw new Error("Hyperliquid API returned an unreadable response")
+  }
+}
+
+export async function fetchPortfolio(
+  user: string,
+  signal: AbortSignal,
+): Promise<Portfolio> {
+  const [perp, spot] = await Promise.all([
+    info<ClearinghouseState>({ type: "clearinghouseState", user }, signal),
+    info<SpotClearinghouseState>({ type: "spotClearinghouseState", user }, signal),
+  ])
+  return {
+    accountValue: perp.marginSummary.accountValue,
+    totalMarginUsed: perp.marginSummary.totalMarginUsed,
+    withdrawable: perp.withdrawable,
+    positions: perp.assetPositions.map((p) => p.position),
+    balances: spot.balances.filter((b) => Number(b.total) !== 0),
+  }
+}

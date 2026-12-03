@@ -9,8 +9,9 @@ test("landing and console load", async ({ page }) => {
   await page.getByRole("link", { name: "Open console" }).click()
   await expect(page).toHaveURL(/\/app$/)
   await expect(page.getByText("Sidebar")).toBeVisible()
-  await expect(page.getByText("Read-only portfolio: coming in M1")).toBeVisible()
+  await expect(page.getByLabel("Wallet address")).toBeVisible()
 
   await page.goto("/app")
-  await expect(page.getByText("Read-only portfolio: coming in M1")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Portfolio" })).toBeVisible()
+  await expect(page.getByLabel("Wallet address")).toBeVisible()
 })

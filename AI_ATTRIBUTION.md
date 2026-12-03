@@ -20,6 +20,14 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | playwright.config.ts, e2e/smoke.spec.ts | Cursor cloud agent | One Playwright smoke test that loads both routes. |
 | .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. |
 | docs/prompts/ci.md | Claude Code | Verbatim prompt for the CI workflow. |
+| src/lib/hyperliquid.ts | Claude Code | M1: public HL info API types and fetch helper (read-only, no keys). |
+| src/Console.tsx | Claude Code | M1: `/app` console with address input, URL query, loading/empty/error states, tables. |
+| src/App.tsx | Claude Code | M1: console moved to `src/Console.tsx`; landing unchanged. |
+| src/components/ui/input.tsx, button.tsx, table.tsx, alert.tsx | Claude Code | M1: added with `shadcn add` (radix-nova). |
+| e2e/portfolio.spec.ts, e2e/fixtures/portfolio.ts | Claude Code | M1: Playwright tests with `page.route` mocks of the HL info API; fixtures are invented values. |
+| e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
+| docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
+| docs/PLAN.md | Claude Code | M1 status line. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -60,3 +68,7 @@ Short note on the prompt: scaffold Midbook on branch `phase0-scaffold` (do not p
 ### CI workflow (Claude Code)
 
 Verbatim prompt in `docs/prompts/ci.md`.
+
+### M1 read-only portfolio console (Claude Code)
+
+See `docs/prompts/m1.md` for the full prompt.
