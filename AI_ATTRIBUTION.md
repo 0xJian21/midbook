@@ -37,6 +37,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/hyperliquid.ts, src/Console.tsx | Claude Code | M2: metaAndAssetCtxs fetch, cumFunding type, `fetchedAt`, last-updated line, `formatPrice` in price columns. |
 | src/lib/hedge.ts | Claude Code | M2: pure hedge-group formulas and grouping. |
 | vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
+| docs/prompts/m8.md | Claude Code | M8 prompt, verbatim. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -85,3 +86,7 @@ See `docs/prompts/m1.md` for the full prompt.
 ### M2 hedge-group view (Claude Code)
 
 See `docs/prompts/m2.md` for the full prompt.
+
+### M8 Hedera HCS audit log, testnet (Claude Code)
+
+See `docs/prompts/m8.md` for the full prompt.
