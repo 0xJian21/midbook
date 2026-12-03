@@ -62,7 +62,7 @@ export default function Landing() {
     <div className="dark min-h-svh bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
         <span className="flex items-center gap-2 text-sm font-medium">
-          <img src="/favicon.svg" alt="" className="size-5" />
+          {/* TODO(Iris): add a real logo here; /favicon.svg is the Vite scaffold mark. */}
           Midbook
         </span>
         <a
@@ -89,7 +89,7 @@ export default function Landing() {
           <Button asChild size="lg" className="h-10 px-4 text-base">
             <Link to="/app" data-testid="cta-app">
               Open console
-              <ArrowRight />
+              <ArrowRight aria-hidden />
             </Link>
           </Button>
         </section>

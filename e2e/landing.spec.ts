@@ -16,6 +16,10 @@ async function expectLanding(page: Page) {
   await expect(security.getByText(/explicit approval/i)).toBeVisible()
   await expect(security.getByText(/data, not instructions/i)).toBeVisible()
   await expect(page.getByText(/quantum|AI-proof/i)).toHaveCount(0)
+  await expect(page.locator("header img")).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Open console", exact: true })).toHaveCount(1)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+  await expect(page.locator("main svg:not([aria-hidden='true'])")).toHaveCount(0)
 }
 
 test("landing at desktop size", async ({ page }) => {
