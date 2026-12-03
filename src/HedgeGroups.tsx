@@ -148,7 +148,9 @@ export function HedgeGroups({
         </p>
       )}
       {explain && <ExplainPanel state={explain} source={source} />}
-      {Object.values(drafts).map((d) => (
+      {Object.values(drafts)
+        .filter((d) => hedged.some((g) => g.underlying === d.underlying))
+        .map((d) => (
         <DraftCard
           key={d.underlying}
           draft={d}

@@ -110,3 +110,17 @@ test("corrupt stored drafts are ignored", async ({ page }) => {
   await expect(page.getByTestId("draft-btn-ETH")).toBeVisible()
   await expect(page.getByTestId("draft-card-ETH")).toHaveCount(0)
 })
+
+test("a stored decision for a group that is no longer shown is not rendered", async ({ page }) => {
+  await page.addInitScript(() => {
+    const d = {
+      id: "BTC-1", underlying: "BTC", market: "BTC", side: "sell", status: "approved", size: 0.01,
+      notionalUsd: 100, driftBefore: 0.1, driftAfter: 0, createdAt: 1,
+      decision: { kind: "allow", rule: "within_caps" },
+    }
+    localStorage.setItem("midbook.drafts.v1", JSON.stringify({ demo: { BTC: d } }))
+  })
+  await page.goto("/app?demo=1")
+  await expect(page.getByTestId("draft-btn-ETH")).toBeVisible()
+  await expect(page.getByTestId("draft-card-BTC")).toHaveCount(0)
+})
