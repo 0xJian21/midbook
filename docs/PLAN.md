@@ -35,9 +35,12 @@ Same read, explain, and draft/approve flow via Telegram, with alerts for drift, 
 Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool allowlist, freeze on unexpected permission requests, refusal of key/seed requests.
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
-### M7 Agent-wallet execution (needs Jian's explicit OK)
-Trade-only HL agent wallet, key from env, executing approved plans only; one-tap revoke.
-- Accept: first run on a testnet or smallest mainnet size only after Jian says so; revoke works; withdraw call is impossible by construction (not in the tool list).
+### M7 Per-move one-time key execution
+The user signs a readable approveAgent for a fresh throwaway key (unnamed agent, so each approval replaces the last, with the shortest validUntil Hyperliquid allows). Midbook uses it for exactly one M6-gated order and never stores it. Midbook enforces "one-time" with a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval (unnamed agent) or valid_until expiry. Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them. The default UX is read-only; signing appears only when the user confirms a drafted move. M6 caps and allowlist remain the gate before any approval.
+- Status: the M7 UI comes after M4 and M6 are merged, plus `/pstack:interrogate`. Held until then.
+- Gate: prove it end to end on Hyperliquid testnet with a throwaway wallet before any UI. Any real order needs Jian's explicit OK for that exact action, testnet first.
+- Fallback if the gate fails: option B (the Origami model), a short-lived trade-only session agent, with M6 gating every move.
+- Accept: a testnet end-to-end run with a throwaway wallet shows one approveAgent, one M6-gated order, and the key not stored afterwards; only order and cancel actions are built (Midbook's action builder, not a Hyperliquid restriction).
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
@@ -58,6 +61,7 @@ MCP server exposing read and explain tools (and draft, no execute); x402 payment
 
 ### M12 Landing + brand
 Real landing at `/`, name/logo, demo video, "keys and quantum" note, README polish.
+- Status: part 1 (the landing page only) implemented on branch `m12-landing`; the demo video and the keys/quantum note are not in this PR; awaiting review and merge, not yet accepted.
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
 
 ## Day targets
@@ -71,3 +75,7 @@ Cut in this order if behind: M11 first, then M10, then M9, then M7 live executio
 
 ## Working rules
 Small focused commits, one AI_ATTRIBUTION.md row per new file, Playwright check before marking a milestone done.
+
+## Decision log
+- 2026-12-04, 5:16 AM MYT: No standing trade key; the user approves each move. An agent wallet remains a possible later opt-in tier.
+- 2026-12-04, 5:24 AM MYT: A spike found that browser wallets reject HL's chainId-1337 order typed data, so Jian chose option C (per-move one-time key execution) with option B (the Origami model: a short-lived trade-only session agent, with M6 gating every move) as the fallback.
