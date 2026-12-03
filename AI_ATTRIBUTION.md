@@ -18,6 +18,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | components.json, src/lib/utils.ts | Cursor cloud agent | `shadcn init` with the nova preset and Lucide. No UI components added. |
 | src/App.tsx | Cursor cloud agent | Placeholder `/` landing and `/app` console shell. |
 | playwright.config.ts, e2e/smoke.spec.ts | Cursor cloud agent | One Playwright smoke test that loads both routes. |
+| .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. |
+| docs/prompts/ci.md | Claude Code | Verbatim prompt for the CI workflow. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -54,3 +56,7 @@ Keep each doc tight and concrete; no marketing fluff.
 ### Phase 0 scaffold (Cursor cloud agent)
 
 Short note on the prompt: scaffold Midbook on branch `phase0-scaffold` (do not push `main`) in small commits. Place the Phase 0 docs at the repo root and in `docs/`, then add a minimal Vite + React + TypeScript app with pnpm: Tailwind, shadcn/ui init with Lucide only, React Router routes `/` (heading "Midbook", the one-liner, a link to `/app`) and `/app` (sidebar placeholder and "Read-only portfolio: coming in M1"), one Playwright smoke test for both routes, and scripts `dev`, `build`, `typecheck`, `lint`, `test`. Do not add Motion, Sonner, or Recharts until a feature uses them. No private keys, secrets, or `.env` values. Record these files here. A follow-up required every new commit's author and committer to be `0xJian21 <75770793+0xJian21@users.noreply.github.com>`. The already-pushed `Initial commit` on `main` was left as-is.
+
+### CI workflow (Claude Code)
+
+Verbatim prompt in `docs/prompts/ci.md`.
