@@ -43,6 +43,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/hcs/service.test.ts, server/hcs/config.test.ts | Claude Code | M8: Vitest tests for the audit service and topic config, mock client and mock fetch (written first). |
 | server/hcs/config.ts, server/hcs/mirror.ts, server/hcs/service.ts | Claude Code | M8: topic id resolution, mirror-node reader with untrusted-message validation, audit service with post cap and fixed error set. |
 | server/hcs/sdk-client.ts, server/hcs/sdk-client.test.ts | Claude Code | M8: lazy `@hashgraph/sdk` testnet client (submit message, create topic); tests cover env errors only, never real keys. |
+| server/hcs/mirror.test.ts | Claude Code | M8 review fix: Vitest tests for mirror-node message validation (sequence, timestamp) and the fetch timeout (written first). |
 | server/hcs/vite-plugin.test.ts | Claude Code | M8: Vitest tests for the `/api/audit` request handler (written first). |
 | server/hcs/vite-plugin.ts, vite.config.ts, playwright.config.ts | Claude Code | M8: dev-server-only read-only `/api/audit` middleware (GET only, other methods 405), registered in Vite; Playwright server runs with `MIDBOOK_AUDIT_OFFLINE=1`. |
 | scripts/hcs-create-topic.ts | Claude Code | M8: idempotent one-time testnet topic creation (submit key = operator key, no admin key). Not run by the agent. |
