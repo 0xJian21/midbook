@@ -40,8 +40,8 @@ const steps = [
 const security = [
   {
     icon: KeyRound,
-    title: "You sign every move",
-    text: "Midbook never holds a key. Your wallet connects only to sign a move you approved, one transaction at a time.",
+    title: "You approve every move",
+    text: "Midbook never holds a standing trade key. Nothing trades until you approve that exact move, one at a time.",
   },
   {
     icon: SlidersHorizontal,
@@ -186,9 +186,10 @@ export default function Landing() {
           <h2 className="text-xl font-semibold">Security</h2>
           <p className="max-w-2xl text-muted-foreground">
             Today Midbook is read-only and holds no keys. When trading lands,
-            you sign each move yourself: Midbook drafts it, you approve it, and
-            your wallet signs that one transaction. There's no standing trade
-            key, so a bug or a hostile message can't move your funds.
+            you approve each move: Midbook drafts it, you check it, and
+            nothing executes until you approve that exact move. There's no
+            standing trade key, so a bug or a hostile message can't move your
+            funds.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {security.map((s) => (

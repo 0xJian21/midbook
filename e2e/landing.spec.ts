@@ -16,9 +16,11 @@ async function expectLanding(page: Page) {
 
   const security = page.getByTestId("security")
   await expect(security.getByRole("heading", { name: /Security/ })).toBeVisible()
-  await expect(security.getByText("You sign every move", { exact: true })).toBeVisible()
-  await expect(security.getByText(/Midbook never holds a key/)).toBeVisible()
+  await expect(security.getByText("You approve every move", { exact: true })).toBeVisible()
+  await expect(security.getByText(/Midbook never holds a standing trade key/)).toBeVisible()
+  await expect(security.getByText(/nothing executes until you approve that exact move/i)).toBeVisible()
   await expect(security.getByText(/no standing trade key/i)).toBeVisible()
+  await expect(page.getByText(/your wallet signs|you sign each move|wallet connects only to sign/i)).toHaveCount(0)
   await expect(security.getByText(/in the app or Telegram/)).toBeVisible()
   await expect(security.getByText(/spend cap/i).first()).toBeVisible()
   await expect(security.getByText(/explicit approval/i)).toBeVisible()
