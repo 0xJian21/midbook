@@ -5,7 +5,7 @@ import {
   isLiqAlert,
   isLiqDistanceAbsurd,
   type HedgeGroup,
-} from "./hedge"
+} from "./hedge.ts"
 
 export type Explanation = {
   whatsOff: string
