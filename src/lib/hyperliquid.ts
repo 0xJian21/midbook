@@ -1,3 +1,5 @@
+import type { Market } from "./hedge"
+
 // Public Hyperliquid info API. Read-only, no keys. Numbers arrive as strings.
 const INFO_URL = "https://api.hyperliquid.xyz/info"
 
@@ -11,6 +13,8 @@ export type PerpPosition = {
   unrealizedPnl: string
   leverage: { type: string; value: number }
   liquidationPx: string | null
+  // HL sign convention: positive = paid by the user, negative = received.
+  cumFunding?: { sinceOpen: string }
 }
 
 export type SpotBalance = {
@@ -25,6 +29,8 @@ export type Portfolio = {
   withdrawable: string
   positions: PerpPosition[]
   balances: SpotBalance[]
+  markets: Record<string, Market>
+  fetchedAt: number
 }
 
 type ClearinghouseState = {
@@ -36,6 +42,12 @@ type ClearinghouseState = {
 type SpotClearinghouseState = {
   balances: SpotBalance[]
 }
+
+// [meta, ctxs]: ctxs[i] belongs to meta.universe[i]. funding is the current per-hour rate.
+type MetaAndAssetCtxs = [
+  { universe: { name: string }[] },
+  { markPx: string; funding: string }[],
+]
 
 async function info<T>(body: object, signal: AbortSignal): Promise<T> {
   const res = await fetch(INFO_URL, {
@@ -56,9 +68,10 @@ export async function fetchPortfolio(
   user: string,
   signal: AbortSignal,
 ): Promise<Portfolio> {
-  const [perp, spot] = await Promise.all([
+  const [perp, spot, [meta, ctxs]] = await Promise.all([
     info<ClearinghouseState>({ type: "clearinghouseState", user }, signal),
     info<SpotClearinghouseState>({ type: "spotClearinghouseState", user }, signal),
+    info<MetaAndAssetCtxs>({ type: "metaAndAssetCtxs" }, signal),
   ])
   return {
     accountValue: perp.marginSummary.accountValue,
@@ -66,5 +79,12 @@ export async function fetchPortfolio(
     withdrawable: perp.withdrawable,
     positions: perp.assetPositions.map((p) => p.position),
     balances: spot.balances.filter((b) => Number(b.total) !== 0),
+    markets: Object.fromEntries(
+      meta.universe.map((u, i) => [
+        u.name,
+        { markPx: Number(ctxs[i].markPx), funding: Number(ctxs[i].funding) },
+      ]),
+    ),
+    fetchedAt: Date.now(),
   }
 }

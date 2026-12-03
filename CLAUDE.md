@@ -17,7 +17,8 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm build`: typecheck + production build
 - `pnpm typecheck`
 - `pnpm lint`
-- `pnpm test`: Playwright
+- `pnpm test:unit`: Vitest unit tests (`src/**/*.test.ts`)
+- `pnpm test`: Vitest, then Playwright
 
 ## Rules
 - Simple code. Subtract before adding. No speculative abstractions: build for the current milestone only.

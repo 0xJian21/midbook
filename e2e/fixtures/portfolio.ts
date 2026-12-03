@@ -46,3 +46,11 @@ export const emptyClearinghouse = {
 }
 
 export const emptySpot = { balances: [] }
+
+export const meta = [
+  { universe: [{ name: "HYPE" }, { name: "ETH" }] },
+  [
+    { markPx: "30.0", funding: "0.0000125" },
+    { markPx: "3000.0", funding: "0.00001" },
+  ],
+]

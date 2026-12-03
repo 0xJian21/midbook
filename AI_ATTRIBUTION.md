@@ -25,9 +25,18 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/App.tsx | Claude Code | M1: console moved to `src/Console.tsx`; landing unchanged. |
 | src/components/ui/input.tsx, button.tsx, table.tsx, alert.tsx | Claude Code | M1: added with `shadcn add` (radix-nova). |
 | e2e/portfolio.spec.ts, e2e/fixtures/portfolio.ts | Claude Code | M1: Playwright tests with `page.route` mocks of the HL info API; fixtures are invented values. |
+| e2e/fixtures/mock-info.ts | Claude Code | M2: shared `page.route` mock for the info API, moved out of portfolio.spec.ts. |
+| e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2: Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
-| docs/PLAN.md | Claude Code | M1 status line. |
+| docs/PLAN.md | Claude Code | M1 status line; M2 status line. |
+| docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
+| src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
+| src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
+| src/components/ui/badge.tsx | Claude Code | M2: added with `shadcn add badge`. |
+| src/lib/hyperliquid.ts, src/Console.tsx | Claude Code | M2: metaAndAssetCtxs fetch, cumFunding type, `fetchedAt`, last-updated line, `formatPrice` in price columns. |
+| src/lib/hedge.ts | Claude Code | M2: pure hedge-group formulas and grouping. |
+| vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -72,3 +81,7 @@ Verbatim prompt in `docs/prompts/ci.md`.
 ### M1 read-only portfolio console (Claude Code)
 
 See `docs/prompts/m1.md` for the full prompt.
+
+### M2 hedge-group view (Claude Code)
+
+See `docs/prompts/m2.md` for the full prompt.

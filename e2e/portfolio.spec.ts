@@ -1,33 +1,16 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 import {
   ADDRESS,
   clearinghouse,
   emptyClearinghouse,
   emptySpot,
+  meta,
   spot,
 } from "./fixtures/portfolio"
-
-const INFO = "https://api.hyperliquid.xyz/info"
-
-// Mocks the info API by request type and counts calls. Nothing reaches the live API.
-async function mockInfo(
-  page: Page,
-  responses: { clearinghouseState: unknown; spotClearinghouseState: unknown } | "fail",
-) {
-  const calls: string[] = []
-  await page.route(INFO, (route) => {
-    const type = route.request().postDataJSON().type as string
-    calls.push(type)
-    if (responses === "fail") return route.fulfill({ status: 500, body: "boom" })
-    return route.fulfill({
-      json: responses[type as keyof typeof responses],
-    })
-  })
-  return calls
-}
+import { mockInfo } from "./fixtures/mock-info"
 
 test("filled portfolio", async ({ page }) => {
-  await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot })
+  await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot, metaAndAssetCtxs: meta })
   await page.goto(`/app?address=${ADDRESS}`)
 
   await expect(page.getByText("$12,345.67")).toBeVisible()
@@ -51,7 +34,7 @@ test("filled portfolio", async ({ page }) => {
 })
 
 test("submitting an address updates the URL and loads", async ({ page }) => {
-  await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot })
+  await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot, metaAndAssetCtxs: meta })
   await page.goto("/app")
   await page.getByLabel("Wallet address").fill(ADDRESS)
   await page.getByRole("button", { name: "Load" }).click()
@@ -63,6 +46,7 @@ test("empty portfolio", async ({ page }) => {
   await mockInfo(page, {
     clearinghouseState: emptyClearinghouse,
     spotClearinghouseState: emptySpot,
+    metaAndAssetCtxs: meta,
   })
   await page.goto(`/app?address=${ADDRESS}`)
   await expect(page.getByText("No perp positions or spot balances")).toBeVisible()
@@ -78,6 +62,7 @@ test("invalid address makes no request", async ({ page }) => {
   const calls = await mockInfo(page, {
     clearinghouseState: clearinghouse,
     spotClearinghouseState: spot,
+    metaAndAssetCtxs: meta,
   })
   await page.goto("/app")
   await page.getByLabel("Wallet address").fill("0x123")
