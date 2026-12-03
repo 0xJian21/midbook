@@ -74,6 +74,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/demo.ts | Claude Code | M3 scope update: invented demo portfolio and the Demo data / Live labels. |
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
+| docs/prompts/m4.md | Claude Code | M4 prompt, verbatim (written by the executor from the M4 brief; the build itself is not started yet). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -145,3 +146,7 @@ See `docs/prompts/m3.md` for the full prompt.
 ### M3 scope update: net PnL framing and demo/live labels (Claude Code)
 
 See `docs/prompts/m3b.md` for the full prompt.
+
+### M4 draft and approve (Claude Code)
+
+See `docs/prompts/m4.md` for the full prompt.
