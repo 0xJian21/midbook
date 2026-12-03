@@ -83,6 +83,20 @@ describe("evaluateOrder: per-order cap", () => {
     const v = evaluateOrder(state, { ...config, maxOrderUsd: 50 }, order({ notionalUsd: 60 }))
     expectDeny(v, "over_order_cap")
   })
+  it.each([
+    ["no config", undefined],
+    ["no venues", { ...config, venues: undefined }],
+    ["markets as a string", { ...config, markets: "HYPE" }],
+  ])("denies an order with a malformed config (%s) instead of throwing", (_, c) => {
+    expectDeny(evaluateOrder(state, c as unknown as PolicyConfig, order()), "invalid_data")
+  })
+  it.each([
+    ["no config", undefined],
+    ["no tools", { ...config, tools: undefined }],
+  ])("denies a tool call with a malformed config (%s) instead of throwing", (_, c) => {
+    const call = { name: "get_positions", args: {} }
+    expectDeny(evaluateToolCall(state, c as unknown as PolicyConfig, call), "invalid_data")
+  })
 })
 
 describe("evaluateOrder: per-day cap", () => {

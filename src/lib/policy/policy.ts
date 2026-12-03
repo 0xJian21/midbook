@@ -97,8 +97,11 @@ function checkOrder(state: PolicyState, config: PolicyConfig, request: OrderRequ
   // An earlier day would read as zero usage and dodge the day cap.
   if (day < state.day) return deny("invalid_data", "the order time is before the day already recorded.")
   if (!isAmount(state.dayNotionalUsd)) return deny("invalid_data", "today's recorded usage is corrupt.")
-  if (!isAmount(config.maxOrderUsd) || !isAmount(config.maxDayUsd)) {
+  if (!isAmount(config?.maxOrderUsd) || !isAmount(config?.maxDayUsd)) {
     return deny("invalid_data", "the caps in the policy config are not valid amounts.")
+  }
+  if (!Array.isArray(config.venues) || !Array.isArray(config.markets)) {
+    return deny("invalid_data", "the venue or market allowlist in the policy config is not a list.")
   }
 
   if (!config.venues.includes(venue)) {
@@ -144,6 +147,9 @@ export function evaluateToolCall(state: PolicyState, config: PolicyConfig, call:
   const name: unknown = call?.name
   if (name === undefined || name === null) return { decision: deny("missing_data", "there is no tool call."), state }
   if (typeof name !== "string") return { decision: deny("invalid_data", "the tool name is not text."), state }
+  if (!Array.isArray(config?.tools)) {
+    return { decision: deny("invalid_data", "the tool allowlist in the policy config is not a list."), state }
+  }
   if (!config.tools.includes(name)) {
     return freeze(state, "tool_not_allowed", `tool ${JSON.stringify(name)} is not on the tool allowlist.`)
   }
