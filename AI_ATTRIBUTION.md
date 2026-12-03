@@ -45,6 +45,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
 | src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
 | src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
+| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
+| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
 | src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
