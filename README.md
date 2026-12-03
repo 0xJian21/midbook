@@ -12,6 +12,9 @@ Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uni
 ## Status
 Phase 0: M0 scaffold (placeholder routes only). Phase 1 is read-only (public Hyperliquid data, no keys). See [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md).
 
+## Audit log
+Plans, refusals, and decisions are written as small JSON messages to a Hedera Consensus Service topic on **testnet** and shown read-only in the console with HashScan links. Setup: `.env.example` and `pnpm hcs:create-topic`.
+
 ## AI attribution
 See [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) for which files were AI-written and the prompts used.
 
