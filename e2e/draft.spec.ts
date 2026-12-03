@@ -46,7 +46,8 @@ test("demo ETH is over the cap: shows the deny text and no Approve", async ({ pa
   await expect(card).toContainText("Demo data")
   await expect(card).toContainText("Nothing is sent to the exchange")
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Drafted")
-  await expect(page.getByTestId("draft-rule-ETH")).toContainText("No action taken: order of $9,000.00 is over the per-order cap of $500.00")
+  await expect(page.getByTestId("draft-rule-ETH")).toHaveText("Over the per-order cap of $500.00, so Midbook won't draft this for approval.")
+  await expect(page.getByTestId("draft-rule-ETH")).not.toContainText("explicit human approval")
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
   await shot(page, card, "deny")
 
@@ -55,9 +56,42 @@ test("demo ETH is over the cap: shows the deny text and no Approve", async ({ pa
   await expect(page.getByTestId("draft-reject-ETH")).toHaveCount(0)
 })
 
+test("demo SOL is inside the caps: approve records the decision with a time", async ({ page }) => {
+  const exchange: string[] = []
+  await page.route("**/exchange*", (route) => {
+    exchange.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto("/app?demo=1")
+  await page.getByTestId("draft-btn-SOL").click()
+  const card = page.getByTestId("draft-card-SOL")
+  await expect(card).toContainText("Sell 3 SOL perp, about $300.00, to cut drift from +2.91% to 0.00%")
+  await expect(card).toContainText("Demo data")
+  await expect(page.getByTestId("draft-status-SOL")).toHaveText("Drafted")
+  await expect(page.getByTestId("draft-rule-SOL")).toHaveText("Allowed by: within caps ($500 per order, $2,000 per day)")
+  await expect(page.getByTestId("draft-decided-at-SOL")).toHaveCount(0)
+  await shot(page, card, "allowed")
+
+  await page.getByTestId("draft-approve-SOL").click()
+  await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
+  await expect(page.getByTestId("draft-approve-SOL")).toHaveCount(0)
+  await expect(page.getByTestId("draft-reject-SOL")).toHaveCount(0)
+  const decidedAt = page.getByTestId("draft-decided-at-SOL")
+  await expect(decidedAt).toBeVisible()
+  const time = (await decidedAt.textContent())?.trim()
+  expect(time).toBeTruthy()
+  await shot(page, card, "approved")
+
+  await page.reload()
+  await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
+  await expect(page.getByTestId("draft-decided-at-SOL")).toHaveText(time!)
+  expect(exchange).toEqual([])
+})
+
 test("only drifted groups get a Draft button", async ({ page }) => {
   await page.goto("/app?demo=1")
   await expect(page.getByTestId("draft-btn-ETH")).toBeVisible()
+  await expect(page.getByTestId("draft-btn-SOL")).toBeVisible()
   await expect(page.getByTestId("draft-btn-HYPE")).toHaveCount(0)
 })
 
@@ -74,10 +108,12 @@ test("approve inside the caps records the decision and sends nothing", async ({ 
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Approved")
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
   await expect(page.getByTestId("draft-reject-ETH")).toHaveCount(0)
-  await shot(page, card, "approved")
+  const time = (await page.getByTestId("draft-decided-at-ETH").textContent())?.trim()
+  expect(time).toBeTruthy()
 
   await page.reload()
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Approved")
+  await expect(page.getByTestId("draft-decided-at-ETH")).toHaveText(time!)
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
   expect(exchange).toEqual([])
 })
@@ -90,9 +126,12 @@ test("reject records the decision and it survives a reload", async ({ page }) =>
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Rejected")
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
   await shot(page, card, "rejected")
+  const time = (await page.getByTestId("draft-decided-at-ETH").textContent())?.trim()
+  expect(time).toBeTruthy()
 
   await page.reload()
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Rejected")
+  await expect(page.getByTestId("draft-decided-at-ETH")).toHaveText(time!)
   expect(exchange).toEqual([])
 })
 

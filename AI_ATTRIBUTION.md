@@ -91,6 +91,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Console.tsx | Claude Code | M4: `min-w-0` on main and the placeholder sidebar hidden below md, so the console no longer overflows horizontally at 390px. |
 | e2e/draft.spec.ts, e2e/fixtures/draft.ts | Claude Code | M4: Playwright tests for the draft card (cap deny, approve, reject, reload, per-address, corrupt storage, zero /exchange requests); small-drift fixture with invented numbers. |
 | docs/screenshots/m4-{approved,rejected,deny}-{1440,390}.png | Claude Code | M4: draft card screenshots at 1440 and 390px, taken by the Playwright spec. |
+| docs/screenshots/m4-allowed-{1440,390}.png | Claude Code | M4 follow-up: allowed (pre-approve) SOL demo card; m4-approved-* now come from the approved SOL demo card. |
 | docs/PLAN.md | Claude Code | M4 status line. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
