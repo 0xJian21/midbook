@@ -29,6 +29,9 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
 | docs/PLAN.md | Claude Code | M1 status line. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
+| src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
+| src/lib/hedge.ts | Claude Code | M2: pure hedge-group formulas and grouping. |
+| vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
