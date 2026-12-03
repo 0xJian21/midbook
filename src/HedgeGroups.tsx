@@ -15,6 +15,8 @@ import type { DataSource } from "@/lib/demo"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
+  DRIFT_ALERT_PCT,
+  LIQ_DISTANCE_ALERT_PCT,
   formatPrice,
   formatUsd,
   isDriftAlert,
@@ -166,11 +168,15 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
       <TableCell className="text-right">
         <span data-testid={`drift-${u}`}>{orDash(g.drift, (d) => pct(d))}</span>{" "}
         {alert ? (
-          <Badge variant="destructive" data-testid={`drift-badge-${u}`}>
+          <Badge variant="destructive" data-testid={`drift-badge-${u}`} title={`Drift above ${DRIFT_ALERT_PCT}%`}>
             Drifted
           </Badge>
         ) : (
-          g.drift !== null && <Badge variant="outline">Hedged</Badge>
+          g.drift !== null && (
+            <Badge variant="outline" title={`Drift within ${DRIFT_ALERT_PCT}%`}>
+              Hedged
+            </Badge>
+          )
         )}
         {g.drift !== null && Number(g.drift.toFixed(2)) !== 0 && (
           <div className="text-xs text-muted-foreground" data-testid={`drift-direction-${u}`}>
@@ -202,7 +208,7 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
           </span>
         )}
         {liqAlert && (
-          <Badge variant="destructive" data-testid={`liq-badge-${u}`}>
+          <Badge variant="destructive" data-testid={`liq-badge-${u}`} title={`Liq. distance under ${LIQ_DISTANCE_ALERT_PCT}%`}>
             Near liquidation
           </Badge>
         )}
