@@ -194,6 +194,10 @@ export function parseExplanation(text: string, input: ExplainInput): Explanation
     return null
   }
   const all = `${whatsOff} ${whyItMatters} ${safeToIgnore}`
-  if (!citedTokens(input).some((t) => all.includes(t))) return null
+  // Tokens of 3+ chars matched as whole numbers, so "1" or "0" in any text does not count as a citation.
+  const cited = citedTokens(input).some(
+    (t) => t.length >= 3 && new RegExp(`(?<![\\d.,])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|[.,]\\d)`).test(all),
+  )
+  if (!cited) return null
   return { whatsOff, whyItMatters, safeToIgnore, source: "llm" }
 }
