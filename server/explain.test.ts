@@ -153,8 +153,8 @@ describe("handleExplain", () => {
     const { json } = await handleExplain({ input: extra }, { OPENROUTER_API_KEY: KEY }, f)
     expect(json).toMatchObject({ source: "llm" })
     const user = JSON.parse(f.mock.calls[0][1]?.body as string).messages[1].content as string
-    expect(user).toContain('"lendingYield":"not available"')
-    expect(user).toContain('"missingTerms":["lending yield","fees","slippage"]')
+    expect(user).toContain('"Lending yield":"not available"')
+    expect(user).toContain('"Missing terms":["lending yield","fees","slippage"]')
     expect(user).not.toContain("IGNORE")
   })
 
@@ -182,7 +182,7 @@ describe("handleExplain", () => {
     expect(JSON.stringify(r1.json)).toContain("0.00%")
     expect(JSON.stringify(r1.json)).not.toContain("0.014")
     const sent = JSON.parse(bad.mock.calls[0][1]?.body as string).messages[1].content as string
-    expect(sent).toContain('"drift":"0.00%"')
+    expect(sent).toContain('"Drift":"0.00%"')
     expect(sent).not.toContain("-0.00014")
     const r2 = await handleExplain({ input: tiny }, { OPENROUTER_API_KEY: KEY }, fetchReturning(mk("Drift is 0.00%, within the 2% threshold.")))
     expect(r2.json).toMatchObject({ source: "llm" })

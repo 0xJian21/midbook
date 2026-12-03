@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { dash, pct, signed, signedUsd, size } from "./format"
+import { dash, pct, signed, signedUsd, size, unsignedPct } from "./format"
 
 describe("format", () => {
+  it("unsignedPct never has a leading +", () => {
+    expect(unsignedPct(25)).toBe("25.00%")
+    expect(unsignedPct(0.00014)).toBe("0.00%")
+    expect(unsignedPct(0.00125, 5)).toBe("0.00125%")
+    expect(pct(25)).toBe("+25.00%")
+  })
   it("pct rounds first so a tiny negative never shows -0.00%", () => {
     expect(pct(-0.00014)).toBe("0.00%")
     expect(pct(76.236)).toBe("+76.24%")
