@@ -1,6 +1,7 @@
 import {
   DRIFT_ALERT_PCT,
   LIQ_DISTANCE_ALERT_PCT,
+  MIN_LEG_RATIO,
   isDriftAlert,
   isLiqAlert,
   isLiqDistanceAbsurd,
@@ -107,7 +108,7 @@ export function templateExplanation(i: ExplainInput): Explanation {
       `${u} has no matching spot + perp short pair (${legs.join(" and ") || "no open legs"}), so no drift is computed.`,
     )
     why.push(
-      `Without a spot leg and a perp short within 1% of each other in size, ${u} is not a hedge, so price moves hit it directly.`,
+      `Without a spot leg and a perp short where the smaller is at least ${MIN_LEG_RATIO * 100}% of the larger, ${u} is not a hedge, so price moves hit it directly.`,
     )
   } else if (i.driftPct !== null && i.spotNotionalUsd !== null && i.perpShortNotionalUsd !== null) {
     const legs = `Spot is ${usd(i.spotNotionalUsd)} and the perp short is ${usd(i.perpShortNotionalUsd)}.`
