@@ -1,4 +1,4 @@
-import { PanelLeft } from "lucide-react"
+import { Console } from "./Console"
 import { BrowserRouter, Link, Route, Routes } from "react-router"
 
 export default function App() {
@@ -21,19 +21,5 @@ function Landing() {
         Open console
       </Link>
     </main>
-  )
-}
-
-function Console() {
-  return (
-    <div className="flex min-h-svh">
-      <aside className="flex w-56 items-center gap-2 border-r p-4">
-        <PanelLeft aria-hidden="true" className="size-4" />
-        <span>Sidebar</span>
-      </aside>
-      <main className="flex-1 p-6">
-        <p>Read-only portfolio: coming in M1</p>
-      </main>
-    </div>
   )
 }
