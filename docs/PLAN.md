@@ -10,7 +10,7 @@ Vite + React + TS + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts, 
 
 ### M1 Read-only portfolio console
 Given an address, fetch from the public HL info API (no keys): spot balances, perp positions, mark prices. Render in `/app`.
-- Status: implemented in the M1 change; awaiting review and merge, not yet accepted.
+- Status: implemented in the M1 change; awaiting review and merge, not yet accepted. Scope update: Explain is framed around net PnL (funding earned + lending yield - slippage/fees) with account health, leverage and notional; only funding earned and perp unrealized PnL (context) are in the data, so lending yield, fees and slippage are labelled "not available" and net PnL is never computed. `/app?demo=1` shows invented demo data, labelled "Demo data" ("Live" for API data) in the badge and the Explain panel.
 - Accept: pasting a known public address shows balances and positions matching the HL UI; invalid address shows an error toast; no key or env var needed. Playwright test with a recorded fixture.
 
 ### M2 Hedge-group view

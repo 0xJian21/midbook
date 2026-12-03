@@ -57,6 +57,10 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3: Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
 | docs/PLAN.md, CLAUDE.md | Claude Code | M3: status line and server-choice note; server-side env names. |
 | docs/prompts/m3.md | Claude Code | M3 prompt, verbatim. |
+| src/lib/explain.ts, src/lib/explain.test.ts, server/explain.ts, server/explain.test.ts, src/HedgeGroups.tsx, src/Console.tsx | Claude Code | M3 scope update: net PnL terms and account context in the explain input, prompt and template; tests written first. |
+| src/lib/demo.ts | Claude Code | M3 scope update: invented demo portfolio and the Demo data / Live labels. |
+| src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
+| docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -116,3 +120,7 @@ See `docs/prompts/m12-landing-iris.md` for the full prompt.
 ### M3 explain (Claude Code)
 
 See `docs/prompts/m3.md` for the full prompt.
+
+### M3 scope update: net PnL framing and demo/live labels (Claude Code)
+
+See `docs/prompts/m3b.md` for the full prompt.
