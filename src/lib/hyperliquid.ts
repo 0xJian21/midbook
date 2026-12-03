@@ -45,7 +45,7 @@ type SpotClearinghouseState = {
 
 // [meta, ctxs]: ctxs[i] belongs to meta.universe[i]. funding is the current per-hour rate.
 type MetaAndAssetCtxs = [
-  { universe: { name: string }[] },
+  { universe: { name: string; szDecimals?: number }[] },
   { markPx: string; funding: string }[],
 ]
 
@@ -82,7 +82,7 @@ export async function fetchPortfolio(
     markets: Object.fromEntries(
       meta.universe.map((u, i) => [
         u.name,
-        { markPx: Number(ctxs[i].markPx), funding: Number(ctxs[i].funding) },
+        { markPx: Number(ctxs[i].markPx), funding: Number(ctxs[i].funding), szDecimals: u.szDecimals },
       ]),
     ),
     fetchedAt: Date.now(),
