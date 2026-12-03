@@ -100,6 +100,7 @@ See `docs/prompts/m2.md` for the full prompt.
 ### M12 landing page, part 1 (Claude Code)
 
 See `docs/prompts/m12-landing.md` for the full prompt.
+
 ### M6 caps and allowlist policy (Claude Code)
 
 See `docs/prompts/m6.md` for the full prompt.
