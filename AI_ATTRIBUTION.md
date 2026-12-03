@@ -29,7 +29,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2: Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
-| docs/PLAN.md | Claude Code | M1 status line; M2 status line. |
+| docs/PLAN.md | Claude Code | M1 status line; M2 status line; M6 status line and decisions. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 | src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
 | src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
