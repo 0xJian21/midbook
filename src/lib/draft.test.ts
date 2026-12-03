@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { describe, expect, it, vi } from "vitest"
 import {
   decide,
@@ -11,6 +10,8 @@ import {
 import { groupLegs, type HedgeGroup } from "./hedge"
 import { DEFAULT_POLICY_CONFIG } from "./policy/config"
 import { INITIAL_POLICY_STATE, type PolicyState } from "./policy/policy"
+import draftSource from "./draft.ts?raw"
+import cardSource from "../DraftCard.tsx?raw"
 
 const NOW = Date.UTC(2026, 11, 4, 12)
 
@@ -263,8 +264,10 @@ describe("nothing calls the exchange", () => {
       /\bsign(ing|ature|er|Typed\w*)?\b/i,
       /private\s*key|seed|mnemonic|secret/i,
     ]
-    for (const file of ["src/lib/draft.ts", "src/DraftCard.tsx"]) {
-      const text = readFileSync(file, "utf8")
+    for (const [file, text] of [
+      ["src/lib/draft.ts", draftSource],
+      ["src/DraftCard.tsx", cardSource],
+    ]) {
       for (const re of banned) expect(text, `${file} matches ${re}`).not.toMatch(re)
     }
   })

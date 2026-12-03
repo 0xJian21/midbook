@@ -85,6 +85,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/hedge.ts, src/lib/hedge.test.ts, src/lib/hyperliquid.ts | Claude Code | M4: optional `szDecimals` on `Market` and `HedgeGroup`, filled from `meta.universe`; test written first. |
 | src/lib/draft.test.ts | Claude Code | M4: unit tests for drafting, size/rounding, policy decisions, decide, the event hook and the no-exchange guard (written first, red before green). |
 | src/lib/draft.ts | Claude Code | M4: pure hedge-fix drafts (size, side, rounding, expected drift, M6 verdict), `decide`, `describeDraft`, `ruleLine` and the `OnDraftEvent` hook type. No execution. |
+| src/lib/draftStore.ts, src/lib/draftStore.test.ts | Claude Code | M4: decided drafts in localStorage (`midbook.drafts.v1`), validated on read; unit tests. |
+| src/DraftCard.tsx, src/HedgeGroups.tsx, src/Console.tsx | Claude Code | M4: Draft button on drifted groups, draft card with Approve/Reject (Approve hidden when denied), `onDraftEvent` prop passed through. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
