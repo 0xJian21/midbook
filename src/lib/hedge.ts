@@ -2,6 +2,9 @@ import type { PerpPosition, SpotBalance } from "./hyperliquid"
 
 export const DRIFT_ALERT_PCT = 2
 export const LIQ_DISTANCE_ALERT_PCT = 25
+// A spot leg and a perp short only form a hedge when the smaller notional is at least this
+// share of the larger one. Below it the spot side is dust, and a drift would be meaningless.
+export const MIN_LEG_RATIO = 0.01
 
 const HOURS_PER_YEAR = 24 * 365
 
@@ -23,6 +26,13 @@ export function liqDistancePct(liqPx: number | null, mark: number): number | nul
 
 export function isLiqAlert(dist: number | null): boolean {
   return dist !== null && Math.abs(dist) < LIQ_DISTANCE_ALERT_PCT
+}
+
+// Above this the liq price is almost certainly account-wide (portfolio margin), not for this leg.
+export const LIQ_DISTANCE_ABSURD_PCT = 1000
+
+export function isLiqDistanceAbsurd(dist: number | null): boolean {
+  return dist !== null && Math.abs(dist) > LIQ_DISTANCE_ABSURD_PCT
 }
 
 // HL funding rates from metaAndAssetCtxs are per hour.
@@ -96,10 +106,16 @@ export function groupLegs(
     const market = markets[underlying]
     const mark = market?.markPx ?? null
     const short = perp !== undefined && Number(perp.szi) < 0
-    // A negative balance is a borrow (portfolio margin), not a long leg to hedge.
-    const hedged = spot !== undefined && Number(spot.total) > 0 && short
     const spotNotional = spot && mark !== null ? Number(spot.total) * mark : null
     const perpShortNotional = short ? Math.abs(Number(perp.positionValue)) : 0
+    // A negative balance is a borrow (portfolio margin), not a long leg to hedge.
+    const hedged =
+      spot !== undefined &&
+      Number(spot.total) > 0 &&
+      short &&
+      spotNotional !== null &&
+      Math.min(spotNotional, perpShortNotional) >=
+        MIN_LEG_RATIO * Math.max(spotNotional, perpShortNotional)
     const sinceOpen = perp?.cumFunding?.sinceOpen
     return {
       underlying,
@@ -109,7 +125,7 @@ export function groupLegs(
       mark,
       spotNotional,
       perpShortNotional,
-      drift: hedged && spotNotional !== null ? driftPct(spotNotional, perpShortNotional) : null,
+      drift: hedged ? driftPct(spotNotional, perpShortNotional) : null,
       fundingHourlyPct: market ? currentFundingPct(market.funding) : null,
       fundingAnnualPct: market ? annualizedFundingPct(market.funding) : null,
       fundingReceivedUsd: sinceOpen === undefined ? null : 0 - Number(sinceOpen),
