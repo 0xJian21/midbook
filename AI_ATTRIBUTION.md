@@ -47,6 +47,14 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: keep the model-B docs neutral on the signing mechanism (approve each move; no standing trade key; mechanism TBD after the chainId-1337 spike). |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: record Jian's option C decision (per-move one-time key via approveAgent, option B as fallback after the chainId-1337 spike). |
+| docs/prompts/m12-landing-iris.md | Claude Code | M12 part 2 (Iris design calls and Atlas follow-ups) prompt, condensed verbatim. |
+| src/index.css, package.json, pnpm-lock.yaml | Claude Code | M12 part 2: brand accent #6E8BFF as `--color-accent`; shadcn's gray hover surface renamed to `--color-surface-accent` (no component used `bg-accent`, so nothing changed visually); status tokens; focus ring uses the accent; `@fontsource/inter` 700 for the wordmark. |
+| src/Logo.tsx | Claude Code | M12 part 2: inline SVG mark (gradient half-dome, eyes, level line with ticks) drawn from scratch plus the Inter 700 wordmark. |
+| src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: header logo link to `/`, accent CTA and Security link, audience eyebrow, and matching Playwright assertions. |
+| src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: drifting HYPE demo card (amber chip with icon and word), per-move signing security copy (no agent wallet), and updated assertions. |
+| src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: security copy made deliberately neutral pending the signing decision — approve each move, no claim that the user's wallet signs the transaction. |
+| src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: security copy updated to the one-time, trade-only key model (option C): no standing key; each approved move gets a key that can't withdraw and is discarded. Later: audience eyebrow removed; muted "under-hedged" text added next to the Drifting chip. |
+| docs/screenshots/midbook-landing-desktop.png, midbook-landing-mobile.png | Claude Code | M12 part 2: full-page landing screenshots at 1280 and 390px, committed so the PR can embed them. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -103,3 +111,6 @@ See `docs/prompts/m12-landing.md` for the full prompt.
 ### Model B docs update (Claude Code)
 
 See `docs/prompts/docs-model-b.md` for the full prompt.
+### M12 landing, part 2 (Claude Code)
+
+See `docs/prompts/m12-landing-iris.md` for the full prompt.
