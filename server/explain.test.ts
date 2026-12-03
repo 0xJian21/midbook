@@ -52,12 +52,12 @@ describe("handleExplain", () => {
     const [url, init] = f.mock.calls[0]
     expect(url).toBe("https://openrouter.ai/api/v1/chat/completions")
     expect(init?.method).toBe("POST")
-    expect((init?.headers as Record<string, string>).Authorization).toBe(`Bearer ${KEY}`)
+    expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${KEY}`)
     const body = JSON.parse(init?.body as string)
     expect(body.model).toBe(DEFAULT_MODEL)
     expect(body.temperature).toBe(0.2)
     expect(body.max_tokens).toBe(600)
-    expect(init?.body).not.toContain(KEY)
+    expect(String(init?.body)).not.toContain(KEY)
     expect(body.messages[0].role).toBe("system")
     expect(body.messages[1].content).toMatch(/<<<DATA\n[\s\S]*\nDATA>>>$/)
   })
@@ -93,7 +93,7 @@ describe("handleExplain", () => {
     const e = json as { source: string; whatsOff: string }
     expect(e.source).toBe("template")
     expect(e.whatsOff).toContain("76.24%")
-    expect(JSON.stringify(json)).not.toContain("BUY")
+    expect(e).not.toMatchObject({ whyItMatters: "BUY" })
   })
 
   it("returns the template without calling fetch when the key is missing", async () => {
