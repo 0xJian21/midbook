@@ -89,14 +89,15 @@ export function groupLegs(
   }
   for (const p of positions) entry(p.coin).perp = p
   for (const b of balances) {
-    if (!STABLECOINS.has(b.coin)) entry(underlyingOf(b.coin)).spot = b
+    if (!STABLECOINS.has(b.coin) && Number(b.total) !== 0) entry(underlyingOf(b.coin)).spot = b
   }
 
   return [...byUnderlying].map(([underlying, { spot, perp }]) => {
     const market = markets[underlying]
     const mark = market?.markPx ?? null
     const short = perp !== undefined && Number(perp.szi) < 0
-    const hedged = spot !== undefined && short
+    // A negative balance is a borrow (portfolio margin), not a long leg to hedge.
+    const hedged = spot !== undefined && Number(spot.total) > 0 && short
     const spotNotional = spot && mark !== null ? Number(spot.total) * mark : null
     const perpShortNotional = short ? Math.abs(Number(perp.positionValue)) : 0
     const sinceOpen = perp?.cumFunding?.sinceOpen

@@ -202,4 +202,18 @@ describe("groupLegs", () => {
     const [g] = groupLegs([], [{ coin: "ZZZ", total: "5", hold: "0" }], marks)
     expect(g.spotNotional).toBeNull()
   })
+
+  it("does not hedge a short with a negative (borrowed) spot balance", () => {
+    const [g] = groupLegs(
+      [position("HYPE", "-100", "6000")],
+      [{ coin: "HYPE", total: "-100", hold: "0" }],
+      marks,
+    )
+    expect(g.hedged).toBe(false)
+    expect(g.drift).toBeNull()
+  })
+
+  it("drops zero-balance spot entries", () => {
+    expect(groupLegs([], [{ coin: "HYPE", total: "0", hold: "0" }], marks)).toEqual([])
+  })
 })
