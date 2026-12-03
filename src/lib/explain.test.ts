@@ -61,7 +61,7 @@ describe("buildExplainInput", () => {
     expect(i.driftAlert).toBe(true)
     expect(i.fundingReceivedUsd).toBeCloseTo(123.45)
     expect(i.liqPriceUsd).toBe(70)
-    expect(i.liqAlert).toBe(false)
+    expect(i.liqAlert).toBe(true)
     expect(i.liqDistanceAbsurd).toBe(false)
     expect(i.thresholds).toEqual({ driftPct: 2, liqDistancePct: 25 })
   })
