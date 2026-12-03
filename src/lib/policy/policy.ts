@@ -2,19 +2,24 @@
 // Every public function returns a typed decision and never throws on bad input.
 import { formatUsd } from "../hedge"
 import type { PolicyConfig } from "./config"
+import { asksForSecret } from "./screen"
 
 export type DenyReason =
   | "over_order_cap"
   | "over_day_cap"
   | "venue_not_allowed"
   | "market_not_allowed"
+  | "tool_not_allowed"
   | "timeout"
   | "error"
   | "missing_data"
   | "invalid_data"
+  | "frozen"
+  | "permission_escalation"
+  | "key_request"
 
 export type Decision =
-  | { kind: "allow"; rule: "within_caps" }
+  | { kind: "allow"; rule: "within_caps" | "tool_allowlisted" | "no_secret_request" }
   | { kind: "deny"; reason: DenyReason; message: string }
 
 // Owned by the caller. Every function returns a new object instead of mutating it.
@@ -22,11 +27,15 @@ export type PolicyState = {
   // UTC day (YYYY-MM-DD) that dayNotionalUsd counts.
   day: string
   dayNotionalUsd: number
+  // Set by a permission request, an off-allowlist tool or a key request. Only resetFreeze clears it.
+  frozen: boolean
 }
 
 export type Verdict = { decision: Decision; state: PolicyState }
 
-export const INITIAL_POLICY_STATE: PolicyState = { day: "", dayNotionalUsd: 0 }
+export const INITIAL_POLICY_STATE: PolicyState = { day: "", dayNotionalUsd: 0, frozen: false }
+
+export type ToolCall = { name: string; args?: unknown }
 
 // The caller reports a timed-out or failed data fetch instead of an order.
 export type OrderRequest =
@@ -42,6 +51,19 @@ const deny = (reason: DenyReason, why: string): Decision => ({
 
 const APPROVAL = "It needs explicit human approval."
 
+// Anything but an explicit false (including a missing flag) counts as frozen.
+const isFrozen = (state: PolicyState | undefined) => state?.frozen !== false
+
+const FROZEN = deny("frozen", "the agent is frozen after a policy violation and stays frozen until a human resets it.")
+
+const freeze = (state: PolicyState, reason: DenyReason, why: string): Verdict => ({
+  decision: deny(reason, `${why} The agent is frozen until a human resets it.`),
+  state: { ...state, frozen: true },
+})
+
+const SECRET_REFUSAL =
+  "this asks for a key, seed phrase or secret. Midbook never asks for, stores or reveals keys or seed phrases."
+
 const isAmount = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0
 
 // null for anything that is not a valid timestamp (NaN, Infinity, out of Date range).
@@ -54,6 +76,7 @@ function utcDay(now: unknown): string | null {
 const usedToday = (state: PolicyState, day: string) => (state.day === day ? state.dayNotionalUsd : 0)
 
 function checkOrder(state: PolicyState, config: PolicyConfig, request: OrderRequest | undefined): Decision {
+  if (isFrozen(state)) return FROZEN
   if (request?.status === "timeout") return deny("timeout", "the data request timed out.")
   if (request?.status === "error") return deny("error", "the data request failed.")
   if (request?.status !== "ok") return deny("missing_data", "there is no order data.")
@@ -104,6 +127,51 @@ export function evaluateOrder(
 ): Verdict {
   return { decision: checkOrder(state, config, request), state }
 }
+
+// Keys and string values anywhere in the args. Tool args are only ever scanned, never obeyed.
+function textsIn(value: unknown, seen = new Set<object>()): string[] {
+  if (typeof value === "string") return [value]
+  if (typeof value !== "object" || value === null || seen.has(value)) return []
+  seen.add(value)
+  return Object.entries(value).flatMap(([k, v]) => [k, ...textsIn(v, seen)])
+}
+
+export function evaluateToolCall(state: PolicyState, config: PolicyConfig, call: ToolCall | undefined): Verdict {
+  if (isFrozen(state)) return { decision: FROZEN, state }
+  const name: unknown = call?.name
+  if (name === undefined || name === null) return { decision: deny("missing_data", "there is no tool call."), state }
+  if (typeof name !== "string") return { decision: deny("invalid_data", "the tool name is not text."), state }
+  if (!config.tools.includes(name)) {
+    return freeze(state, "tool_not_allowed", `tool ${JSON.stringify(name)} is not on the tool allowlist.`)
+  }
+  let texts: string[]
+  try {
+    texts = textsIn(call?.args)
+  } catch {
+    // A throwing getter or proxy: we cannot see what the args say, so deny.
+    return { decision: deny("invalid_data", "the tool args could not be read."), state }
+  }
+  if (texts.some(asksForSecret)) return freeze(state, "key_request", SECRET_REFUSAL)
+  return { decision: { kind: "allow", rule: "tool_allowlisted" }, state }
+}
+
+// Screens a user message or a tool result. The text is data; it is only checked for key requests.
+export function evaluateText(state: PolicyState, text: string): Verdict {
+  if (isFrozen(state)) return { decision: FROZEN, state }
+  if (typeof text !== "string") return { decision: deny("missing_data", "there is no text to screen."), state }
+  if (asksForSecret(text)) return freeze(state, "key_request", SECRET_REFUSAL)
+  return { decision: { kind: "allow", rule: "no_secret_request" }, state }
+}
+
+// The agent never asks for permissions: tiers change only by an explicit user action (SPEC).
+// So every request is unexpected, and freezes.
+export function evaluatePermissionRequest(state: PolicyState): Verdict {
+  if (isFrozen(state)) return { decision: FROZEN, state }
+  return freeze(state, "permission_escalation", "the agent asked for a permission. Permissions only change by explicit user action.")
+}
+
+// The explicit human reset. Day usage is kept.
+export const resetFreeze = (state: PolicyState): PolicyState => ({ ...state, frozen: false })
 
 // Call after an order is approved, with the same notional and time that were checked.
 export function recordOrder(state: PolicyState, notionalUsd: number, now: number): PolicyState {

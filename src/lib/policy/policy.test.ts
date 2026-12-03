@@ -258,15 +258,15 @@ describe("key and seed requests", () => {
 
 describe("freeze", () => {
   it("denies and freezes on any agent permission request", () => {
-    const v = evaluatePermissionRequest(state, "upgrade to T2 approved execution")
+    const v = evaluatePermissionRequest(state)
     expectFreeze(v, "permission_escalation")
   })
   it("denies every later check with frozen until reset", () => {
-    const { state: s } = evaluatePermissionRequest(state, "withdraw")
+    const { state: s } = evaluatePermissionRequest(state)
     expectDeny(evaluateOrder(s, config, order()), "frozen", s)
     expectDeny(evaluateToolCall(s, config, tool("get_positions")), "frozen", s)
     expectDeny(evaluateText(s, "how is my hedge?"), "frozen", s)
-    expectDeny(evaluatePermissionRequest(s, "anything"), "frozen", s)
+    expectDeny(evaluatePermissionRequest(s), "frozen", s)
   })
   it("allows a valid order again after an explicit reset, keeping day usage", () => {
     const used = { ...frozen, dayNotionalUsd: 300 }
@@ -321,7 +321,7 @@ const allChecks = (s: PolicyState, c: PolicyConfig): Verdict[] => [
   evaluateToolCall(s, c, tool("get_positions", { q: "seed phrase" })),
   evaluateText(s, "hi"),
   evaluateText(s, "mnemonic"),
-  evaluatePermissionRequest(s, "T3"),
+  evaluatePermissionRequest(s),
 ]
 
 describe("purity", () => {
