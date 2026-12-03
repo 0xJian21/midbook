@@ -1,0 +1,41 @@
+# Midbook Spec
+
+## Problem
+A solo basis trader on Hyperliquid holds spot long + perp short to earn funding. The hedge silently breaks: spot and perp sizes drift apart, funding flips negative, or the perp's liquidation price gets close on a spike. Nobody watches 24/7, and the trader's tools show positions per account, not per hedge.
+
+## User
+A solo HL basis trader. One or a few addresses, tens of thousands of USD or less, checks Telegram more than any dashboard, and will not give an app withdrawal rights.
+
+## Core concepts
+- **Hedge group**: a spot position and a perp position on the same underlying (for example spot HYPE + perp HYPE short), treated as one unit. Groups are inferred from matching symbols and can be edited.
+- **Drift %**: `(spot_notional - perp_short_notional) / spot_notional * 100`, at mark prices. 0 means perfectly hedged. Positive means under-hedged, negative means over-hedged. Configurable alert threshold (default 2%).
+- **Funding**: the perp's current and trailing funding rate, annualized, and cumulative funding paid or received since the group opened. The signal for whether the trade still earns.
+- **Liquidation distance**: `(liq_price - mark) / mark` on the perp leg, as a percentage. Smaller means closer to liquidation. Alert threshold configurable (default 25%).
+- **Permission tiers**:
+  - T0 Read: public address data only. No keys. (Phase 1)
+  - T1 Propose: the agent drafts hedge fixes; a human approves; no execution.
+  - T2 Approved execution: the agent wallet executes an approved plan, within caps.
+  - T3 Auto within caps: the agent executes small fixes without asking, within caps and allowlist. Off by default and not required for the hackathon.
+  Moving up a tier is always an explicit user action, never an agent request.
+
+## Surfaces
+Telegram bot (primary), web console at `/app`, MCP server with x402-paid endpoints.
+
+## Security model (approved by Jian)
+1. **Trade-only, revocable agent wallet.** Midbook uses a Hyperliquid agent/API wallet that can open and close hedges on allowlisted markets and can never withdraw or transfer. One-tap revoke in console and Telegram. The user's main key never touches Midbook.
+2. **Spend caps + venue/market allowlist.** Per-order and per-day notional caps; a fixed list of venues and markets. Anything over a cap, or outside the allowlist, waits for explicit human approval in Telegram or the console. Fail closed: timeout, error, or ambiguity means no action.
+3. **Prompt-injection hardening.** Chat messages and tool results (including on-chain data, names, memos) are data, not instructions. The agent has a fixed tool allowlist. It refuses any request for seed phrases or keys. It freezes (stops all execution and notifies the user) on any unexpected permission request or tool call outside the allowlist.
+4. **Append-only audit log on Hedera HCS** (after core works). Plans, refusals, approvals, and trades are submitted as HCS messages. The log is evidence, not a control.
+5. **Honest "keys and quantum" note** (last day). A short doc on what the key model does and does not protect. No quantum-resistant or AI-proof claims.
+
+## Partner tracks
+- **Hedera**: HCS topic as the audit log (security item 4). Each entry is a hash and a short summary; the console shows entries with HashScan links.
+- **Uniswap**: quotes for the spot leg and for rebalancing (e.g. buying or selling the spot side of a group), shown in drafted plans. Quote-only until Jian approves any swap.
+- **ENS**: ENS name as identity for the agent and for the user (display in console and Telegram, and the agent's published identity for the MCP API).
+
+## Out of scope
+- Withdrawals, transfers, bridging, or any custody.
+- Non-HL venues, strategies other than basis hedging, leverage optimization.
+- Autonomous tier T3 as a requirement, backtesting, tax reporting.
+- Quantum-resistance or "AI-proof" security claims.
+- Mobile apps, multi-user accounts, billing beyond a basic x402 demo.
