@@ -118,7 +118,7 @@ function PortfolioView({ p }: { p: Portfolio }) {
         Last updated <span data-testid="last-updated">{lastUpdated}</span>
       </p>
 
-      <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} />
+      <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} account={p} />
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">Perp positions</h2>
