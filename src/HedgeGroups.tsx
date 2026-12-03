@@ -1,4 +1,7 @@
+import { useRef, useState } from "react"
 import { Info } from "lucide-react"
+import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -8,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import {
   formatPrice,
   formatUsd,
@@ -31,7 +35,44 @@ const pct = (v: number, digits = 2) => {
 }
 const orDash = <T,>(v: number | null, f: (v: number) => T) => (v === null ? dash : f(v))
 
+async function requestExplanation(
+  input: ExplainInput,
+  signal: AbortSignal,
+): Promise<Explanation & { model?: string }> {
+  const res = await fetch("/api/explain", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ input }),
+    signal,
+  })
+  if (!res.ok) throw new Error(`Explain service returned HTTP ${res.status}`)
+  return res.json()
+}
+
 export function HedgeGroups({ groups }: { groups: HedgeGroup[] }) {
+  const [explain, setExplain] = useState<ExplainState | null>(null)
+  const controller = useRef<AbortController | null>(null)
+
+  function explainGroup(g: HedgeGroup) {
+    controller.current?.abort()
+    const c = (controller.current = new AbortController())
+    const input = buildExplainInput(g)
+    setExplain({ underlying: g.underlying, status: "loading" })
+    requestExplanation(input, c.signal).then(
+      ({ model, ...explanation }) =>
+        setExplain({ underlying: g.underlying, status: "done", explanation, model, unreachable: false }),
+      () => {
+        if (c.signal.aborted) return
+        setExplain({
+          underlying: g.underlying,
+          status: "done",
+          explanation: templateExplanation(input),
+          unreachable: true,
+        })
+      },
+    )
+  }
+
   const hedged = groups.filter((g) => g.hedged)
   const ungrouped = groups.filter((g) => !g.hedged)
   if (groups.length === 0) return null
@@ -54,11 +95,17 @@ export function HedgeGroups({ groups }: { groups: HedgeGroup[] }) {
               <TableHead className="text-right">Mark</TableHead>
               <TableHead className="text-right">Liq. price</TableHead>
               <TableHead className="text-right">Liq. distance</TableHead>
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {hedged.map((g) => (
-              <GroupRow key={g.underlying} g={g} />
+              <GroupRow
+                key={g.underlying}
+                g={g}
+                busy={explain?.status === "loading" && explain.underlying === g.underlying}
+                onExplain={() => explainGroup(g)}
+              />
             ))}
           </TableBody>
         </Table>
@@ -68,6 +115,7 @@ export function HedgeGroups({ groups }: { groups: HedgeGroup[] }) {
           {LIQ_ABSURD_NOTE}
         </p>
       )}
+      {explain && <ExplainPanel state={explain} />}
 
       {ungrouped.length > 0 && (
         <div className="space-y-2">
@@ -96,7 +144,7 @@ export function HedgeGroups({ groups }: { groups: HedgeGroup[] }) {
   )
 }
 
-function GroupRow({ g }: { g: HedgeGroup }) {
+function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExplain: () => void }) {
   const u = g.underlying
   const alert = isDriftAlert(g.drift)
   const liqAlert = isLiqAlert(g.liqDistance)
@@ -150,6 +198,11 @@ function GroupRow({ g }: { g: HedgeGroup }) {
             Near liquidation
           </Badge>
         )}
+      </TableCell>
+      <TableCell>
+        <Button variant="outline" size="sm" disabled={busy} onClick={onExplain} data-testid={`explain-${u}`}>
+          {busy ? "Explaining…" : "Explain"}
+        </Button>
       </TableCell>
     </TableRow>
   )
