@@ -75,3 +75,12 @@ test("spot-only coin shows as an ungrouped leg", async ({ page }) => {
   await expect(page.getByTestId("group-BTC")).toHaveCount(0)
   await expect(page.getByTestId("group-USDC")).toHaveCount(0)
 })
+
+test("absurd liq distance gets a note and a footnote", async ({ page }) => {
+  await expect(page.getByTestId("liq-distance-DOGE")).toHaveText("+1900.00%")
+  await expect(page.getByTestId("liq-note-DOGE")).toBeVisible()
+  await expect(page.getByTestId("liq-note-ETH")).toHaveCount(0)
+  await expect(page.getByTestId("liq-footnote")).toHaveText(
+    "Liq. distance above 1,000% usually means a portfolio-margin account, where the liquidation price is computed for the whole account, not this one leg.",
+  )
+})

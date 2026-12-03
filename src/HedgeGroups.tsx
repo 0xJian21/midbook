@@ -1,3 +1,4 @@
+import { Info } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -12,10 +13,14 @@ import {
   formatUsd,
   isDriftAlert,
   isLiqAlert,
+  isLiqDistanceAbsurd,
   type HedgeGroup,
 } from "@/lib/hedge"
 
 const num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
+
+const LIQ_ABSURD_NOTE =
+  "Liq. distance above 1,000% usually means a portfolio-margin account, where the liquidation price is computed for the whole account, not this one leg."
 
 const dash = "—"
 const signed = (v: number) => (v > 0 ? "+" : "")
@@ -57,6 +62,11 @@ export function HedgeGroups({ groups }: { groups: HedgeGroup[] }) {
             ))}
           </TableBody>
         </Table>
+      )}
+      {hedged.some((g) => isLiqDistanceAbsurd(g.liqDistance)) && (
+        <p className="text-sm text-muted-foreground" data-testid="liq-footnote">
+          {LIQ_ABSURD_NOTE}
+        </p>
       )}
 
       {ungrouped.length > 0 && (
@@ -130,6 +140,11 @@ function GroupRow({ g }: { g: HedgeGroup }) {
       </TableCell>
       <TableCell className="text-right">
         <span data-testid={`liq-distance-${u}`}>{orDash(g.liqDistance, (d) => pct(d))}</span>{" "}
+        {isLiqDistanceAbsurd(g.liqDistance) && (
+          <span title={LIQ_ABSURD_NOTE} data-testid={`liq-note-${u}`}>
+            <Info aria-label="Liq. distance note" className="inline size-4" />
+          </span>
+        )}
         {liqAlert && (
           <Badge variant="destructive" data-testid={`liq-badge-${u}`}>
             Near liquidation
