@@ -180,6 +180,11 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
         ) : (
           g.drift !== null && <Badge variant="outline">Hedged</Badge>
         )}
+        {g.drift !== null && Number(g.drift.toFixed(2)) !== 0 && (
+          <div className="text-xs text-muted-foreground" data-testid={`drift-direction-${u}`}>
+            {g.drift > 0 ? "under-hedged" : "over-hedged"}
+          </div>
+        )}
       </TableCell>
       <TableCell className="text-right" data-testid={`funding-hourly-${u}`}>
         {orDash(g.fundingHourlyPct, (f) => pct(f, 5))}

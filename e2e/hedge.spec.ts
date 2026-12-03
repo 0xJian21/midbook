@@ -21,6 +21,7 @@ test("hedged group: no drift badge, funding values", async ({ page }) => {
   await expect(row).toContainText("1,000")
   await expect(row).toContainText("$60,000.00")
   await expect(page.getByTestId("drift-HYPE")).toHaveText("0.00%")
+  await expect(page.getByTestId("drift-direction-HYPE")).toHaveCount(0)
   await expect(page.getByTestId("drift-badge-HYPE")).toHaveCount(0)
   await expect(row).toContainText("Hedged")
   // 0.0000125 per hour: 0.00125% per hour, 10.95% per year. sinceOpen -12.5 means received.
@@ -38,6 +39,7 @@ test("drifted group formed from UETH spot and ETH perp", async ({ page }) => {
   // (30000 - 21000) / 30000 * 100
   await expect(page.getByTestId("drift-ETH")).toHaveText("+30.00%")
   await expect(page.getByTestId("drift-badge-ETH")).toBeVisible()
+  await expect(page.getByTestId("drift-direction-ETH")).toHaveText("under-hedged")
   await expect(row).not.toContainText("Hedged")
   await expect(page.getByTestId("funding-annual-ETH")).toHaveText("+8.76%")
   await expect(page.getByTestId("funding-cum-ETH")).toHaveText("-$3.20")
