@@ -35,10 +35,12 @@ Same read, explain, and draft/approve flow via Telegram, with alerts for drift, 
 Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool allowlist, freeze on unexpected permission requests, refusal of key/seed requests.
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
-### M7 Per-move approved execution
-No standing trade key; the user approves each move. Only order actions are built, so the withdraw/transfer path is impossible by construction. M6 caps and allowlist remain the gate before any approval.
-- Status: held until M4 and M6 are merged. The signing approach is pending Jian's decision after a spike found that MetaMask and Rabby reject HL's chainId-1337 typed data.
-- Accept: each move is executed only after its own approval; withdraw and transfer are impossible by construction (only order actions are built); any real order needs Jian's explicit OK for that exact action, testnet first.
+### M7 Per-move one-time key execution
+The user signs a readable approveAgent for a fresh throwaway key (unnamed agent, so each approval replaces the last, with the shortest validUntil Hyperliquid allows). Midbook submits exactly that one M6-gated order with it and then discards the key. Only order and cancel actions are ever built, so withdraw and transfer are impossible by construction. The default UX is read-only; signing appears only when the user confirms a drafted move. M6 caps and allowlist remain the gate before any approval.
+- Status: the M7 UI comes after M4 and M6 are merged, plus `/pstack:interrogate`. Held until then.
+- Gate: prove it end to end on Hyperliquid testnet with a throwaway wallet before any UI. Any real order needs Jian's explicit OK for that exact action, testnet first.
+- Fallback if the gate fails: option B (the Origami model), a short-lived trade-only session agent, with M6 gating every move.
+- Accept: a testnet end-to-end run with a throwaway wallet shows one approveAgent, one M6-gated order, and the key discarded afterwards; only order and cancel actions can be built; withdraw and transfer are impossible by construction.
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
@@ -73,4 +75,5 @@ Cut in this order if behind: M11 first, then M10, then M9, then M7 live executio
 Small focused commits, one AI_ATTRIBUTION.md row per new file, Playwright check before marking a milestone done.
 
 ## Decision log
-- 2026-12-04 (MYT): No standing trade key; the user approves each move. No HL agent wallet. An agent wallet remains a possible later opt-in tier. Signing mechanism TBD after a spike found that MetaMask and Rabby reject HL's chainId-1337 typed data. Reason: no standing trade key. Decided by Jian at 5:16 AM MYT.
+- 2026-12-04, 5:16 AM MYT: No standing trade key; the user approves each move. An agent wallet remains a possible later opt-in tier.
+- 2026-12-04, 5:24 AM MYT: A spike found that browser wallets reject HL's chainId-1337 order typed data, so Jian chose option C (per-move one-time key execution) with option B (the Origami model: a short-lived trade-only session agent, with M6 gating every move) as the fallback.
