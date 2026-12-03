@@ -73,7 +73,8 @@ export function buildMessages(input: ExplainInput): Message[] {
     { role: "system", content: SYSTEM_PROMPT },
     {
       role: "user",
-      content: `Explain this hedge group.\n<<<DATA\n${JSON.stringify(input)}\nDATA>>>`,
+      // < and > are escaped so a coin name cannot contain the DATA>>> marker; JSON.parse reads it back unchanged.
+      content: `Explain this hedge group.\n<<<DATA\n${JSON.stringify(input).replace(/</g, "\\u003c").replace(/>/g, "\\u003e")}\nDATA>>>`,
     },
   ]
 }
