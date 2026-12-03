@@ -93,6 +93,9 @@ function checkOrder(state: PolicyState, config: PolicyConfig, request: OrderRequ
   }
   const day = utcDay(now)
   if (day === null) return deny("invalid_data", "the order time is not a valid timestamp.")
+  if (typeof state.day !== "string") return deny("invalid_data", "the recorded day is corrupt.")
+  // An earlier day would read as zero usage and dodge the day cap.
+  if (day < state.day) return deny("invalid_data", "the order time is before the day already recorded.")
   if (!isAmount(state.dayNotionalUsd)) return deny("invalid_data", "today's recorded usage is corrupt.")
   if (!isAmount(config.maxOrderUsd) || !isAmount(config.maxDayUsd)) {
     return deny("invalid_data", "the caps in the policy config are not valid amounts.")

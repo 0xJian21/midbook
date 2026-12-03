@@ -113,6 +113,14 @@ describe("evaluateOrder: per-day cap", () => {
     expect(evaluateOrder(yesterday, config, order({ notionalUsd: 500 })).decision.kind).toBe("allow")
     expect(recordOrder(yesterday, 100, NOW)).toEqual({ ...state, dayNotionalUsd: 100 })
   })
+  it("denies an order dated before the recorded day, so it cannot dodge the day cap", () => {
+    const full = { ...state, dayNotionalUsd: 1900 }
+    expectDeny(evaluateOrder(full, config, order({ now: Date.UTC(2026, 11, 4, 23) })), "invalid_data", full)
+  })
+  it("denies when the recorded day is not text", () => {
+    const corrupt = { ...state, day: undefined, dayNotionalUsd: 1900 } as unknown as PolicyState
+    expectDeny(evaluateOrder(corrupt, config, order()), "invalid_data", corrupt)
+  })
 })
 
 describe("evaluateOrder: venue and market allowlist", () => {
