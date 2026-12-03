@@ -29,7 +29,7 @@ function group(opts: { coin?: string; spot: string; short: string; mark: number;
         liquidationPx: null,
       },
     ],
-    [{ coin: "U" + coin, total: opts.spot, hold: "0" }],
+    [{ coin: coin === "ETH" ? "UETH" : coin, total: opts.spot, hold: "0" }],
     { [coin]: { markPx: opts.mark, funding: 0, szDecimals: opts.szDecimals } },
   )
   return g
