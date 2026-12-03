@@ -41,7 +41,7 @@ Trade-only HL agent wallet, key from env, executing approved plans only; one-tap
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
-- Status: implemented on branch `m8-hcs` (testnet only), not yet accepted. Done: event schema and serialiser (`src/lib/audit/`), HCS service, mirror reader and `/api/audit` dev middleware (`server/hcs/`), `hcs:create-topic` and `hcs:post` scripts, read-only audit panel in the console. All verified with mocks. Needs the live step: the operator creates the topic, commits its id in `hcs.config.json`, and posts one message by hand; only then is a message confirmed on HashScan. The M4 to M7 events are not wired to the service yet (those milestones are not built).
+- Status: implemented on branch `m8-hcs` (testnet only), not yet accepted. Done: event schema and serialiser (`src/lib/audit/`), HCS service, mirror reader and read-only (GET) `/api/audit` dev middleware (`server/hcs/`), `hcs:create-topic` and `hcs:post` scripts, read-only audit panel in the console. All verified with mocks. Needs the live step: the operator creates the topic, commits its id in `hcs.config.json`, and posts one message by hand; only then is a message confirmed on HashScan. The M4 to M7 events are not wired to the service yet (those milestones are not built).
 - Accept: each M4 to M7 event produces one HCS message visible on HashScan.
 
 ### M9 Uniswap
