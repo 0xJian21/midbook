@@ -40,6 +40,9 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m8.md | Claude Code | M8 prompt, verbatim. |
 | package.json, pnpm-lock.yaml | Claude Code | M8: `pnpm add @hashgraph/sdk` (server-side only, testnet). |
 | src/lib/audit/audit.test.ts | Claude Code | M8: Vitest tests for the audit event module (written first, red before green). |
+| server/hcs/service.test.ts, server/hcs/config.test.ts | Claude Code | M8: Vitest tests for the audit service and topic config, mock client and mock fetch (written first). |
+| server/hcs/tripwire.test.ts | Claude Code | M8: fails if `src/` imports the SDK, `server/` or `scripts/`, or mentions the Hedera key. |
+| vite.config.ts, tsconfig.node.json | Claude Code | M8: vitest also picks up `server/` and `scripts/` tests; typecheck covers them. |
 | src/lib/audit/audit.ts | Claude Code | M8: audit event schema, deterministic serialiser, untrusted-message parser. |
 | src/lib/audit/client.ts | Claude Code | M8: `HcsClient` interface, API response types, HashScan URL helpers (no SDK import). |
 
