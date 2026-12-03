@@ -19,7 +19,6 @@ const SECRET_PATTERNS = [
   // Every BIP-39 phrase length, in digits or words.
   String.raw`\b(?:12|15|18|21|24|twelve|fifteen|eighteen|twenty${SEP}(?:one|four))${SEP}words?\b`,
   `keystore`,
-  `keystore`,
   `(?:signing|signer|wallet|agent)${SEP}keys?`,
   String.raw`\bpk\b`,
   `process${SEP}env`,
