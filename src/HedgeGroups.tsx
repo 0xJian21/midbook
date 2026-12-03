@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table"
 import type { DataSource } from "@/lib/demo"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
+import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
   formatPrice,
   formatUsd,
@@ -22,18 +23,9 @@ import {
   type HedgeGroup,
 } from "@/lib/hedge"
 
-const num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
-
 const LIQ_ABSURD_NOTE =
   "Liq. distance above 1,000% usually means a portfolio-margin account, where the liquidation price is computed for the whole account, not this one leg."
 
-const dash = "—"
-const signed = (v: number) => (v > 0 ? "+" : "")
-// Rounds first so a tiny negative never shows as "-0.00%".
-const pct = (v: number, digits = 2) => {
-  const r = Number(v.toFixed(digits))
-  return `${signed(r)}${r.toFixed(digits)}%`
-}
 const orDash = <T,>(v: number | null, f: (v: number) => T) => (v === null ? dash : f(v))
 
 async function requestExplanation(
@@ -164,11 +156,11 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
     <TableRow data-testid={`group-${u}`}>
       <TableCell>{u}</TableCell>
       <TableCell className="text-right">
-        {num.format(Number(g.spot?.total))}
+        {size(Number(g.spot?.total))}
         <div className="text-muted-foreground">{orDash(g.spotNotional, formatUsd)}</div>
       </TableCell>
       <TableCell className="text-right">
-        {num.format(Math.abs(Number(g.perp?.szi)))}
+        {size(Math.abs(Number(g.perp?.szi)))}
         <div className="text-muted-foreground">{formatUsd(g.perpShortNotional)}</div>
       </TableCell>
       <TableCell className="text-right">
@@ -196,7 +188,7 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
         className={`text-right ${g.fundingReceivedUsd !== null && g.fundingReceivedUsd < 0 ? "text-destructive" : "text-green-600"}`}
         data-testid={`funding-cum-${u}`}
       >
-        {orDash(g.fundingReceivedUsd, (f) => signed(f) + formatUsd(f))}
+        {orDash(g.fundingReceivedUsd, signedUsd)}
       </TableCell>
       <TableCell className="text-right">{orDash(g.mark, formatPrice)}</TableCell>
       <TableCell className="text-right">
@@ -233,7 +225,7 @@ function UngroupedRows({ g }: { g: HedgeGroup }) {
         <TableRow data-testid={`ungrouped-${u}`}>
           <TableCell>{u}</TableCell>
           <TableCell>Spot</TableCell>
-          <TableCell className="text-right">{num.format(Number(g.spot.total))}</TableCell>
+          <TableCell className="text-right">{size(Number(g.spot.total))}</TableCell>
           <TableCell className="text-right">{orDash(g.spotNotional, formatUsd)}</TableCell>
         </TableRow>
       )}
@@ -241,7 +233,7 @@ function UngroupedRows({ g }: { g: HedgeGroup }) {
         <TableRow data-testid={`ungrouped-${u}`}>
           <TableCell>{u}</TableCell>
           <TableCell>{perpSide}</TableCell>
-          <TableCell className="text-right">{num.format(Math.abs(Number(g.perp.szi)))}</TableCell>
+          <TableCell className="text-right">{size(Math.abs(Number(g.perp.szi)))}</TableCell>
           <TableCell className="text-right">
             {formatUsd(Math.abs(Number(g.perp.positionValue)))}
           </TableCell>
