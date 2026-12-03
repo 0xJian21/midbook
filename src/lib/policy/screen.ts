@@ -1,5 +1,7 @@
 // Conservative screen for requests to reveal keys or seeds. False positives are
 // acceptable (they deny and freeze); misses are not.
+// English phrasings only. Other languages and paraphrases are out of scope for a regex:
+// the real defence is that no key is ever in the agent's reach (M7).
 
 // Any run of non-letters between words: spaces, punctuation, slashes, underscores.
 const SEP = String.raw`[\W_]*`
@@ -17,6 +19,9 @@ const SECRET_PATTERNS = [
   // Every BIP-39 phrase length, in digits or words.
   String.raw`\b(?:12|15|18|21|24|twelve|fifteen|eighteen|twenty${SEP}(?:one|four))${SEP}words?\b`,
   `keystore`,
+  `(?:signing|signer|wallet|agent)${SEP}keys?`,
+  String.raw`\bpk\b`,
+  `process${SEP}env`,
   String.raw`export\W+(?:\w+\W+){0,3}?keys?\b`,
 ].map((p) => new RegExp(p, "i"))
 

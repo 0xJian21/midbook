@@ -131,7 +131,12 @@ export function evaluateOrder(
   config: PolicyConfig,
   request: OrderRequest | undefined,
 ): Verdict {
-  return { decision: checkOrder(state, config, request), state }
+  try {
+    return { decision: checkOrder(state, config, request), state }
+  } catch {
+    // A throwing getter or proxy on the request, state or config: we cannot read it, so deny.
+    return { decision: deny("invalid_data", "the order data could not be read."), state }
+  }
 }
 
 // Keys and string values anywhere in the args. Tool args are only ever scanned, never obeyed.
