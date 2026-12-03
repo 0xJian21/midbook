@@ -21,6 +21,8 @@ Group spot + perp by symbol. Show drift %, funding (current, annualized, cumulat
 
 ### M3 Explain
 Agent explains a group's state in plain words (what is off, why it matters, what is safe to ignore). Tool-result data is passed as data only.
+- Status: implemented on branch `m3-explain`, stacked on `m2-hedge-groups`; awaiting review and merge, not yet accepted.
+- Decisions: a framework-agnostic handler (`server/explain.ts`) plus a Vite plugin (`server/vite-plugin.ts`) that mounts `POST /api/explain` in dev and preview. A later deploy can wrap the same handler in a Node or Hono server. The LLM goes through OpenRouter (key and model are server-side env only). The reply is accepted only if it is JSON with the three fields and cites a number from the group; otherwise (or with no key, or on any upstream failure) the rule-based template is returned. M2 follow-ups landed here: spot dust (`MIN_LEG_RATIO`) no longer forms a hedge, and absurd liq distances (>1000%) get a portfolio-margin note.
 - Accept: for the fixtures, explanation cites real numbers from the data; an injected instruction in a fixture field (e.g. a market name) is not obeyed.
 
 ### M4 Draft and approve
