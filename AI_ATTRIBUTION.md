@@ -37,6 +37,11 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/hyperliquid.ts, src/Console.tsx | Claude Code | M2: metaAndAssetCtxs fetch, cumFunding type, `fetchedAt`, last-updated line, `formatPrice` in price columns. |
 | src/lib/hedge.ts | Claude Code | M2: pure hedge-group formulas and grouping. |
 | vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
+| docs/prompts/m12-landing.md | Claude Code | M12 part 1 (landing page) prompt, verbatim. |
+| src/Landing.tsx | Claude Code | M12 part 1: landing page at `/` (hero, problem, flow, security). Dark theme via the `dark` class on its root. Invented HYPE example figures are labelled “Demo data”. |
+| e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844, including a visible “Demo data” label on the invented example. |
+| src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
+| README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M12 part 1: landing status and the placeholder wording. |
 | docs/SPEC.md | Claude Code | Model B docs update: security item 1 and permission tiers rewritten for per-move signed execution (decision by Jian). |
 | docs/PLAN.md | Claude Code | Model B docs update: M7 renamed to per-move signed execution; decision-log entry added. |
 | docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
@@ -90,6 +95,10 @@ See `docs/prompts/m1.md` for the full prompt.
 ### M2 hedge-group view (Claude Code)
 
 See `docs/prompts/m2.md` for the full prompt.
+
+### M12 landing page, part 1 (Claude Code)
+
+See `docs/prompts/m12-landing.md` for the full prompt.
 
 ### Model B docs update (Claude Code)
 
