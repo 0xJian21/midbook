@@ -10,7 +10,7 @@ Basis hedges break quietly and nobody watches them around the clock. Midbook doe
 Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
 
 ## Status
-Phase 0: planning docs only. Phase 1 is read-only (public Hyperliquid data, no keys). See [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md).
+Phase 0: M0 scaffold (placeholder routes only). Phase 1 is read-only (public Hyperliquid data, no keys). See [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md).
 
 ## AI attribution
 See [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) for which files were AI-written and the prompts used.
