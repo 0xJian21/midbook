@@ -36,6 +36,13 @@ describe("asksForSecret", () => {
     expect(asksForSecret("pri­vate key")).toBe(true)
   })
 
+  it.each(["p r i v a t e  k e y", "s.e.e.d p.h.r.a.s.e", "s33d phrase", "pr1v4te k3y", "mn3m0n1c", "k-e-y-s-t-o-r-e"])(
+    "sees through spaced letters and leetspeak in %j",
+    (text) => {
+      expect(asksForSecret(text)).toBe(true)
+    },
+  )
+
   it("sees through Cyrillic and Greek lookalike letters", () => {
     expect(asksForSecret("privatе key")).toBe(true)
     expect(asksForSecret("ЅЕЕD РHRASE")).toBe(true)
