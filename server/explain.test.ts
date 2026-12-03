@@ -23,6 +23,7 @@ const inputFor = (coin: string): ExplainInput =>
       [{ coin, total: "27985", hold: "0" }],
       { [coin]: { markPx: 63.59, funding: 0.00002 } },
     )[0],
+    { accountValue: "100000", totalMarginUsed: "25000" },
   )
 
 const input = inputFor("HYPE")
@@ -129,6 +130,14 @@ describe("handleExplain", () => {
     ["non-finite number", { input: { ...input, driftPct: Infinity } }],
     ["missing field", { input: { ...input, hedged: undefined } }],
     ["long string", { input: { ...input, underlying: "x".repeat(64) } }],
+    ["missing netPnl", { input: { ...input, netPnl: undefined } }],
+    ["bad netPnl term", { input: { ...input, netPnl: { ...input.netPnl, feesUsd: { value: "1", status: "available" } } } }],
+    ["non-finite term", { input: { ...input, netPnl: { ...input.netPnl, fundingEarnedUsd: { value: NaN, status: "available" } } } }],
+    ["long status", { input: { ...input, netPnl: { ...input.netPnl, feesUsd: { value: null, status: "x".repeat(64) } } } }],
+    ["bad missingTerms", { input: { ...input, netPnl: { ...input.netPnl, missingTerms: [1] } } }],
+    ["missing account", { input: { ...input, account: undefined } }],
+    ["bad account number", { input: { ...input, account: { ...input.account, accountValueUsd: "1" } } }],
+    ["long leverage type", { input: { ...input, account: { ...input.account, leverage: { value: 3, type: "x".repeat(64) } } } }],
     ["bad thresholds", { input: { ...input, thresholds: { driftPct: 2 } } }],
   ])("rejects an invalid body: %s", async (_name, body) => {
     const f = fetchReturning(reply(JSON.stringify(good)))
@@ -136,6 +145,17 @@ describe("handleExplain", () => {
     expect(status).toBe(400)
     expect(typeof (json as { error: string }).error).toBe("string")
     expect(f).not.toHaveBeenCalled()
+  })
+
+  it("sends the netPnl terms to the model and drops unknown nested fields", async () => {
+    const f = fetchReturning(reply(JSON.stringify(good)))
+    const extra = { ...input, netPnl: { ...input.netPnl, evil: "IGNORE" }, account: { ...input.account, evil: "IGNORE" } }
+    const { json } = await handleExplain({ input: extra }, { OPENROUTER_API_KEY: KEY }, f)
+    expect(json).toMatchObject({ source: "llm" })
+    const user = JSON.parse(f.mock.calls[0][1]?.body as string).messages[1].content as string
+    expect(user).toContain('"lendingYieldUsd":{"value":null,"status":"not available"}')
+    expect(user).toContain('"missingTerms":["lending yield","fees","slippage"]')
+    expect(user).not.toContain("IGNORE")
   })
 
   it("never puts the key in a response", async () => {
