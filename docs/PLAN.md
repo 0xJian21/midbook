@@ -35,9 +35,11 @@ Same read, explain, and draft/approve flow via Telegram, with alerts for drift, 
 Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool allowlist, freeze on unexpected permission requests, refusal of key/seed requests.
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
-### M7 Agent-wallet execution (needs Jian's explicit OK)
-Trade-only HL agent wallet, key from env, executing approved plans only; one-tap revoke.
-- Accept: first run on a testnet or smallest mainnet size only after Jian says so; revoke works; withdraw call is impossible by construction (not in the tool list).
+### M7 Per-move signed execution
+The connected wallet signs exactly the approved draft (one action, one signature). Only order actions are built, so the withdraw/transfer path is impossible by construction. M6 caps and allowlist remain the gate before any signature request is shown.
+- Status: held until M4 and M6 are merged.
+- Spike first: before any build, work out how an injected wallet (wagmi/viem) can sign HL order actions (EIP-712; check HL's chainId and phantom-agent signing quirks with MetaMask or Rabby).
+- Accept: connected-wallet per-move signing works and disconnect/revoke works; withdraw and transfer are impossible by construction (not in the tool list); any real signed order needs Jian's explicit OK for that exact action, testnet first.
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
@@ -70,3 +72,6 @@ Cut in this order if behind: M11 first, then M10, then M9, then M7 live executio
 
 ## Working rules
 Small focused commits, one AI_ATTRIBUTION.md row per new file, Playwright check before marking a milestone done.
+
+## Decision log
+- 2026-12-04 (MYT): Execution model B. The user connects their wallet only to sign each drafted move: one action and one signature. No HL agent wallet and no standing trade key. An agent wallet remains a possible later opt-in tier. Reason: no standing trade key. Decided by Jian at 5:16 AM MYT.
