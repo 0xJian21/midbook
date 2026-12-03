@@ -10,7 +10,7 @@ Vite + React + TS + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts, 
 
 ### M1 Read-only portfolio console
 Given an address, fetch from the public HL info API (no keys): spot balances, perp positions, mark prices. Render in `/app`.
-- Status: implemented in the M1 change; awaiting review and merge, not yet accepted.
+- Status: implemented in the M1 change; awaiting review and merge, not yet accepted. Scope update: Explain is framed around net PnL (funding earned + lending yield - slippage/fees) with account health, leverage and notional; only funding earned and perp unrealized PnL (context) are in the data, so lending yield, fees and slippage are labelled "not available" and net PnL is never computed. `/app?demo=1` shows invented demo data, labelled "Demo data" ("Live" for API data) in the badge and the Explain panel.
 - Accept: pasting a known public address shows balances and positions matching the HL UI; invalid address shows an error toast; no key or env var needed. Playwright test with a recorded fixture.
 
 ### M2 Hedge-group view
@@ -21,6 +21,8 @@ Group spot + perp by symbol. Show drift %, funding (current, annualized, cumulat
 
 ### M3 Explain
 Agent explains a group's state in plain words (what is off, why it matters, what is safe to ignore). Tool-result data is passed as data only.
+- Status: implemented on branch `m3-explain`, stacked on `m2-hedge-groups`; awaiting review and merge, not yet accepted.
+- Decisions: a framework-agnostic handler (`server/explain.ts`) plus a Vite plugin (`server/vite-plugin.ts`) that mounts `POST /api/explain` in dev and preview. A later deploy can wrap the same handler in a Node or Hono server. The LLM goes through OpenRouter (key and model are server-side env only). The reply is accepted only if it is JSON with the three fields and cites a number from the group; otherwise (or with no key, or on any upstream failure) the rule-based template is returned. M2 follow-ups landed here: spot dust (`MIN_LEG_RATIO`) no longer forms a hedge, and absurd liq distances (>1000%) get a portfolio-margin note.
 - Accept: for the fixtures, explanation cites real numbers from the data; an injected instruction in a fixture field (e.g. a market name) is not obeyed.
 
 ### M4 Draft and approve
@@ -37,9 +39,12 @@ Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool all
 - Decisions: over a cap or off the allowlist is a deny whose message says explicit human approval is needed and no action was taken; there is no auto-approve path. A permission request, an off-allowlist tool call or a key/seed request freezes the agent; every later check denies with `frozen` until an explicit `resetFreeze`. Venue, market and tool names are compared exactly with no trimming, case folding or unicode normalisation (the key/seed screen does fold case and unicode, since that only widens refusals). A zero notional is invalid data. Defaults: $500 per order, $2,000 per UTC day, Hyperliquid only; the caller passes time in and owns the day-usage state.
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
-### M7 Agent-wallet execution (needs Jian's explicit OK)
-Trade-only HL agent wallet, key from env, executing approved plans only; one-tap revoke.
-- Accept: first run on a testnet or smallest mainnet size only after Jian says so; revoke works; withdraw call is impossible by construction (not in the tool list).
+### M7 Per-move one-time key execution
+The user signs a readable approveAgent for a fresh throwaway key (unnamed agent, so each approval replaces the last, with the shortest validUntil Hyperliquid allows). Midbook uses it for exactly one M6-gated order and never stores it. Midbook enforces "one-time" with a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval (unnamed agent) or valid_until expiry. Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them. The default UX is read-only; signing appears only when the user confirms a drafted move. M6 caps and allowlist remain the gate before any approval.
+- Status: the M7 UI comes after M4 and M6 are merged, plus `/pstack:interrogate`. Held until then.
+- Gate: prove it end to end on Hyperliquid testnet with a throwaway wallet before any UI. Any real order needs Jian's explicit OK for that exact action, testnet first.
+- Fallback if the gate fails: option B (the Origami model), a short-lived trade-only session agent, with M6 gating every move.
+- Accept: a testnet end-to-end run with a throwaway wallet shows one approveAgent, one M6-gated order, and the key not stored afterwards; only order and cancel actions are built (Midbook's action builder, not a Hyperliquid restriction).
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
@@ -61,6 +66,8 @@ MCP server exposing read and explain tools (and draft, no execute); x402 payment
 Real landing at `/`, name/logo, demo video, "keys and quantum" note, README polish.
 - Status: part 1 (the landing page only) implemented on branch `m12-landing`; the demo video and the keys/quantum note are not in this PR; awaiting review and merge, not yet accepted.
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
+- Pre-deploy checklist:
+  - [ ] Pre-deploy: /api/explain needs a rate limit and an origin check before any public deploy.
 
 ## Day targets
 - **Dec 4**: M0 to M3 (read-only skeleton and explain). Stretch: start M4.
@@ -73,3 +80,7 @@ Cut in this order if behind: M11 first, then M10, then M9, then M7 live executio
 
 ## Working rules
 Small focused commits, one AI_ATTRIBUTION.md row per new file, Playwright check before marking a milestone done.
+
+## Decision log
+- 2026-12-04, 5:16 AM MYT: No standing trade key; the user approves each move. An agent wallet remains a possible later opt-in tier.
+- 2026-12-04, 5:24 AM MYT: A spike found that browser wallets reject HL's chainId-1337 order typed data, so Jian chose option C (per-move one-time key execution) with option B (the Origami model: a short-lived trade-only session agent, with M6 gating every move) as the fallback.
