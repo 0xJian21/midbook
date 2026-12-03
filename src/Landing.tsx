@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  TriangleAlert,
   Hand,
   KeyRound,
   Lock,
@@ -10,6 +11,7 @@ import {
   PenLine,
 } from "lucide-react"
 import { Link } from "react-router"
+import Logo from "@/Logo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
@@ -38,13 +40,13 @@ const steps = [
 const security = [
   {
     icon: KeyRound,
-    title: "Trade-only, revocable agent wallet",
-    text: "Midbook uses a Hyperliquid agent wallet that can open and close hedges on allowlisted markets. It can never withdraw or transfer. Revoke it in one tap. Your main key never touches Midbook.",
+    title: "You approve every move",
+    text: "No standing trade key. Each move you approve gets a one-time, trade-only key that can't withdraw, used once and discarded.",
   },
   {
     icon: SlidersHorizontal,
     title: "Spend caps and an allowlist",
-    text: "Orders are limited by a spend cap and a venue and market allowlist. Anything over the cap waits for your explicit approval in Telegram or the console.",
+    text: "Orders are limited by a spend cap and a venue and market allowlist. Anything over the cap waits for your explicit approval in the app or Telegram.",
   },
   {
     icon: Lock,
@@ -62,13 +64,16 @@ export default function Landing() {
   return (
     <div className="dark min-h-svh bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <span className="flex items-center gap-2 text-sm font-medium">
-          {/* TODO(Iris): add a real logo here; /favicon.svg is the Vite scaffold mark. */}
-          Midbook
-        </span>
+        <Link
+          to="/"
+          aria-label="Midbook home"
+          className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Logo />
+        </Link>
         <a
           href="#security"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="rounded-sm text-sm text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           Security
         </a>
@@ -87,7 +92,11 @@ export default function Landing() {
             short) and tells you when one is breaking. It drafts the fix. You
             approve it.
           </p>
-          <Button asChild size="lg" className="h-10 px-4 text-base">
+          <Button
+            asChild
+            size="lg"
+            className="h-10 bg-accent px-4 text-base text-accent-foreground hover:bg-accent/90"
+          >
             <Link to="/app" data-testid="cta-app">
               Open console
               <ArrowRight aria-hidden />
@@ -128,11 +137,18 @@ export default function Landing() {
               </div>
               <div>
                 <dt className="text-muted-foreground">Perp short</dt>
-                <dd>960 HYPE</dd>
+                <dd>920 HYPE</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Drift</dt>
-                <dd>+4.00%</dd>
+                <dd className="flex flex-wrap items-center gap-2">
+                  +8.0%
+                  <span className="inline-flex items-center gap-1 rounded-full bg-status-drifting px-2 py-0.5 text-xs font-medium text-[#1a1203]">
+                    <TriangleAlert className="size-3" aria-hidden />
+                    Drifting
+                  </span>
+                  <span className="text-muted-foreground">under-hedged</span>
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Funding</dt>
@@ -164,10 +180,11 @@ export default function Landing() {
         <section id="security" data-testid="security" className="space-y-4">
           <h2 className="text-xl font-semibold">Security</h2>
           <p className="max-w-2xl text-muted-foreground">
-            Today Midbook is read-only and holds no keys. Once trading lands, it
-            is designed so that a bug or a hostile message has no way to
-            withdraw or transfer your funds. Approved trades can still open or
-            close hedges, within the caps below.
+            Today Midbook is read-only and holds no keys. When trading lands,
+            you approve each move: Midbook drafts it, you check it, and it
+            runs with a one-time, trade-only key that can't withdraw and is
+            thrown away after that one move. There's no standing trade key, so
+            a bug or a hostile message can't move your funds.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {security.map((s) => (
