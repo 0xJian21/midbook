@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { HedgeGroups } from "@/HedgeGroups"
 import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
+import { dash, signedUsd, size } from "@/lib/format"
 import { formatPrice, formatUsd, groupLegs } from "@/lib/hedge"
 import {
   ADDRESS_RE,
@@ -24,11 +25,9 @@ import {
 
 type Result = { address: string; portfolio: Portfolio } | { address: string; error: string }
 
-const num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
-
 const money = (v: string) => formatUsd(Number(v))
-const signedMoney = (v: string) => (Number(v) > 0 ? "+" : "") + money(v)
-const price = (v: string | null) => (v === null ? "—" : formatPrice(Number(v)))
+const signedMoney = (v: string) => signedUsd(Number(v))
+const price = (v: string | null) => (v === null ? dash : formatPrice(Number(v)))
 
 export function Console() {
   const [params, setParams] = useSearchParams()
@@ -168,7 +167,7 @@ function PortfolioView({ p, source }: { p: Portfolio; source: DataSource }) {
               {p.positions.map((x) => (
                 <TableRow key={x.coin}>
                   <TableCell>{x.coin}</TableCell>
-                  <TableCell className="text-right">{num.format(Number(x.szi))}</TableCell>
+                  <TableCell className="text-right">{size(Number(x.szi))}</TableCell>
                   <TableCell className="text-right">{price(x.entryPx)}</TableCell>
                   <TableCell className="text-right">{money(x.positionValue)}</TableCell>
                   <TableCell className="text-right">{signedMoney(x.unrealizedPnl)}</TableCell>
@@ -200,8 +199,8 @@ function PortfolioView({ p, source }: { p: Portfolio; source: DataSource }) {
               {p.balances.map((b) => (
                 <TableRow key={b.coin}>
                   <TableCell>{b.coin}</TableCell>
-                  <TableCell className="text-right">{num.format(Number(b.total))}</TableCell>
-                  <TableCell className="text-right">{num.format(Number(b.hold))}</TableCell>
+                  <TableCell className="text-right">{size(Number(b.total))}</TableCell>
+                  <TableCell className="text-right">{size(Number(b.hold))}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

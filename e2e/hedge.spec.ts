@@ -86,3 +86,9 @@ test("absurd liq distance gets a note and a footnote", async ({ page }) => {
     "Liq. distance above 1,000% usually means a portfolio-margin account, where the liquidation price is computed for the whole account, not this one leg.",
   )
 })
+
+test("badges carry their threshold as a tooltip", async ({ page }) => {
+  await expect(page.getByTestId("group-HYPE").getByText("Hedged")).toHaveAttribute("title", "Drift within 2%")
+  await expect(page.getByTestId("drift-badge-ETH")).toHaveAttribute("title", "Drift above 2%")
+  await expect(page.getByTestId("liq-badge-ETH")).toHaveAttribute("title", "Liq. distance under 25%")
+})

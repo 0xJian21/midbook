@@ -26,7 +26,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/components/ui/input.tsx, button.tsx, table.tsx, alert.tsx | Claude Code | M1: added with `shadcn add` (radix-nova). |
 | e2e/portfolio.spec.ts, e2e/fixtures/portfolio.ts | Claude Code | M1: Playwright tests with `page.route` mocks of the HL info API; fixtures are invented values. |
 | e2e/fixtures/mock-info.ts | Claude Code | M2: shared `page.route` mock for the info API, moved out of portfolio.spec.ts. |
-| e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2: Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
+| e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2 (later: badge tooltip test): Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
 | docs/PLAN.md | Claude Code | M1 status line; M2 status line; M6 status line and decisions. |
@@ -68,6 +68,13 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3: framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
 | vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
 | src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3: Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
+| src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
+| src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. Formatter fix: displayOf strings only to the model, template on shared formatters, %/$ figure reply guard. |
+| src/lib/format.ts, src/lib/format.test.ts | Claude Code | M3 formatter fix: the single pure number formatter (pct, signed, signedUsd, size, dash) shared by the console and the explain path; tests written first. |
+| src/lib/explain.ts, src/lib/explain.test.ts, server/explain.test.ts, src/lib/format.ts, src/lib/format.test.ts | Talos (by hand, no Claude) | M3 follow-up: the model's data block uses human labels (no camelCase keys), the reply guard rejects replies that echo a code-style key, and margin used % is formatted without a leading +. Tests added with the change. |
+| server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3 (formatter fix: tests updated to display strings, unprovided-figure and tiny-drift cases): framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
+| vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
+| src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3 (formatter fix: HedgeGroups uses src/lib/format.ts and badge threshold tooltips): Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
 | docs/PLAN.md, CLAUDE.md | Claude Code | M3: status line and server-choice note; server-side env names. |
 | docs/prompts/m3.md | Claude Code | M3 prompt, verbatim. |
 | src/lib/explain.ts, src/lib/explain.test.ts, server/explain.ts, server/explain.test.ts, src/HedgeGroups.tsx, src/Console.tsx | Claude Code | M3 scope update: net PnL terms and account context in the explain input, prompt and template; tests written first. |
@@ -150,3 +157,6 @@ See `docs/prompts/m3b.md` for the full prompt.
 ### M4 draft and approve (Claude Code)
 
 See `docs/prompts/m4.md` for the full prompt.
+### M3 formatter fix: one formatter path (Claude Code)
+
+See `docs/prompts/m3c.md` for the full prompt.
