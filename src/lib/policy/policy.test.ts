@@ -117,6 +117,18 @@ describe("evaluateOrder: per-day cap", () => {
     const full = { ...state, dayNotionalUsd: 1900 }
     expectDeny(evaluateOrder(full, config, order({ now: Date.UTC(2026, 11, 4, 23) })), "invalid_data", full)
   })
+  it.each([
+    ["a negative notional", -1500, NOW],
+    ["a zero notional", 0, NOW],
+    ["a NaN notional", NaN, NOW],
+    ["an infinite notional", Infinity, NOW],
+    ["a NaN time", 100, NaN],
+    ["an out-of-range time", 100, 8.64e15 + 1],
+    ["an earlier day", 100, Date.UTC(2026, 11, 4, 23)],
+  ])("recordOrder freezes without changing usage on %s", (_, notional, now) => {
+    const used = { ...state, dayNotionalUsd: 1900 }
+    expect(recordOrder(used, notional, now)).toEqual({ ...used, frozen: true })
+  })
   it("denies when the recorded day is not text", () => {
     const corrupt = { ...state, day: undefined, dayNotionalUsd: 1900 } as unknown as PolicyState
     expectDeny(evaluateOrder(corrupt, config, order()), "invalid_data", corrupt)

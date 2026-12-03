@@ -177,7 +177,16 @@ export function evaluatePermissionRequest(state: PolicyState): Verdict {
 export const resetFreeze = (state: PolicyState): PolicyState => ({ ...state, frozen: false })
 
 // Call after an order is approved, with the same notional and time that were checked.
+// Usage that cannot be recorded faithfully freezes the agent instead of under-counting.
 export function recordOrder(state: PolicyState, notionalUsd: number, now: number): PolicyState {
-  const day = new Date(now).toISOString().slice(0, 10)
+  const day = utcDay(now)
+  const valid =
+    day !== null &&
+    isAmount(notionalUsd) &&
+    notionalUsd > 0 &&
+    typeof state.day === "string" &&
+    day >= state.day &&
+    isAmount(state.dayNotionalUsd)
+  if (!valid) return { ...state, frozen: true }
   return { ...state, day, dayNotionalUsd: usedToday(state, day) + notionalUsd }
 }
