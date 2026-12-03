@@ -12,8 +12,14 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Claude Code | Generated from the Phase 0 prompt. |
 | AI_ATTRIBUTION.md | Claude Code | Generated from the Phase 0 prompt. |
 | README.md | Claude Code | Generated from the Phase 0 prompt. |
+| README.md, CLAUDE.md | Cursor cloud agent | M0 status line, and CLAUDE commands set to `dev`, `build`, `typecheck`, `lint`, `test`. |
+| package.json, pnpm-lock.yaml, index.html, vite.config.ts, tsconfig.json, tsconfig.app.json, tsconfig.node.json, .oxlintrc.json, .gitignore, .env.example, public/favicon.svg, src/main.tsx | Cursor cloud agent | Vite + React + TypeScript scaffold (create-vite, pnpm). `.env.example` has names only; no values. |
+| src/index.css, vite.config.ts | Cursor cloud agent | Tailwind CSS v4 via `@tailwindcss/vite`. CSS later holds the shadcn theme. |
+| components.json, src/lib/utils.ts | Cursor cloud agent | `shadcn init` with the nova preset and Lucide. No UI components added. |
+| src/App.tsx | Cursor cloud agent | Placeholder `/` landing and `/app` console shell. |
+| playwright.config.ts, e2e/smoke.spec.ts | Cursor cloud agent | One Playwright smoke test that loads both routes. |
 
-Authors: human, Claude Code, Cursor agent. Add a row in the same commit as each new file.
+Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
 ## Prompts used
 
@@ -44,3 +50,7 @@ Write exactly these files:
 
 Keep each doc tight and concrete; no marketing fluff.
 ~~~~
+
+### Phase 0 scaffold (Cursor cloud agent)
+
+Short note on the prompt: scaffold Midbook on branch `phase0-scaffold` (do not push `main`) in small commits. Place the Phase 0 docs at the repo root and in `docs/`, then add a minimal Vite + React + TypeScript app with pnpm: Tailwind, shadcn/ui init with Lucide only, React Router routes `/` (heading "Midbook", the one-liner, a link to `/app`) and `/app` (sidebar placeholder and "Read-only portfolio: coming in M1"), one Playwright smoke test for both routes, and scripts `dev`, `build`, `typecheck`, `lint`, `test`. Do not add Motion, Sonner, or Recharts until a feature uses them. No private keys, secrets, or `.env` values. Record these files here. A follow-up required every new commit's author and committer to be `0xJian21 <75770793+0xJian21@users.noreply.github.com>`. The already-pushed `Initial commit` on `main` was left as-is.
