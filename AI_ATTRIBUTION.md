@@ -18,7 +18,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | components.json, src/lib/utils.ts | Cursor cloud agent | `shadcn init` with the nova preset and Lucide. No UI components added. |
 | src/App.tsx | Cursor cloud agent | Placeholder `/` landing and `/app` console shell. |
 | playwright.config.ts, e2e/smoke.spec.ts | Cursor cloud agent | One Playwright smoke test that loads both routes. |
-| .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. |
+| .github/workflows/ci.yml | Claude Code | GitHub Actions CI: install, typecheck, lint, build, Playwright. M3: Playwright browsers cached by Playwright version. |
 | docs/prompts/ci.md | Claude Code | Verbatim prompt for the CI workflow. |
 | src/lib/hyperliquid.ts | Claude Code | M1: public HL info API types and fetch helper (read-only, no keys). |
 | src/Console.tsx | Claude Code | M1: `/app` console with address input, URL query, loading/empty/error states, tables. |
