@@ -36,11 +36,11 @@ Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool all
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
 ### M7 Per-move one-time key execution
-The user signs a readable approveAgent for a fresh throwaway key (unnamed agent, so each approval replaces the last, with the shortest validUntil Hyperliquid allows). Midbook submits exactly that one M6-gated order with it and then discards the key. Only order and cancel actions are ever built, so withdraw and transfer are impossible by construction. The default UX is read-only; signing appears only when the user confirms a drafted move. M6 caps and allowlist remain the gate before any approval.
+The user signs a readable approveAgent for a fresh throwaway key (unnamed agent, so each approval replaces the last, with the shortest validUntil Hyperliquid allows). Midbook uses it for exactly one M6-gated order and never stores it. Midbook enforces "one-time" with a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval (unnamed agent) or valid_until expiry. Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them. The default UX is read-only; signing appears only when the user confirms a drafted move. M6 caps and allowlist remain the gate before any approval.
 - Status: the M7 UI comes after M4 and M6 are merged, plus `/pstack:interrogate`. Held until then.
 - Gate: prove it end to end on Hyperliquid testnet with a throwaway wallet before any UI. Any real order needs Jian's explicit OK for that exact action, testnet first.
 - Fallback if the gate fails: option B (the Origami model), a short-lived trade-only session agent, with M6 gating every move.
-- Accept: a testnet end-to-end run with a throwaway wallet shows one approveAgent, one M6-gated order, and the key discarded afterwards; only order and cancel actions can be built; withdraw and transfer are impossible by construction.
+- Accept: a testnet end-to-end run with a throwaway wallet shows one approveAgent, one M6-gated order, and the key not stored afterwards; only order and cancel actions are built (Midbook's action builder, not a Hyperliquid restriction).
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.

@@ -47,6 +47,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: keep the model-B docs neutral on the signing mechanism (approve each move; no standing trade key; mechanism TBD after the chainId-1337 spike). |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: record Jian's option C decision (per-move one-time key via approveAgent, option B as fallback after the chainId-1337 spike). |
+| docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: accuracy wording — one-time is Midbook-enforced; impossible-by-construction is the action builder; agent keys can't withdraw or send to another address, and Midbook never builds vault/sub-account transfers. |
 | docs/prompts/m12-landing-iris.md | Claude Code | M12 part 2 (Iris design calls and Atlas follow-ups) prompt, condensed verbatim. |
 | src/index.css, package.json, pnpm-lock.yaml | Claude Code | M12 part 2: brand accent #6E8BFF as `--color-accent`; shadcn's gray hover surface renamed to `--color-surface-accent` (no component used `bg-accent`, so nothing changed visually); status tokens; focus ring uses the accent; `@fontsource/inter` 700 for the wordmark. |
 | src/Logo.tsx | Claude Code | M12 part 2: inline SVG mark (gradient half-dome, eyes, level line with ticks) drawn from scratch plus the Inter 700 wordmark. |
