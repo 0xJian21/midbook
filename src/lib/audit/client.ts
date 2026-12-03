@@ -1,6 +1,6 @@
 import type { AuditEnvelope } from "./audit.ts"
 
-// Server-side HCS writer. The real one lives in server/hcs/sdk-client.ts; no SDK import here.
+// Server-side HCS writer. The real one lives on the server side; no SDK import here.
 export interface HcsClient {
   submitMessage(
     topicId: string,

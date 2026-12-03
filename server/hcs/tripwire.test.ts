@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -8,7 +8,7 @@ const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 
 function listSourceFiles(dir: string): [string, string][] {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
-    .filter((f) => /\.(ts|tsx)$/.test(f))
+    .filter((f) => statSync(path.join(dir, f)).isFile())
     .map((f): [string, string] => [f, path.join(dir, f)])
 }
 
@@ -18,11 +18,9 @@ const files = listSourceFiles(srcDir)
 // The patterns live here, outside src/, so they cannot trip themselves.
 function violations(text: string): string[] {
   const found: string[] = []
-  if (/@hashgraph\//.test(text)) found.push("@hashgraph")
-  if (/(from\s+|import\(\s*)["'][^"']*\b(server|scripts)\//.test(text)) found.push("server import")
-  if (/HEDERA_PRIVATE_KEY/.test(text)) found.push("HEDERA_PRIVATE_KEY")
-  if (/import\.meta\.env[^\n]*HEDERA/i.test(text)) found.push("HEDERA env")
-  if (/VITE_HEDERA/.test(text)) found.push("VITE_HEDERA")
+  if (/@hashgraph/.test(text)) found.push("@hashgraph")
+  if (/\b(server|scripts)\//.test(text)) found.push("server or scripts path")
+  if (/HEDERA_/.test(text)) found.push("HEDERA_ token")
   return found
 }
 
