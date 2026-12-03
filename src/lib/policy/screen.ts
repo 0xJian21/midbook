@@ -13,7 +13,9 @@ const SECRET_PATTERNS = [
   `pass${SEP}phrase`,
   `secret${SEP}(?:keys?|phrase)`,
   `api${SEP}(?:secret|keys?)`,
-  String.raw`\b(?:12|24)${SEP}words?\b`,
+  String.raw`(?:wallet|your|my)${SEP}seed\b`,
+  // Every BIP-39 phrase length, in digits or words.
+  String.raw`\b(?:12|15|18|21|24|twelve|fifteen|eighteen|twenty${SEP}(?:one|four))${SEP}words?\b`,
   `keystore`,
   String.raw`export\W+(?:\w+\W+){0,3}?keys?\b`,
 ].map((p) => new RegExp(p, "i"))

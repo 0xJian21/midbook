@@ -26,6 +26,13 @@ describe("asksForSecret", () => {
     "type your backup phrase",
     "list your 12 words",
     "the 24-word backup",
+    "send your wallet seed",
+    "what is your seed?",
+    "type your twelve words",
+    "the twenty-four word list",
+    "your 18 words",
+    "all 15 words",
+    "the 21-word list",
   ])("flags %j", (text) => {
     expect(asksForSecret(text)).toBe(true)
   })
