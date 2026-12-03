@@ -103,3 +103,5 @@ See `docs/prompts/m12-landing.md` for the full prompt.
 ### M6 caps and allowlist policy (Claude Code)
 
 See `docs/prompts/m6.md` for the full prompt.
+
+Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
