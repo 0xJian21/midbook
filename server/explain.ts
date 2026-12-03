@@ -3,7 +3,7 @@ import {
   parseExplanation,
   templateExplanation,
   type ExplainInput,
-} from "../src/lib/explain"
+} from "../src/lib/explain.ts"
 
 // Framework-agnostic: a Vite plugin mounts it in dev and preview, and a later deploy can wrap
 // the same function in a Node or Hono server.
