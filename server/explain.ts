@@ -2,7 +2,10 @@ import {
   buildMessages,
   parseExplanation,
   templateExplanation,
+  type Account,
   type ExplainInput,
+  type NetPnl,
+  type Term,
 } from "../src/lib/explain.ts"
 
 // Framework-agnostic: a Vite plugin mounts it in dev and preview, and a later deploy can wrap
@@ -26,7 +29,7 @@ const isNumberOrNull = (v: unknown) => v === null || (typeof v === "number" && N
 const isBool = (v: unknown) => typeof v === "boolean"
 const isFiniteNumber = (v: unknown) => typeof v === "number" && Number.isFinite(v)
 
-const FIELDS: Record<Exclude<keyof ExplainInput, "thresholds">, (v: unknown) => boolean> = {
+const FIELDS: Record<Exclude<keyof ExplainInput, "thresholds" | "netPnl" | "account">, (v: unknown) => boolean> = {
   underlying: (v) => typeof v === "string" && v.length < MAX_STRING,
   spotSize: isNumberOrNull,
   spotNotionalUsd: isNumberOrNull,
@@ -45,8 +48,61 @@ const FIELDS: Record<Exclude<keyof ExplainInput, "thresholds">, (v: unknown) => 
   hedged: isBool,
 }
 
+const isString = (v: unknown) => typeof v === "string" && v.length < MAX_STRING
+
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v)
+
+const TERMS = ["fundingEarnedUsd", "perpUnrealizedPnlUsd", "lendingYieldUsd", "feesUsd", "slippageUsd"] as const
+
+// Each helper returns a rebuilt object from known fields only, or null when anything is off.
+function parseTerm(v: unknown): Term | null {
+  if (!isObject(v) || !isNumberOrNull(v.value) || !isString(v.status)) return null
+  return { value: v.value as number | null, status: v.status as Term["status"] }
+}
+
+function parseNetPnl(v: unknown): NetPnl | null {
+  if (!isObject(v)) return null
+  const terms = TERMS.map((k) => parseTerm(v[k]))
+  const n = v.netPnlUsd
+  const missing = v.missingTerms
+  if (terms.includes(null) || !isObject(n) || n.value !== null || !isString(n.status)) return null
+  if (!Array.isArray(missing) || !missing.every(isString)) return null
+  const [fundingEarnedUsd, perpUnrealizedPnlUsd, lendingYieldUsd, feesUsd, slippageUsd] = terms as Term[]
+  return {
+    fundingEarnedUsd,
+    perpUnrealizedPnlUsd,
+    lendingYieldUsd,
+    feesUsd,
+    slippageUsd,
+    netPnlUsd: { value: null, status: n.status as NetPnl["netPnlUsd"]["status"] },
+    missingTerms: missing as string[],
+  }
+}
+
+function parseAccount(v: unknown): Account | null {
+  if (!isObject(v)) return null
+  const l = v.leverage
+  const leverageOk = l === null || (isObject(l) && isFiniteNumber(l.value) && isString(l.type))
+  if (
+    !isFiniteNumber(v.accountValueUsd) ||
+    !isFiniteNumber(v.marginUsedUsd) ||
+    !isNumberOrNull(v.marginUsedPct) ||
+    !isNumberOrNull(v.perpNotionalUsd) ||
+    !isNumberOrNull(v.spotNotionalUsd) ||
+    !leverageOk
+  ) {
+    return null
+  }
+  return {
+    accountValueUsd: v.accountValueUsd as number,
+    marginUsedUsd: v.marginUsedUsd as number,
+    marginUsedPct: v.marginUsedPct as number | null,
+    leverage: l === null ? null : { value: (l as { value: number }).value, type: (l as { type: string }).type },
+    perpNotionalUsd: v.perpNotionalUsd as number | null,
+    spotNotionalUsd: v.spotNotionalUsd as number | null,
+  }
+}
 
 // Rebuilds the input from known fields only, so nothing extra reaches the prompt.
 function parseInput(body: unknown): ExplainInput | null {
@@ -55,8 +111,13 @@ function parseInput(body: unknown): ExplainInput | null {
   for (const [key, ok] of Object.entries(FIELDS)) if (!ok(raw[key])) return null
   const t = raw.thresholds
   if (!isObject(t) || !isFiniteNumber(t.driftPct) || !isFiniteNumber(t.liqDistancePct)) return null
+  const netPnl = parseNetPnl(raw.netPnl)
+  const account = parseAccount(raw.account)
+  if (!netPnl || !account) return null
   return {
-    ...(Object.fromEntries(Object.keys(FIELDS).map((k) => [k, raw[k]])) as Omit<ExplainInput, "thresholds">),
+    ...(Object.fromEntries(Object.keys(FIELDS).map((k) => [k, raw[k]])) as Omit<ExplainInput, "thresholds" | "netPnl" | "account">),
+    netPnl,
+    account,
     thresholds: { driftPct: t.driftPct as number, liqDistancePct: t.liqDistancePct as number },
   }
 }

@@ -49,14 +49,16 @@ async function requestExplanation(
   return res.json()
 }
 
-export function HedgeGroups({ groups }: { groups: HedgeGroup[] }) {
+type Account = Parameters<typeof buildExplainInput>[1]
+
+export function HedgeGroups({ groups, account }: { groups: HedgeGroup[]; account: Account }) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
   const controller = useRef<AbortController | null>(null)
 
   function explainGroup(g: HedgeGroup) {
     controller.current?.abort()
     const c = (controller.current = new AbortController())
-    const input = buildExplainInput(g)
+    const input = buildExplainInput(g, account)
     setExplain({ underlying: g.underlying, status: "loading" })
     requestExplanation(input, c.signal).then(
       ({ model, ...explanation }) =>
