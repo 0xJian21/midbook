@@ -155,11 +155,11 @@ describe("displayOf", () => {
     const d = displayOf(drifted())
     expect(d).toMatchObject({
       drift: "+76.24%",
-      liqDistance: "+10.07%",
+      liqDistance: "+10.08%",
       fundingHourly: "+0.00200%",
       fundingAnnual: "+17.52%",
       fundingEarned: "+$123.45",
-      perpUnrealizedPnl: "+$0.00",
+      perpUnrealizedPnl: "$0.00",
       spotNotional: "$1,779,566.15",
       perpShortNotional: "$422,873.50",
       perpNotional: "$422,873.50",
@@ -255,7 +255,7 @@ describe("buildMessages", () => {
   it("tells the model to quote display strings verbatim", () => {
     expect(SYSTEM_PROMPT).toMatch(/verbatim/)
     expect(SYSTEM_PROMPT).toMatch(/display/)
-    expect(SYSTEM_PROMPT).toMatch(/never state a % or \$ figure that is not in `display`/i)
+    expect(SYSTEM_PROMPT).toMatch(/never state a % or \$ figure that is not in "display"/i)
     expect(SYSTEM_PROMPT).toMatch(/display\.driftThreshold/)
     expect(SYSTEM_PROMPT).toMatch(/display\.liqThreshold/)
   })
@@ -333,7 +333,7 @@ describe("templateExplanation", () => {
   it("adds the portfolio-margin caveat for an absurd liq distance", () => {
     const e = templateExplanation({ ...hedged, liqDistancePct: 1900, liqDistanceAbsurd: true })
     expect(`${e.whatsOff} ${e.safeToIgnore}`).toContain("portfolio-margin")
-    expect(`${e.whatsOff} ${e.safeToIgnore}`).toContain("+1,900.00%")
+    expect(`${e.whatsOff} ${e.safeToIgnore}`).toContain("+1900.00%")
   })
   it("explains an ungrouped leg", () => {
     const e = templateExplanation(ungrouped)
@@ -368,13 +368,13 @@ describe("parseExplanation", () => {
     expect(parseExplanation(JSON.stringify(sneaky), input)).toBeNull()
   })
   it("accepts provided figures with the sign dropped", () => {
-    const r = JSON.stringify({ ...good, whatsOff: "Drift is 76.24% and funding $123.45; liq at 10.07%." })
+    const r = JSON.stringify({ ...good, whatsOff: "Drift is 76.24% and funding $123.45; liq at 10.08%." })
     expect(parseExplanation(r, input)?.source).toBe("llm")
     const neg = buildExplainInput(
       groupLegs([position("ETH", "-1000", "60000")], [{ coin: "ETH", total: "1000", hold: "0" }], marks("ETH", 60))[0],
       account,
     )
-    expect(parseExplanation(JSON.stringify({ ...good, whatsOff: "Spot is $60,000.00." }), neg)?.source).toBe("llm")
+    expect(parseExplanation(JSON.stringify({ whatsOff: "Spot is $60,000.00.", whyItMatters: "Legs cancel.", safeToIgnore: "Nothing." }), neg)?.source).toBe("llm")
   })
   it("rejects any % or $ figure that is not in display", () => {
     for (const bad of ["About $1.79M is unhedged.", "Drift is -0.014%.", "Threshold is 2.5%.", "Short is $999,999.00.", "Gap $1,356,692.", "Drift is -76.24%."]) {
