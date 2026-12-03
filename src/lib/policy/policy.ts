@@ -135,11 +135,22 @@ export function evaluateOrder(
 }
 
 // Keys and string values anywhere in the args. Tool args are only ever scanned, never obeyed.
+// Only plain objects and arrays are walked, over every own key (non-enumerable and symbol
+// keys too). Anything else (Map, Set, class instance, function, an object with a custom
+// prototype that could carry inherited fields) throws, and the call is denied.
 function textsIn(value: unknown, seen = new Set<object>()): string[] {
   if (typeof value === "string") return [value]
-  if (typeof value !== "object" || value === null || seen.has(value)) return []
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return []
+  if (seen.has(value)) return []
+  const proto = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== Array.prototype && proto !== null) {
+    throw new TypeError("tool args must be plain data")
+  }
   seen.add(value)
-  return Object.entries(value).flatMap(([k, v]) => [k, ...textsIn(v, seen)])
+  return Reflect.ownKeys(value).flatMap((k) => [
+    typeof k === "symbol" ? String(k.description) : k,
+    ...textsIn((value as Record<PropertyKey, unknown>)[k], seen),
+  ])
 }
 
 export function evaluateToolCall(state: PolicyState, config: PolicyConfig, call: ToolCall | undefined): Verdict {
@@ -157,7 +168,7 @@ export function evaluateToolCall(state: PolicyState, config: PolicyConfig, call:
   try {
     texts = textsIn(call?.args)
   } catch {
-    // A throwing getter or proxy: we cannot see what the args say, so deny.
+    // A throwing getter, a proxy or args that are not plain data: we cannot see what they say, so deny.
     return { decision: deny("invalid_data", "the tool args could not be read."), state }
   }
   if (texts.some(asksForSecret)) return freeze(state, "key_request", SECRET_REFUSAL)
