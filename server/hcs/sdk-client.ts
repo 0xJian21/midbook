@@ -61,13 +61,18 @@ export function createSdkClient(env: Env): SdkClient {
     // Submit key = operator key, so only Midbook can post. No admin key.
     async createTopic() {
       const { client, key } = get()
-      const response = await new TopicCreateTransaction()
-        .setTopicMemo("midbook audit log (testnet)")
-        .setSubmitKey(key.publicKey)
-        .execute(client)
-      const receipt = await response.getReceipt(client)
-      if (!receipt.topicId) throw new Error("topic_create_failed")
-      return receipt.topicId.toString()
+      try {
+        const response = await new TopicCreateTransaction()
+          .setTopicMemo("midbook audit log (testnet)")
+          .setSubmitKey(key.publicKey)
+          .execute(client)
+        const receipt = await response.getReceipt(client)
+        if (!receipt.topicId) throw new Error("no topic id in receipt")
+        return receipt.topicId.toString()
+      } catch {
+        // Fixed code only: the SDK message is not echoed.
+        throw new Error("hcs_topic_create_failed")
+      }
     },
 
     close() {
