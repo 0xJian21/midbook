@@ -29,7 +29,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2: Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
-| docs/PLAN.md | Claude Code | M1 status line; M2 status line. |
+| docs/PLAN.md | Claude Code | M1 status line; M2 status line; M6 status line and decisions. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 | src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
 | src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
@@ -57,6 +57,12 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: security copy updated to the one-time, trade-only key model (option C): no standing key; each approved move gets a key that can't withdraw and is discarded. Later: audience eyebrow removed; muted "under-hedged" text added next to the Drifting chip. |
 | src/Landing.tsx, e2e/landing.spec.ts, docs/screenshots/midbook-landing-desktop.png, docs/screenshots/midbook-landing-mobile.png | Cursor agent | Accuracy follow-up: one-time, trade-only key that can't withdraw to another address; Midbook uses it for that one move and never stores it. Tests and screenshots updated. |
 | docs/screenshots/midbook-landing-desktop.png, midbook-landing-mobile.png | Claude Code | M12 part 2: full-page landing screenshots at 1280 and 390px, committed so the PR can embed them. |
+| docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
+| src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
+| src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
+| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
+| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
+| src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -116,3 +122,8 @@ See `docs/prompts/docs-model-b.md` for the full prompt.
 ### M12 landing, part 2 (Claude Code)
 
 See `docs/prompts/m12-landing-iris.md` for the full prompt.
+### M6 caps and allowlist policy (Claude Code)
+
+See `docs/prompts/m6.md` for the full prompt.
+
+Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
