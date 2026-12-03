@@ -23,6 +23,9 @@ async function expectLanding(page: Page) {
   await expect(page.getByRole("link", { name: "Open console", exact: true })).toHaveCount(1)
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
   await expect(page.locator("main svg:not([aria-hidden='true'])")).toHaveCount(0)
+
+  const demo = page.getByTestId("demo-data")
+  await expect(demo.getByText("Demo data", { exact: true })).toBeVisible()
 }
 
 test("landing at desktop size", async ({ page }) => {

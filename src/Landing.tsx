@@ -10,6 +10,7 @@ import {
   PenLine,
 } from "lucide-react"
 import { Link } from "react-router"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 const problems = [
@@ -109,6 +110,40 @@ export default function Landing() {
               </li>
             ))}
           </ul>
+          <figure
+            data-testid="demo-data"
+            className="rounded-lg border bg-card p-4"
+          >
+            <figcaption className="flex flex-wrap items-center gap-2">
+              <Badge data-testid="demo-data-label">Demo data</Badge>
+              <span className="text-sm text-muted-foreground">
+                Invented example, not a live account.
+              </span>
+            </figcaption>
+            <p className="mt-3 font-medium">HYPE hedge group</p>
+            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
+              <div>
+                <dt className="text-muted-foreground">Spot</dt>
+                <dd>1,000 HYPE</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Perp short</dt>
+                <dd>960 HYPE</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Drift</dt>
+                <dd>+4.00%</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Funding</dt>
+                <dd>+10.95% / yr</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Liq. distance</dt>
+                <dd>42%</dd>
+              </div>
+            </dl>
+          </figure>
         </section>
 
         <section data-testid="flow" className="space-y-4">
