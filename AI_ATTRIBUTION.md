@@ -26,6 +26,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/components/ui/input.tsx, button.tsx, table.tsx, alert.tsx | Claude Code | M1: added with `shadcn add` (radix-nova). |
 | e2e/portfolio.spec.ts, e2e/fixtures/portfolio.ts | Claude Code | M1: Playwright tests with `page.route` mocks of the HL info API; fixtures are invented values. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
+| docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
+| docs/PLAN.md | Claude Code | M1 status line. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -66,3 +68,7 @@ Short note on the prompt: scaffold Midbook on branch `phase0-scaffold` (do not p
 ### CI workflow (Claude Code)
 
 Verbatim prompt in `docs/prompts/ci.md`.
+
+### M1 read-only portfolio console (Claude Code)
+
+See `docs/prompts/m1.md` for the full prompt.
