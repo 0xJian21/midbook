@@ -31,9 +31,9 @@ const HELP = [
 const USAGE = "Usage: /status 0x… (a 42-character Hyperliquid address)."
 const READ_FAILED = "Couldn't read Hyperliquid, nothing changed."
 
-// Owner ids are Telegram user ids: positive safe integers. Anything else accepts nothing.
+// Owner ids are Telegram user ids: positive safe integers with no leading zeros. Anything else accepts nothing.
 function parseOwner(raw: string): number | null {
-  if (!/^\d+$/.test(raw.trim())) return null
+  if (!/^[1-9]\d*$/.test(raw.trim())) return null
   const id = Number(raw.trim())
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }

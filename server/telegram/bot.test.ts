@@ -46,7 +46,7 @@ describe("auth", () => {
     expect(logs).toHaveLength(2)
   })
 
-  it.each(["", "   ", "abc", "-1001", "12.5", "0", "1e3", "99999999999999999999"])("owner id %j accepts nothing", async (owner) => {
+  it.each(["", "   ", "abc", "-1001", "12.5", "0", "1e3", "99999999999999999999", "01001", "001001", "+1001", "0x3e9"])("owner id %j accepts nothing", async (owner) => {
     const { tg, bot } = setup({ owner })
     await bot.handleUpdate(msg("/start", OWNER, OWNER))
     await bot.handleUpdate(msg("/start", 0, 0))
