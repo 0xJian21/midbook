@@ -191,6 +191,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/telegram/bot.ts, server/telegram/bot.test.ts, server/telegram/api.test.ts | Claude Code | Telegram user-visible 'Draft:' / 'Draft expired' renamed to Intent; callback_data unchanged. |
 | README.md, docs/DEMO_SCRIPT.md, docs/KEYS.md, docs/DEPLOY.md, docs/SPEC.md, docs/PLAN.md, .env.example | Claude Code | User-facing docs use intent wording; HCS event codes and milestone ids kept. |
 | docs/prompts/m9-uniswap.md | Claude Code | M9 Uniswap quotes prompt, verbatim (quote-only, keyless QuoterV2, shown on the intent card). |
+| server/quote/quote.ts, server/quote/quote.test.ts, server/quote/vite-plugin.ts | Claude Code | M9 read-only Uniswap v3 QuoterV2 price check (raw eth_call over a keyless RPC, no swap); dev-server GET /api/quote; mocked-RPC tests. |
+| scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

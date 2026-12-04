@@ -5,12 +5,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { auditPlugin } from './server/hcs/vite-plugin.ts'
 import { explainPlugin } from './server/vite-plugin.ts'
+import { quotePlugin } from './server/quote/vite-plugin.ts'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), explainPlugin(), auditPlugin()],
+  plugins: [react(), tailwindcss(), explainPlugin(), auditPlugin(), quotePlugin()],
   test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.ts'] },
   resolve: {
     alias: {
