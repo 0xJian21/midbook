@@ -24,17 +24,20 @@ function Stat({ label, id, value, big = false }: { label: string; id: string; va
 export function PortfolioView({
   p,
   history,
+  range,
+  onRange,
   source,
   showChip,
   updatedAt,
 }: {
   p: AggregatedPortfolio
   history: History | null
+  range: Range
+  onRange: (r: Range) => void
   source: DataSource
   showChip: boolean
   updatedAt: number | null
 }) {
-  const [range, setRange] = useState<Range>("30D")
   const [chart, setChart] = useState<ChartKind>("cumulative")
   const [unit, setUnit] = useState<Unit>("usd")
   const account =
@@ -52,7 +55,7 @@ export function PortfolioView({
         showChip={showChip}
         updatedAt={updatedAt}
         range={range}
-        onRange={setRange}
+        onRange={onRange}
         chart={chart}
         onChart={setChart}
         unit={unit}

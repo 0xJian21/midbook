@@ -6,7 +6,12 @@ import {
   buildHistory,
   capitalOf,
   chartData,
+  collectFills,
   collectFunding,
+  collectFundingAll,
+  collectFundingNewestFirst,
+  historyNotes,
+  coversRange,
   cumulative,
   dailyPoints,
   dayLabel,
@@ -15,16 +20,21 @@ import {
   isWeekly,
   netLabel,
   netPnl,
+  pickHistory,
+  rangeStart,
   strategyComponents,
   sumPoints,
   yTicks,
   type History,
+  type Range,
+  type RawFunding,
 } from "./history"
 
 // Local-time construction, so these tests hold in any timezone.
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime()
 
 const hist = (o: Partial<History> = {}): History => ({
+  range: "All",
   funding: [],
   fees: [],
   otherTokenFees: false,
@@ -68,6 +78,7 @@ describe("buildHistory", () => {
         funding: [{ time: at(12, 9), coin: "ETH", usdc: "1.5" }, { time: at(12, 9), coin: "BTC", usdc: "-0.5" }],
         fills: [{ time: at(12, 9), coin: "ETH", fee: "0.25", feeToken: "USDC" }],
         fundingCapped: false,
+        fillsCapped: false,
         spotBase: {},
       },
       now,
@@ -87,6 +98,7 @@ describe("buildHistory", () => {
           { time: at(12, 9), coin: "BTC", fee: "4", feeToken: "USDC" },
         ],
         fundingCapped: false,
+        fillsCapped: false,
         spotBase: { "@107": "UETH", "PURR/USDC": "PURR" },
       },
       now,
@@ -103,6 +115,7 @@ describe("buildHistory", () => {
           { time: at(12, 9), coin: "ETH", fee: "9", feeToken: "HYPE" },
         ],
         fundingCapped: false,
+        fillsCapped: false,
         spotBase: {},
       },
       now,
@@ -116,7 +129,7 @@ describe("buildHistory", () => {
       // Oldest fill, on the clamped-off first day: not in any figure, so no note about it either.
       { time: at(12, 5), coin: "ETH", fee: "1", feeToken: "HYPE" },
     ]
-    const h = buildHistory({ funding: [], fills, fundingCapped: false, spotBase: {} }, now)
+    const h = buildHistory({ funding: [], fills, fundingCapped: false, fillsCapped: true, spotBase: {} }, now)
     expect(h.truncated.fills).toBe(true)
     expect(h.otherTokenFees).toBe(false)
   })
@@ -127,25 +140,60 @@ describe("buildHistory", () => {
       fee: "0.01",
       feeToken: "USDC",
     }))
-    const h = buildHistory({ funding: [{ time: at(12, 2), coin: "ETH", usdc: "9" }], fills, fundingCapped: false, spotBase: {} }, now)
+    const h = buildHistory({ funding: [{ time: at(12, 2), coin: "ETH", usdc: "9" }], fills, fundingCapped: false, fillsCapped: true, spotBase: {} }, now)
     expect(h.truncated.fills).toBe(true)
     expect(h.windowStart).toBe(at(12, 6, 0))
     // Funding older than the window is dropped too, so both sources cover the same days.
     expect(h.funding).toEqual([])
   })
   it("does not clamp below 2000 fills", () => {
-    const h = buildHistory({ funding: [], fills: [{ time: at(12, 5), coin: "ETH", fee: "1", feeToken: "USDC" }], fundingCapped: false, spotBase: {} }, now)
+    const h = buildHistory({ funding: [], fills: [{ time: at(12, 5), coin: "ETH", fee: "1", feeToken: "USDC" }], fundingCapped: false, fillsCapped: false, spotBase: {} }, now)
     expect(h.truncated.fills).toBe(false)
     expect(h.windowStart).toBe(dayStart(addDays(dayStart(now), -365)))
     // All starts at the first event, not a year back.
     expect(h.firstDay).toBe(at(12, 5, 0))
     expect(dailyPoints(h, "All")).toHaveLength(6)
   })
-  it("ends the window before the last funding day when the page cap was hit", () => {
-    const h = buildHistory({ funding: [{ time: at(12, 7, 9), coin: "ETH", usdc: "1" }], fills: [], fundingCapped: true, spotBase: {} }, now)
+  it("when the funding page cap was hit, drops the OLDEST days and keeps lastDay on today", () => {
+    const h = buildHistory(
+      {
+        funding: [{ time: at(12, 3, 9), coin: "ETH", usdc: "1" }, { time: at(12, 9, 9), coin: "ETH", usdc: "2" }],
+        fills: [],
+        fundingCapped: true,
+        fillsCapped: false,
+        spotBase: {},
+      },
+      now,
+    )
     expect(h.truncated.funding).toBe(true)
-    expect(h.lastDay).toBe(at(12, 6, 0))
-    expect(h.funding).toEqual([])
+    // The oldest retained day is only partly covered, so the window starts the day after it.
+    expect(h.windowStart).toBe(at(12, 4, 0))
+    expect(h.lastDay).toBe(at(12, 10, 0))
+    expect(h.funding.map((f) => f.usd)).toEqual([2])
+  })
+  it("starts the window at the selected range", () => {
+    const base = { funding: [], fills: [], fundingCapped: false, fillsCapped: false, spotBase: {} }
+    expect(buildHistory(base, now, "7D").windowStart).toBe(at(12, 4, 0))
+    expect(buildHistory(base, now, "30D").windowStart).toBe(at(11, 11, 0))
+    expect(buildHistory(base, now, "All").windowStart).toBe(rangeStart("All", now))
+    expect(rangeStart("All", now)).toBe(dayStart(addDays(dayStart(now), -365)))
+  })
+  it("never mixes periods: funding back 30 days with fills capped to 4 recent days uses those 4 days only", () => {
+    const step = (at(12, 10, 12) - at(12, 6, 0)) / 2000
+    const fills = Array.from({ length: 2000 }, (_, i) => ({ time: at(12, 6, 0) + Math.floor(i * step), coin: "ETH", fee: "0.001", feeToken: "USDC" }))
+    const funding = Array.from({ length: 30 }, (_, i) => ({ time: at(12, 10 - i, 6), coin: "ETH", usdc: "1" }))
+    const h = buildHistory({ funding, fills, fundingCapped: false, fillsCapped: true, spotBase: {} }, now, "All")
+    // Oldest fill is on Dec 6, so fees are only known from Dec 7: Dec 7, 8, 9, 10 = 4 days.
+    expect(h.windowStart).toBe(at(12, 7, 0))
+    expect(h.lastDay).toBe(at(12, 10, 0))
+    for (const range of ["7D", "30D", "All"] as const) {
+      const pts = dailyPoints(h, range)!
+      expect(pts.map((p) => dayLabel(p.day))).toEqual(["Dec 7", "Dec 8", "Dec 9", "Dec 10"])
+      // 4 days of funding at $1, no older funding in the net.
+      expect(sumPoints(pts).funding).toBe(4)
+    }
+    expect(h.funding).toHaveLength(4)
+    expect(h.fees.every((f) => f.time >= at(12, 7, 0))).toBe(true)
   })
 })
 
@@ -183,6 +231,111 @@ describe("collectFunding", () => {
   it("ignores non-funding deltas", async () => {
     const r = await collectFunding(async () => [{ time: 1, hash: "x", delta: { type: "other", coin: "ETH", usdc: "1" } }], 0, 5, 500)
     expect(r.entries).toEqual([])
+  })
+})
+
+type Row = RawFunding
+const row = (time: number, i = time): Row => ({ time, hash: `h${i}`, delta: { type: "funding", coin: "ETH", usdc: "1" } })
+// A pager that behaves like Hyperliquid: the earliest `size` rows in [start, end].
+const pager = (all: Row[], size: number, log: [number, number | undefined][] = []) => async (start: number, end?: number) => {
+  log.push([start, end])
+  return all.filter((r) => r.time >= start && (end === undefined || r.time <= end)).sort((a, b) => a.time - b.time).slice(0, size)
+}
+// 100 events per day on each of the last `days` days, ending today.
+const dense = (now: number, days: number, perDay = 100): Row[] =>
+  Array.from({ length: days * perDay }, (_, i) => {
+    const day = addDays(dayStart(now), -Math.floor(i / perDay))
+    return row(day + (i % perDay) * 60_000 + 1, i)
+  })
+
+describe("collectFundingNewestFirst", () => {
+  const now = at(12, 10, 15)
+  it("when it caps, keeps the newest events and drops the oldest", async () => {
+    const all = dense(now, 100)
+    const r = await collectFundingNewestFirst(pager(all, 500), now, rangeStart("All", now), 8, 500)
+    expect(r.capped).toBe(true)
+    const times = r.entries.map((e) => e.time)
+    expect(Math.max(...times)).toBe(Math.max(...all.map((e) => e.time)))
+    // Contiguous from today back: every event newer than the oldest retained one is present.
+    const oldest = Math.min(...times)
+    expect(r.entries).toHaveLength(all.filter((e) => e.time >= oldest).length)
+    expect(oldest).toBeGreaterThan(Math.min(...all.map((e) => e.time)))
+    expect(new Set(times).size).toBe(times.length)
+  })
+  it("is not capped when everything fits, and returns every event", async () => {
+    const all = dense(now, 40)
+    const r = await collectFundingNewestFirst(pager(all, 500), now, rangeStart("All", now), 20, 500)
+    expect(r.capped).toBe(false)
+    expect(r.entries).toHaveLength(all.length)
+  })
+  it("keeps boundary-millisecond duplicates out", async () => {
+    const all = [row(at(12, 10, 1), 1), row(at(12, 9, 1), 2), row(at(12, 9, 1), 2)]
+    const r = await collectFundingNewestFirst(pager(all, 500), now, rangeStart("All", now), 20, 500)
+    expect(r.entries).toHaveLength(2)
+  })
+})
+
+describe("collectFundingAll", () => {
+  const now = at(12, 10, 15)
+  it("walks forward when it fits (one pass)", async () => {
+    const log: [number, number | undefined][] = []
+    const r = await collectFundingAll(pager(dense(now, 3), 500, log), now, rangeStart("All", now), 20, 500)
+    expect(r.capped).toBe(false)
+    expect(r.entries).toHaveLength(300)
+    expect(log.every(([, end]) => end === undefined)).toBe(true)
+  })
+  it("capped: the retained slice includes today, the missing days are the oldest", async () => {
+    const all = dense(now, 300)
+    const r = await collectFundingAll(pager(all, 500), now, rangeStart("All", now), 20, 500)
+    expect(r.capped).toBe(true)
+    const times = r.entries.map((e) => e.time)
+    expect(Math.max(...times)).toBe(Math.max(...all.map((e) => e.time)))
+    expect(dayStart(Math.max(...times))).toBe(dayStart(now))
+  })
+})
+
+describe("collectFills", () => {
+  const fill = (time: number, i: number) => ({ time, coin: "ETH", fee: "1", feeToken: "USDC", tid: i })
+  it("pages forward until a short page, with no cap, and drops the boundary duplicate", async () => {
+    const all = [1, 2, 3, 3, 4, 5, 6].map((t, i) => fill(t, i))
+    const starts: number[] = []
+    const r = await collectFills(async (s) => (starts.push(s), all.filter((f) => f.time >= s).slice(0, 3)), 0, 3)
+    expect(r).toHaveLength(7)
+    expect(starts.length).toBeGreaterThan(2)
+  })
+})
+
+describe("coversRange and pickHistory", () => {
+  const now = at(12, 10, 15)
+  // Fetched for the 30D range unless a test says otherwise.
+  const h = (from: number, to = at(12, 10, 0), range: Range = "30D") => hist({ windowStart: from, lastDay: to, range })
+  it("covers a range when the window starts at or before the range start and reaches today", () => {
+    expect(coversRange(h(at(12, 4, 0)), "7D", now)).toBe(true)
+    expect(coversRange(h(at(12, 5, 0)), "7D", now)).toBe(false)
+    expect(coversRange(h(at(11, 11, 0)), "7D", now)).toBe(true)
+    expect(coversRange(h(at(11, 11, 0)), "30D", now)).toBe(true)
+    expect(coversRange(h(at(11, 11, 0)), "All", now)).toBe(false)
+    expect(coversRange(h(rangeStart("All", now), at(12, 10, 0), "All"), "All", now)).toBe(true)
+    // A cache that stops before today does not cover the requested end.
+    expect(coversRange(h(at(11, 11, 0), at(12, 9, 0)), "7D", now)).toBe(false)
+  })
+  it("a capped All that starts after the 30D start does not cover 30D (refetch), but still covers 7D", () => {
+    const capped = { ...h(at(12, 1, 0), at(12, 10, 0), "All"), truncated: { fills: true, funding: false } }
+    expect(coversRange(capped, "30D", now)).toBe(false)
+    expect(coversRange(capped, "7D", now)).toBe(true)
+    expect(pickHistory([capped], "30D", now)).toBeNull()
+    // Asking for All again would clip the same way, so the clipped All is the answer for All.
+    expect(coversRange(capped, "All", now)).toBe(true)
+    // Capped so late that even 7D is not covered.
+    expect(coversRange({ ...capped, windowStart: at(12, 8, 0) }, "7D", now)).toBe(false)
+  })
+  it("picks the tightest covering entry (the one fetched for the range)", () => {
+    const all = h(rangeStart("All", now), at(12, 10, 0), "All")
+    const d30 = h(at(11, 11, 0))
+    expect(pickHistory([all, d30], "30D", now)).toBe(d30)
+    expect(pickHistory([all], "7D", now)).toBe(all)
+    expect(pickHistory([d30], "All", now)).toBeNull()
+    expect(pickHistory([], "7D", now)).toBeNull()
   })
 })
 
@@ -334,5 +487,22 @@ describe("chartData", () => {
   it("APR annualises each point over capital with today's capital", () => {
     expect(chartData(pts, "daily", "apr", 1000)[0].value).toBeCloseTo(365, 6)
     expect(chartData(pts, "cumulative", "apr", 1000)[1].value).toBeCloseTo((16 / 1000) * (365 / 2) * 100, 6)
+  })
+})
+
+describe("historyNotes", () => {
+  it("says the OLDEST funding days are missing, with the date shown from", () => {
+    const h = hist({ windowStart: at(12, 4, 0), truncated: { fills: false, funding: true } })
+    expect(historyNotes(h)).toEqual(["Oldest funding days are missing (page limit). Showing from Dec 4."])
+  })
+  it("keeps the fills note and flags fees paid in another token", () => {
+    const h = hist({ windowStart: at(12, 4, 0), truncated: { fills: true, funding: false }, otherTokenFees: true })
+    expect(historyNotes(h)).toEqual([
+      "History starts Dec 4 (Hyperliquid returns the 2000 most recent fills)",
+      "Some fills paid fees in another token and are not counted.",
+    ])
+  })
+  it("is empty for a complete history", () => {
+    expect(historyNotes(hist())).toEqual([])
   })
 })

@@ -9,7 +9,7 @@ import { PortfolioView } from "@/PortfolioView"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
 import { aggregatePortfolios } from "@/lib/aggregate"
 import { shortAddress } from "@/lib/format"
-import { aggregateHistories, type History } from "@/lib/history"
+import { aggregateHistories, pickHistory, RANGE_WIDTH, type History, type Range } from "@/lib/history"
 import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
 import {
   addAddress,
@@ -21,19 +21,16 @@ import {
   type WatchEntry,
 } from "@/lib/watchlist"
 
-// Portfolio and history load together per address but fail independently: a failed history never hides the
-// positions, and it makes the Net PnL '—' for any selection that includes the address.
-type Result = { portfolio: Portfolio | null; history: History | null; errors: string[] }
+// Portfolio and history load separately and fail independently: a failed history never hides the positions,
+// and it makes the Net PnL '—' for any selection that includes the address. A portfolio is loaded once per
+// address; history is loaded for the selected range and cached by the days it covers (see pickHistory).
+type Loaded = { portfolio: Portfolio | null; error: string | null }
+type Hist = { items: History[]; error: string | null; failed: Range | null }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const settle = <T,>(p: Promise<T>) =>
-  p.then(
-    (value) => ({ value, error: null as string | null }),
-    (e: unknown) => ({ value: null as T | null, error: message(e) }),
-  )
 const key = (address: string) => address.toLowerCase()
 
-const without = (r: Record<string, Result>, k: string) => Object.fromEntries(Object.entries(r).filter(([x]) => x !== k))
+const without = <T,>(r: Record<string, T>, k: string) => Object.fromEntries(Object.entries(r).filter(([x]) => x !== k))
 
 const DEMO_VIEW = aggregatePortfolios([{ address: "demo", portfolio: DEMO_PORTFOLIO }])
 const DEMO_HISTORY = demoHistory()
@@ -52,8 +49,18 @@ export function Console() {
   const [draft, setDraft] = useState(paramAddress)
   const [formError, setFormError] = useState<string | null>(null)
   const [watchlist, setWatchlist] = useState(() => initialWatchlist(paramAddress))
-  const [results, setResults] = useState<Record<string, Result>>({})
-  const inflight = useRef(new Set<string>())
+  const [range, setRange] = useState<Range>("30D")
+  // "Today" for the history windows is fixed when the console opens, so a render and a fetch always agree on
+  // which days a range means. Reload to roll over midnight.
+  const [now] = useState(Date.now)
+  const [portfolios, setPortfolios] = useState<Record<string, Loaded>>({})
+  const [histories, setHistories] = useState<Record<string, Hist>>({})
+  // In-flight requests, "p:<address>" and "h:<address>". Aborted on remove, retry, a wider range and unmount.
+  const fetching = useRef(new Map<string, { range?: Range; ctrl: AbortController }>())
+  const cancel = (id: string) => {
+    fetching.current.get(id)?.ctrl.abort()
+    fetching.current.delete(id)
+  }
 
   const paramInvalid = paramAddress !== "" && !ADDRESS_RE.test(paramAddress)
   const error = formError ?? (paramInvalid ? INVALID_ADDRESS : null)
@@ -62,26 +69,65 @@ export function Console() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(watchlist))
   }, [watchlist])
 
+  useEffect(
+    () => () => {
+      for (const { ctrl } of fetching.current.values()) ctrl.abort()
+      fetching.current.clear()
+    },
+    [],
+  )
+
   // The demo view never calls the info API. Portfolios are always fetched fresh, never read from storage.
   useEffect(() => {
     if (demo) return
     for (const { address } of watchlist) {
       const k = key(address)
-      if (results[k] || inflight.current.has(k)) continue
-      inflight.current.add(k)
-      const signal = new AbortController().signal
-      Promise.all([settle(fetchPortfolio(address, signal)), settle(fetchHistory(address, signal))])
-        .then(([p, h]): Result => ({
-          portfolio: p.value,
-          history: h.value,
-          errors: [...new Set([p.error, h.error].filter((e) => e !== null))],
-        }))
-        .then((r) => {
-          inflight.current.delete(k)
-          setResults((prev) => ({ ...prev, [k]: r }))
-        })
+      const id = `p:${k}`
+      if (portfolios[k] || fetching.current.has(id)) continue
+      const ctrl = new AbortController()
+      fetching.current.set(id, { ctrl })
+      const done = (r: Loaded) => {
+        if (ctrl.signal.aborted) return
+        fetching.current.delete(id)
+        setPortfolios((prev) => ({ ...prev, [k]: r }))
+      }
+      fetchPortfolio(address, ctrl.signal).then(
+        (portfolio) => done({ portfolio, error: null }),
+        (e: unknown) => done({ portfolio: null, error: message(e) }),
+      )
     }
-  }, [watchlist, results, demo])
+  }, [watchlist, portfolios, demo])
+
+  // History for the selected range. Reuses a cached one that covers it; otherwise fetches from the range's
+  // own start. A wider request replaces a narrower one in flight, so 7D data never shows after a 30D click.
+  useEffect(() => {
+    if (demo) return
+    for (const { address } of watchlist) {
+      const k = key(address)
+      const id = `h:${k}`
+      const h = histories[k]
+      if (h?.failed === range || pickHistory(h?.items ?? [], range, now)) continue
+      const cur = fetching.current.get(id)
+      if (cur?.range !== undefined && RANGE_WIDTH[cur.range] >= RANGE_WIDTH[range]) continue
+      cancel(id)
+      const ctrl = new AbortController()
+      fetching.current.set(id, { range, ctrl })
+      const done = (update: (h: Hist) => Hist) => {
+        if (ctrl.signal.aborted) return
+        fetching.current.delete(id)
+        setHistories((prev) => ({ ...prev, [k]: update(prev[k] ?? { items: [], error: null, failed: null }) }))
+      }
+      fetchHistory(address, ctrl.signal, range, now).then(
+        (value) =>
+          done((p) => ({
+            items: [...p.items.filter((i) => !(value.windowStart <= i.windowStart && value.lastDay >= i.lastDay)), value],
+            error: null,
+            failed: null,
+          })),
+        (e: unknown) => done((p) => ({ ...p, error: message(e), failed: range })),
+      )
+    }
+  }, [watchlist, histories, range, now, demo])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -95,21 +141,27 @@ export function Console() {
     setParams({ address: next })
   }
 
+  function forget(address: string) {
+    const k = key(address)
+    cancel(`p:${k}`)
+    cancel(`h:${k}`)
+    setPortfolios((prev) => without(prev, k))
+    setHistories((prev) => without(prev, k))
+  }
+
   function remove(address: string) {
     setWatchlist((l) => removeAddress(l, address))
-    setResults((prev) => without(prev, key(address)))
+    forget(address)
     if (key(paramAddress) === key(address)) setParams({})
   }
 
-  function retry(address: string) {
-    setResults((prev) => without(prev, key(address)))
-  }
+  const retry = forget
 
   const selected = watchlist
     .filter((e) => e.included)
     .map((e) => {
-      const r = results[key(e.address)]
-      return { address: e.address, portfolio: r?.portfolio ?? null, history: r?.history ?? null }
+      const k = key(e.address)
+      return { address: e.address, portfolio: portfolios[k]?.portfolio ?? null, history: pickHistory(histories[k]?.items ?? [], range, now) }
     })
   const view = demo ? DEMO_VIEW : aggregatePortfolios(selected)
   const history = demo ? DEMO_HISTORY : aggregateHistories(selected.map((s) => s.history))
@@ -118,7 +170,7 @@ export function Console() {
   const source: DataSource = demo ? "demo" : "live"
   const updatedAt = Math.max(view.fetchedAt ?? 0, history?.fetchedAt ?? 0) || null
   const portfolioView = (
-    <PortfolioView p={view} history={history} source={source} showChip={showChip} updatedAt={updatedAt} />
+    <PortfolioView p={view} history={history} range={range} onRange={setRange} source={source} showChip={showChip} updatedAt={updatedAt} />
   )
 
   return (
@@ -158,7 +210,8 @@ export function Console() {
           <>
             <ul className="max-w-xl space-y-1" aria-label="Watchlist">
               {watchlist.map((e) => {
-                const r = results[key(e.address)]
+                const k = key(e.address)
+                const errors = [...new Set([portfolios[k]?.error, histories[k]?.error].filter((x): x is string => !!x))]
                 return (
                   <li key={key(e.address)} className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -170,7 +223,7 @@ export function Console() {
                       <span className="font-mono text-sm" title={e.address} data-testid="address-row">
                         {shortAddress(e.address)}
                       </span>
-                      {!r && <span className="text-sm text-muted-foreground">Loading…</span>}
+                      {!portfolios[k] && <span className="text-sm text-muted-foreground">Loading…</span>}
                       <Button
                         type="button"
                         variant="ghost"
@@ -182,9 +235,9 @@ export function Console() {
                         <X aria-hidden="true" />
                       </Button>
                     </div>
-                    {r && r.errors.length > 0 && (
+                    {errors.length > 0 && (
                       <p role="alert" className="text-sm text-destructive">
-                        {shortAddress(e.address)}: {r.errors.join("; ")}{" "}
+                        {shortAddress(e.address)}: {errors.join("; ")}{" "}
                         <button type="button" className="underline" onClick={() => retry(e.address)}>
                           Retry
                         </button>

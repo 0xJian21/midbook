@@ -60,6 +60,7 @@ export function demoHistory(now = Date.now()): History {
     if (i % 6 === 0) fees.push({ time, coin: coins[i % 3].coin, usd: 1.8 + (i % 4) * 0.7 })
   }
   return {
+    range: "All",
     funding,
     fees,
     otherTokenFees: false,

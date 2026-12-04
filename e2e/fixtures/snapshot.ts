@@ -57,3 +57,11 @@ export const perUser = {
 }
 
 export const noCapital = { ...perUser[ONE], ...account("0.00", "ETH", "-1", "3000.00") }
+
+// THREE: +$2.00 funding on each of the last 40 days (7D funding 14.00, 30D 60.00, no fees), buried under
+// 120 zero-value funding rows a day for days 41..200 ago (19,200 rows). An oldest-first walk from a year ago
+// fills all 20 pages with old rows and never reaches the recent days; 7D and 30D start recently and are complete.
+export const THREE = "0x3333333333333333333333333333333333333333"
+const recent = Array.from({ length: 40 }, (_, k) => funding(at(k), "ETH", "2.0", 5000 + k))
+const old = Array.from({ length: 160 * 120 }, (_, i) => funding(at(41 + Math.floor(i / 120), 0) + (i % 120) * 1000, "ETH", "0.0", 10_000 + i))
+export const cappedUser = { ...account("5000.00", "ETH", "-1", "3000.00"), userFunding: [...old, ...recent], userFills: [] }

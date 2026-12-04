@@ -10,8 +10,8 @@ import {
   capitalOf,
   chartData,
   dailyPoints,
-  dayLabel,
   groupWeekly,
+  historyNotes,
   isWeekly,
   netLabel,
   netPnl,
@@ -204,9 +204,7 @@ export function Snapshot({
   const points = days && chart === "daily" && weekly ? groupWeekly(days) : days
   const data = points ? chartData(points, chart, unit, capital) : null
   const barWeekly = chart === "daily" && weekly
-  const startNote = history?.truncated.fills ? `History starts ${dayLabel(history.windowStart)} (Hyperliquid returns the 2000 most recent fills)` : null
-  const fundingNote = history?.truncated.funding ? `Funding history is cut off after ${dayLabel(history.lastDay)} (page limit)` : null
-  const feeNote = history?.otherTokenFees ? "Some fills paid fees in another token and are not counted." : null
+  const notes = history ? historyNotes(history) : []
 
   return (
     <section
@@ -245,9 +243,9 @@ export function Snapshot({
             Funding {part("funding", "Funding", comps.funding)} · Lending <Unavailable what="Lending" testId="snapshot-lending" /> · Fees{" "}
             {part("fees", "Fees", comps.fees === null ? null : 0 - comps.fees)}
           </p>
-          {(startNote || fundingNote || feeNote) && (
+          {notes.length > 0 && (
             <p className="text-xs text-snapshot-label" data-testid="snapshot-notes">
-              {[startNote, fundingNote, feeNote].filter(Boolean).join(" · ")}
+              {notes.join(" · ")}
             </p>
           )}
           <div className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_auto]">

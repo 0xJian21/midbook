@@ -1,12 +1,14 @@
 import type { Market } from "./hedge"
 import {
-  addDays,
   buildHistory,
+  collectFills,
   collectFunding,
-  dayStart,
-  HISTORY_DAYS,
+  collectFundingAll,
+  FILLS_CAP,
+  rangeStart,
   spotBaseNames,
   type History,
+  type Range,
   type RawFill,
   type RawFunding,
 } from "./history"
@@ -103,13 +105,26 @@ export async function fetchPortfolio(
 
 type SpotMeta = Parameters<typeof spotBaseNames>[0]
 
-// Funding (userFunding, paged) and fees (userFills, the 2000 most recent) for the last 365 days.
+// Funding and fees for the selected range (7D, 30D or All = the last 365 days).
+//  - 7D / 30D: userFunding and userFillsByTime from the range's first day, paged forward with no cap, so
+//    they are complete.
+//  - All: userFunding oldest-first within the page cap, falling back to a newest-first collection, and
+//    userFills (the 2000 most recent). Whatever is lost is always the OLD end.
 // spotMeta is only fetched when a fill is on a spot market, to name the base token of "@N" coins.
-export async function fetchHistory(user: string, signal: AbortSignal, now = Date.now()): Promise<History> {
-  const start = addDays(dayStart(now), -HISTORY_DAYS)
+export async function fetchHistory(
+  user: string,
+  signal: AbortSignal,
+  range: Range = "All",
+  now = Date.now(),
+): Promise<History> {
+  const start = rangeStart(range, now)
+  const fundingPage = (startTime: number, endTime?: number) =>
+    info<RawFunding[]>({ type: "userFunding", user, startTime, ...(endTime === undefined ? {} : { endTime }) }, signal)
   const [funding, fills] = await Promise.all([
-    collectFunding((startTime) => info<RawFunding[]>({ type: "userFunding", user, startTime }, signal), start),
-    info<(RawFill & { coin: string })[]>({ type: "userFills", user }, signal),
+    range === "All" ? collectFundingAll(fundingPage, now, start) : collectFunding(fundingPage, start, Infinity),
+    range === "All"
+      ? info<RawFill[]>({ type: "userFills", user }, signal)
+      : collectFills((startTime) => info<RawFill[]>({ type: "userFillsByTime", user, startTime }, signal), start),
   ])
   const hasSpot = fills.some((f) => f.coin.startsWith("@") || f.coin.includes("/"))
   const spotBase = hasSpot ? spotBaseNames(await info<SpotMeta>({ type: "spotMeta" }, signal)) : {}
@@ -118,8 +133,10 @@ export async function fetchHistory(user: string, signal: AbortSignal, now = Date
       funding: funding.entries.map((e) => ({ time: e.time, coin: e.delta.coin, usdc: e.delta.usdc })),
       fills,
       fundingCapped: funding.capped,
+      fillsCapped: range === "All" && fills.length >= FILLS_CAP,
       spotBase,
     },
     now,
+    range,
   )
 }

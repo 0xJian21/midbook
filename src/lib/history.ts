@@ -18,6 +18,8 @@ export type FundingEvent = { time: number; coin: string; usd: number }
 export type FeeEvent = { time: number; coin: string | null; usd: number }
 
 export type History = {
+  // The range this was fetched for. Fetching that range again cannot reach further back than it did.
+  range: Range
   funding: FundingEvent[]
   fees: FeeEvent[]
   // Some fills paid their fee in a token other than USDC; those are not counted.
@@ -32,7 +34,7 @@ export type History = {
   fetchedAt: number
 }
 
-export type Range = "7D" | "30D" | "All"
+export const RANGE_WIDTH: Record<Range, number> = { "7D": 0, "30D": 1, All: 2 }
 
 export const FILLS_CAP = 2000
 export const FUNDING_PAGE_SIZE = 500
@@ -49,63 +51,165 @@ export const addDays = (dayMs: number, n: number) => {
   const d = new Date(dayMs)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime()
 }
+export type Range = "7D" | "30D" | "All"
+
+// First local day a range needs: 7D = today and the 6 days before, 30D = 29 before, All = 365 before.
+export const rangeStart = (range: Range, now: number) =>
+  addDays(dayStart(now), -(range === "7D" ? 6 : range === "30D" ? 29 : HISTORY_DAYS))
 const labelFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
 export const dayLabel = (ms: number) => labelFmt.format(new Date(ms))
 
 // ---- Building a History from raw API responses ----
 
 export type RawFunding = { time: number; hash: string; delta: { type: string; coin: string; usdc: string } }
-export type RawFill = { time: number; coin: string; fee: string; feeToken: string }
+export type RawFill = { time: number; coin: string; fee: string; feeToken: string; tid?: number; hash?: string; px?: string; sz?: string }
 
 // Pages forward with startTime = last time (inclusive), then drops entries already seen, so nothing is
-// lost or doubled when several entries share the boundary millisecond.
+// lost or doubled when several entries share the boundary millisecond. Hyperliquid returns the EARLIEST
+// rows of [startTime, endTime], so a cap loses the newest end of the range, which is why the capped
+// All path below does not use this on its own.
+async function pageForward<T extends { time: number }>(
+  fetchPage: (startTime: number) => Promise<T[]>,
+  startTime: number,
+  keyOf: (r: T) => string,
+  maxPages: number,
+  pageSize: number,
+): Promise<{ rows: T[]; capped: boolean; pages: number }> {
+  const seen = new Set<string>()
+  const rows: T[] = []
+  let start = startTime
+  let full = false
+  for (let page = 0; page < maxPages; page++) {
+    const got = await fetchPage(start)
+    let fresh = 0
+    for (const r of got) {
+      const k = keyOf(r)
+      if (seen.has(k)) continue
+      seen.add(k)
+      fresh++
+      rows.push(r)
+    }
+    full = got.length >= pageSize
+    if (!full) return { rows, capped: false, pages: page + 1 }
+    // A full page with nothing new cannot advance: stop rather than loop.
+    if (fresh === 0) return { rows, capped: true, pages: page + 1 }
+    start = got[got.length - 1].time
+  }
+  return { rows, capped: full, pages: maxPages }
+}
+
+const fundingKey = (r: RawFunding) => `${r.time}|${r.hash}|${r.delta.coin}`
+
+async function walkFunding(
+  fetchPage: (startTime: number) => Promise<RawFunding[]>,
+  startTime: number,
+  maxPages: number,
+  pageSize: number,
+) {
+  const r = await pageForward(fetchPage, startTime, fundingKey, maxPages, pageSize)
+  return { entries: r.rows.filter((e) => e.delta.type === "funding"), capped: r.capped, pages: r.pages }
+}
+
+// Oldest-first from startTime. Pass maxPages = Infinity for a range that must be complete (7D, 30D).
 export async function collectFunding(
   fetchPage: (startTime: number) => Promise<RawFunding[]>,
   startTime: number,
   maxPages = FUNDING_MAX_PAGES,
   pageSize = FUNDING_PAGE_SIZE,
 ): Promise<{ entries: RawFunding[]; capped: boolean }> {
-  const seen = new Set<string>()
+  const { entries, capped } = await walkFunding(fetchPage, startTime, maxPages, pageSize)
+  return { entries, capped }
+}
+
+const NEWEST_FIRST_SPAN_DAYS = 32
+
+// Newest-first, for when the oldest-first walk would hit the page cap. Collects whole windows of days
+// backwards from today, each window by walking forward inside [start, end]. A window that does not fit
+// in the pages left is halved and retried, and a window that still cannot be finished is dropped, so the
+// retained events are always contiguous from `now` backwards: capped === true means the missing data is
+// at the OLD end.
+export async function collectFundingNewestFirst(
+  fetchPage: (startTime: number, endTime?: number) => Promise<RawFunding[]>,
+  now: number,
+  from: number,
+  maxPages = FUNDING_MAX_PAGES,
+  pageSize = FUNDING_PAGE_SIZE,
+): Promise<{ entries: RawFunding[]; capped: boolean }> {
   const entries: RawFunding[] = []
-  let start = startTime
-  let full = false
-  for (let page = 0; page < maxPages; page++) {
-    const rows = await fetchPage(start)
-    let fresh = 0
-    for (const r of rows) {
-      const k = `${r.time}|${r.hash}|${r.delta.coin}`
-      if (seen.has(k)) continue
-      seen.add(k)
-      fresh++
-      if (r.delta.type === "funding") entries.push(r)
+  let pagesLeft = maxPages
+  let span = NEWEST_FIRST_SPAN_DAYS
+  let top = addDays(dayStart(now), 1) // exclusive upper day still to collect
+  let end: number | undefined // inclusive endTime of the window; undefined = now
+  while (top > from) {
+    const start = Math.max(from, addDays(top, -span))
+    const r = await walkFunding((s) => fetchPage(s, end), start, pagesLeft, pageSize)
+    if (r.capped) {
+      if (span === 1) return { entries, capped: true }
+      span = Math.ceil(span / 2)
+      continue
     }
-    full = rows.length >= pageSize
-    if (!full) return { entries, capped: false }
-    // A full page with nothing new cannot advance: stop rather than loop.
-    if (fresh === 0) return { entries, capped: true }
-    start = rows[rows.length - 1].time
+    entries.push(...r.entries)
+    pagesLeft -= r.pages
+    if (pagesLeft <= 0 && start > from) return { entries, capped: true }
+    top = start
+    end = start - 1
   }
-  return { entries, capped: full }
+  return { entries, capped: false }
+}
+
+// All: one oldest-first pass when it fits the page cap, otherwise the newest-first collection.
+export async function collectFundingAll(
+  fetchPage: (startTime: number, endTime?: number) => Promise<RawFunding[]>,
+  now: number,
+  from: number,
+  maxPages = FUNDING_MAX_PAGES,
+  pageSize = FUNDING_PAGE_SIZE,
+): Promise<{ entries: RawFunding[]; capped: boolean }> {
+  const forward = await collectFunding((s) => fetchPage(s), from, maxPages, pageSize)
+  if (!forward.capped) return forward
+  return collectFundingNewestFirst(fetchPage, now, from, maxPages, pageSize)
+}
+
+const fillKey = (f: RawFill) => [f.time, f.coin, f.fee, f.tid, f.hash, f.px, f.sz].join("|")
+
+// userFillsByTime from the range start, forward until a short page: complete for 7D and 30D.
+export async function collectFills(
+  fetchPage: (startTime: number) => Promise<RawFill[]>,
+  startTime: number,
+  pageSize = FILLS_CAP,
+): Promise<RawFill[]> {
+  return (await pageForward(fetchPage, startTime, fillKey, Infinity, pageSize)).rows
 }
 
 export function buildHistory(
-  raw: { funding: { time: number; coin: string; usdc: string }[]; fills: RawFill[]; fundingCapped: boolean; spotBase: Record<string, string> },
+  raw: {
+    funding: { time: number; coin: string; usdc: string }[]
+    fills: RawFill[]
+    // True when the OLDEST days of that source are missing (the funding page cap, or userFills' 2000 cap).
+    fundingCapped: boolean
+    fillsCapped: boolean
+    spotBase: Record<string, string>
+  },
   now: number,
+  range: Range = "All",
 ): History {
   const today = dayStart(now)
-  let windowStart = dayStart(addDays(today, -HISTORY_DAYS))
-  let lastDay = today
+  let windowStart = rangeStart(range, now)
+  const lastDay = today
   const truncated = { fills: false, funding: false }
-  if (raw.fills.length >= FILLS_CAP) {
-    // The oldest returned day is only partly covered, so the window starts the day after.
-    const oldest = Math.min(...raw.fills.map((f) => f.time))
+  // Both sources keep the newest data and lose the oldest, so each clamp moves the window start. Funding and
+  // fees then share one window (the tighter clip): periods are never mixed.
+  const clampAfterOldest = (times: number[]) => {
+    // The oldest retained day is only partly covered, so the window starts the day after it.
+    const oldest = Math.min(...times)
     windowStart = Math.max(windowStart, Math.min(addDays(dayStart(oldest), 1), today))
+  }
+  if (raw.fillsCapped && raw.fills.length > 0) {
+    clampAfterOldest(raw.fills.map((f) => f.time))
     truncated.fills = true
   }
   if (raw.fundingCapped && raw.funding.length > 0) {
-    // Pages run oldest to newest, so a cap loses the recent end. The last day is partly covered: exclude it.
-    const newest = Math.max(...raw.funding.map((f) => f.time))
-    lastDay = Math.max(windowStart, addDays(dayStart(newest), -1))
+    clampAfterOldest(raw.funding.map((f) => f.time))
     truncated.funding = true
   }
   const end = addDays(lastDay, 1)
@@ -126,6 +230,7 @@ export function buildHistory(
   const funding = raw.funding.filter((f) => inWindow(f.time)).map((f) => ({ time: f.time, coin: f.coin, usd: Number(f.usdc) }))
   const times = [...funding, ...fees].map((e) => e.time)
   return {
+    range,
     funding,
     fees,
     otherTokenFees,
@@ -135,6 +240,28 @@ export function buildHistory(
     truncated,
     fetchedAt: now,
   }
+}
+
+// A cached History can serve a range when it reaches today and either starts at or before the range's first
+// day, or was fetched for exactly that range (a second fetch would clip the same way). A complete 30D covers a
+// later 7D; a complete All covers 7D and 30D; an All clipped to Dec 1 does not cover a 30D that starts in
+// November, so that range is fetched again from its own start.
+export const coversRange = (h: History, range: Range, now: number) =>
+  h.lastDay >= dayStart(now) && (h.windowStart <= rangeStart(range, now) || h.range === range)
+
+// The covering entry with the latest start, i.e. the one fetched for the tightest range.
+export function pickHistory(items: History[], range: Range, now: number): History | null {
+  const ok = items.filter((h) => coversRange(h, range, now))
+  return ok.length === 0 ? null : ok.reduce((a, b) => (b.windowStart > a.windowStart ? b : a))
+}
+
+// Plain-language notes under the headline. A capped source always loses its OLDEST days.
+export function historyNotes(h: History): string[] {
+  const notes: string[] = []
+  if (h.truncated.fills) notes.push(`History starts ${dayLabel(h.windowStart)} (Hyperliquid returns the 2000 most recent fills)`)
+  if (h.truncated.funding) notes.push(`Oldest funding days are missing (page limit). Showing from ${dayLabel(h.windowStart)}.`)
+  if (h.otherTokenFees) notes.push("Some fills paid fees in another token and are not counted.")
+  return notes
 }
 
 // Map a spot fill coin name ("@107", "PURR/USDC") to its base token name, from spotMeta.
@@ -158,6 +285,7 @@ export function aggregateHistories(selected: (History | null)[]): History | null
   const end = addDays(lastDay, 1)
   const inWindow = (t: number) => t >= windowStart && t < end
   return {
+    range: hs.map((h) => h.range).reduce((a, b) => (RANGE_WIDTH[b] > RANGE_WIDTH[a] ? b : a)),
     firstDay: Math.min(lastDay, Math.max(windowStart, Math.min(...hs.map((h) => h.firstDay)))),
     funding: hs.flatMap((h) => h.funding).filter((f) => inWindow(f.time)),
     fees: hs.flatMap((h) => h.fees).filter((f) => inWindow(f.time)),

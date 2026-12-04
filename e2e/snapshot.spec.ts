@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mockInfo } from "./fixtures/mock-info"
-import { defaults, NOW, noCapital, ONE, perUser, TWO } from "./fixtures/snapshot"
+import { cappedUser, defaults, NOW, noCapital, ONE, perUser, THREE, TWO } from "./fixtures/snapshot"
 
 // Pin the clock, timezone and locale so every date and figure is the same on any machine.
 test.use({ timezoneId: "UTC", locale: "en-US" })
@@ -242,6 +242,30 @@ test("a truncated fill history is stated, and fees paid in another token are fla
   const fills = Array.from({ length: 2000 }, (_, i) => ({ time: Date.parse("2026-12-20T10:00:00Z") + i * 60_000, coin: "ETH", fee: "0.01", feeToken: i === 1999 ? "HYPE" : "USDC" }))
   await mockInfo(page, defaults, { [ONE]: { ...perUser[ONE], userFills: fills } })
   await page.goto(`/app?address=${ONE}`)
+  await button(page, "All").click()
   await expect(page.getByTestId("snapshot-notes")).toContainText("History starts Dec 21 (Hyperliquid returns the 2000 most recent fills)")
   await expect(page.getByTestId("snapshot-notes")).toContainText("Some fills paid fees in another token and are not counted.")
+})
+
+test("a funding page cap on All drops the OLDEST days; 7D and 30D stay complete and the recent days are kept", async ({ page }) => {
+  const calls = await mockInfo(page, defaults, { [THREE]: cappedUser })
+  await page.goto(`/app?address=${THREE}`)
+  // 30D (default) starts 30 days back, far from the old rows: all 30 recent days.
+  await expect(net(page)).toHaveText("+$60.00")
+  await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
+  await button(page, "7D").click()
+  await expect(net(page)).toHaveText("+$14.00")
+  // A complete 30D covers 7D: no new request.
+  const before = calls.filter((c) => c === "userFunding").length
+  await page.waitForTimeout(300)
+  expect(calls.filter((c) => c === "userFunding").length).toBe(before)
+
+  await button(page, "All").click()
+  await expect(page.getByTestId("snapshot-notes")).toContainText("Oldest funding days are missing (page limit). Showing from")
+  await expect(page.getByTestId("snapshot-notes")).not.toContainText("newest")
+  // All keeps the recent 40 days (the old rows are worth $0): 40 x $2.00.
+  await expect(net(page)).toHaveText("+$80.00")
+  // Back to 30D and 7D: the numbers are the same complete ones.
+  await button(page, "30D").click()
+  await expect(net(page)).toHaveText("+$60.00")
 })
