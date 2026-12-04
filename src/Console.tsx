@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { AuditLog } from "@/AuditLog"
 import { Badge } from "@/components/ui/badge"
 import { HedgeGroups } from "@/HedgeGroups"
 import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
@@ -114,6 +115,7 @@ export function Console() {
         ) : (
           <PortfolioView p={current.portfolio} source="live" />
         )}
+        <AuditLog />
       </main>
     </div>
   )
