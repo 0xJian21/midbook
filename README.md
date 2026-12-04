@@ -3,7 +3,7 @@
 An agent for your whole on-chain portfolio.
 
 ## What it is
-Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). It groups legs into hedge groups and tracks drift, funding and liquidation distance. When a hedge drifts it states a fix as an intent, M6 checks it, and a human approves or rejects the intent. Telegram-first, with a web console at `/app` and a landing page at `/`. Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
+Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). It groups legs into hedge groups and tracks drift, funding and liquidation distance. When a hedge drifts it states a fix as an intent, M6 checks it, and a human approves or rejects the intent. Telegram-first, with a web console at `/app`, a landing page at `/` and pitch slides at `/slides` (10 full-screen slides; arrow keys, Space, Home and End move between them, and `/slides#3` links to one slide). Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
 
 Basis hedges break quietly and nobody watches them around the clock. Midbook does.
 
@@ -38,7 +38,7 @@ How keys are handled today, and what the key model does and does not protect: [d
 ## Run it
 ```
 pnpm install
-pnpm dev        # Vite dev server: / and /app
+pnpm dev        # Vite dev server: /, /app and /slides
 pnpm dev:testnet  # the same, with .env loaded into the server process (M7 signer and Hedera operator)
 pnpm bot        # Telegram bot (needs TELEGRAM_BOT_TOKEN)
 pnpm hl:close --coin SOL  # M7: one reduce-only IOC closing the testnet position in SOL
