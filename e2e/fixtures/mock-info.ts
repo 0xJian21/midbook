@@ -24,8 +24,9 @@ export async function mockInfo(
     if (responses === "fail") return route.fulfill({ status: 500, body: "boom" })
     const own = body.user ? perUser[body.user.toLowerCase()] : undefined
     if (own === "fail") return route.fulfill({ status: 500, body: "boom" })
-    // userFillsByTime is served from the same fills as userFills, filtered by time.
-    const type = body.type === "userFillsByTime" ? "userFills" : body.type
+    // userFillsByTime is served from its own response when a fixture has one, else from userFills.
+    const hasByTime = (own && "userFillsByTime" in own) || "userFillsByTime" in responses
+    const type = body.type === "userFillsByTime" && !hasByTime ? "userFills" : body.type
     const json = own && type in own ? own[type] : (responses[type] ?? DEFAULTS[type])
     if (json === "fail") return route.fulfill({ status: 500, body: "boom" })
     // Like Hyperliquid, userFunding and userFillsByTime return the EARLIEST rows of [startTime, endTime]:

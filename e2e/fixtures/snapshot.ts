@@ -65,3 +65,15 @@ export const THREE = "0x3333333333333333333333333333333333333333"
 const recent = Array.from({ length: 40 }, (_, k) => funding(at(k), "ETH", "2.0", 5000 + k))
 const old = Array.from({ length: 160 * 120 }, (_, i) => funding(at(41 + Math.floor(i / 120), 0) + (i % 120) * 1000, "ETH", "0.0", 10_000 + i))
 export const cappedUser = { ...account("5000.00", "ETH", "-1", "3000.00"), userFunding: [...old, ...recent], userFills: [] }
+
+// FOUR: a busy wallet. 10,000 fills (the most userFillsByTime holds) from Dec 26 00:00 at one every 38 s, so
+// by-time fetches run out on Dec 26 and are known from Dec 27; userFills only has the newest 2000, from Dec 29.
+export const FOUR = "0x4444444444444444444444444444444444444444"
+const busyFills = Array.from({ length: 10_000 }, (_, i) => ({
+  time: Date.parse("2026-12-26T00:00:00Z") + i * 38_000,
+  coin: "ETH",
+  fee: "0.01",
+  feeToken: "USDC",
+  tid: i,
+}))
+export const busyUser = { ...account("5000.00", "ETH", "-1", "3000.00"), userFunding: [], userFills: busyFills.slice(-2000), userFillsByTime: busyFills }

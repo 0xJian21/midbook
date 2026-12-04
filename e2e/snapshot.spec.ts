@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mockInfo } from "./fixtures/mock-info"
-import { cappedUser, defaults, NOW, noCapital, ONE, perUser, THREE, TWO } from "./fixtures/snapshot"
+import { busyUser, cappedUser, defaults, NOW, noCapital, FOUR, ONE, perUser, THREE, TWO } from "./fixtures/snapshot"
 
 // Pin the clock, timezone and locale so every date and figure is the same on any machine.
 test.use({ timezoneId: "UTC", locale: "en-US" })
@@ -245,6 +245,15 @@ test("a truncated fill history is stated, and fees paid in another token are fla
   await button(page, "All").click()
   await expect(page.getByTestId("snapshot-notes")).toContainText("History starts Dec 21 (Hyperliquid returns the 2000 most recent fills)")
   await expect(page.getByTestId("snapshot-notes")).toContainText("Some fills paid fees in another token and are not counted.")
+  await expect(page.getByTestId("snapshot-notes")).toContainText("The selected range is limited to the history available.")
+  await expect(page.getByTestId("snapshot-limited")).toHaveText("Showing Dec 21–Dec 30 (limited by available history)")
+  // 30D is fetched from its own start by time, so it is complete: no clip, no limited sentence.
+  await button(page, "30D").click()
+  await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
+  await expect(page.getByTestId("snapshot-notes")).not.toContainText("History starts")
+  await expect(page.getByTestId("snapshot-notes")).toContainText("Some fills paid fees in another token")
+  // 1999 USDC fills at $0.01 are all counted now, including the Dec 20 ones the 2000-fill clip had dropped.
+  await expect(page.getByTestId("snapshot-fees")).toHaveText("−$19.99")
 })
 
 test("a funding page cap on All drops the OLDEST days; 7D and 30D stay complete and the recent days are kept", async ({ page }) => {
@@ -268,4 +277,30 @@ test("a funding page cap on All drops the OLDEST days; 7D and 30D stay complete 
   // Back to 30D and 7D: the numbers are the same complete ones.
   await button(page, "30D").click()
   await expect(net(page)).toHaveText("+$60.00")
+})
+
+test("a wallet with more fills than Hyperliquid holds shows what is available on every range", async ({ page }) => {
+  await mockInfo(page, defaults, { [FOUR]: busyUser })
+  await page.goto(`/app?address=${FOUR}`)
+  const limited = page.getByTestId("snapshot-limited")
+  // 30D and 7D: by-time fills start on Dec 26, so Dec 27 on.
+  await expect(limited).toHaveText("Showing Dec 27–Dec 30 (limited by available history)")
+  await expect(page.getByTestId("snapshot-notes")).toContainText("History starts Dec 27")
+  await expect(page.getByTestId("snapshot-notes")).toContainText("The selected range is limited to the history available.")
+  await button(page, "7D").click()
+  await expect(limited).toHaveText("Showing Dec 27–Dec 30 (limited by available history)")
+  // All: userFills only has the newest 2000, from Dec 29, so Dec 30.
+  await button(page, "All").click()
+  await expect(limited).toHaveText("Showing Dec 30 (limited by available history)")
+})
+
+test("an unclipped young account is not described as limited", async ({ page }) => {
+  await mockInfo(page, defaults, perUser)
+  await page.goto(`/app?address=${TWO}`)
+  await expect(net(page)).toHaveText("+$480.00")
+  for (const r of ["7D", "30D", "All"]) {
+    await button(page, r).click()
+    await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
+  }
+  await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
 })

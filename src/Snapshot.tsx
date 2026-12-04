@@ -11,7 +11,9 @@ import {
   chartData,
   dailyPoints,
   groupWeekly,
+  historyLimit,
   historyNotes,
+  limitedText,
   isWeekly,
   netLabel,
   netPnl,
@@ -204,7 +206,8 @@ export function Snapshot({
   const points = days && chart === "daily" && weekly ? groupWeekly(days) : days
   const data = points ? chartData(points, chart, unit, capital) : null
   const barWeekly = chart === "daily" && weekly
-  const notes = history ? historyNotes(history) : []
+  const limit = history ? historyLimit(history, range) : null
+  const notes = history ? historyNotes(history, limit !== null) : []
 
   return (
     <section
@@ -287,6 +290,11 @@ export function Snapshot({
               ]}
             />
           </div>
+          {limit && (
+            <p className="text-xs text-snapshot-label md:text-right" data-testid="snapshot-limited">
+              {limitedText(limit)}
+            </p>
+          )}
           <div data-testid="snapshot-chart">
             {data ? (
               <Chart kind={chart} data={data} unit={unit} weekly={barWeekly} mobile={mobile} />

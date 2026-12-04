@@ -10,6 +10,7 @@ import {
   collectFunding,
   collectFundingAll,
   collectFundingNewestFirst,
+  historyLimit,
   historyNotes,
   coversRange,
   cumulative,
@@ -18,6 +19,7 @@ import {
   dayStart,
   groupWeekly,
   isWeekly,
+  limitedText,
   netLabel,
   netPnl,
   pickHistory,
@@ -311,7 +313,11 @@ describe("coversRange and pickHistory", () => {
   const h = (from: number, to = at(12, 10, 0), range: Range = "30D") => hist({ windowStart: from, lastDay: to, range })
   it("covers a range when the window starts at or before the range start and reaches today", () => {
     expect(coversRange(h(at(12, 4, 0)), "7D", now)).toBe(true)
-    expect(coversRange(h(at(12, 5, 0)), "7D", now)).toBe(false)
+    // A late start from an All fetch does not cover 7D (a by-time fetch would reach further back)...
+    expect(coversRange(h(at(12, 5, 0), at(12, 10, 0), "All"), "7D", now)).toBe(false)
+    // ...but a 30D fetch that starts late was clipped by the source itself, and 7D cannot do better.
+    expect(coversRange(h(at(12, 5, 0)), "7D", now)).toBe(true)
+    expect(coversRange(h(at(12, 5, 0)), "All", now)).toBe(false)
     expect(coversRange(h(at(11, 11, 0)), "7D", now)).toBe(true)
     expect(coversRange(h(at(11, 11, 0)), "30D", now)).toBe(true)
     expect(coversRange(h(at(11, 11, 0)), "All", now)).toBe(false)
@@ -490,19 +496,53 @@ describe("chartData", () => {
   })
 })
 
+describe("historyLimit", () => {
+  // A 4-day window, Dec 7 to Dec 10, clipped by the 2000-fill cap.
+  const clipped = hist({ windowStart: at(12, 7, 0), lastDay: at(12, 10, 0), truncated: { fills: true, funding: false } })
+  it("is the same window for 7D, 30D and All when a clip makes it shorter than the range", () => {
+    for (const range of ["7D", "30D", "All"] as const) {
+      expect(historyLimit(clipped, range)).toEqual({ from: at(12, 7, 0), to: at(12, 10, 0) })
+    }
+  })
+  it("is null when the window is as long as the range", () => {
+    expect(historyLimit(hist({ windowStart: at(12, 4, 0), lastDay: at(12, 10, 0) }), "7D")).toBeNull()
+    expect(historyLimit(hist({ windowStart: at(11, 11, 0), lastDay: at(12, 10, 0) }), "30D")).toBeNull()
+    // A clipped All that still reaches back 30 days limits All but not 30D or 7D.
+    const long = hist({ windowStart: at(11, 11, 0), lastDay: at(12, 10, 0), truncated: { fills: false, funding: true } })
+    expect(historyLimit(long, "30D")).toBeNull()
+    expect(historyLimit(long, "All")).not.toBeNull()
+  })
+  it("is null for All of a young account whose history was not clipped", () => {
+    const young = hist({ windowStart: rangeStart("All", at(12, 10)), firstDay: at(12, 8, 0), lastDay: at(12, 10, 0) })
+    expect(historyLimit(young, "All")).toBeNull()
+  })
+  it("words the sentence with the same date style as the rest of the Snapshot", () => {
+    expect(limitedText({ from: at(12, 1, 0), to: at(12, 4, 0) })).toBe("Showing Dec 1–Dec 4 (limited by available history)")
+    expect(limitedText({ from: at(12, 4, 0), to: at(12, 4, 0) })).toBe("Showing Dec 4 (limited by available history)")
+  })
+})
+
 describe("historyNotes", () => {
   it("says the OLDEST funding days are missing, with the date shown from", () => {
     const h = hist({ windowStart: at(12, 4, 0), truncated: { fills: false, funding: true } })
-    expect(historyNotes(h)).toEqual(["Oldest funding days are missing (page limit). Showing from Dec 4."])
+    expect(historyNotes(h, true)).toEqual([
+      "Oldest funding days are missing (page limit). Showing from Dec 4.",
+      "The selected range is limited to the history available.",
+    ])
   })
   it("keeps the fills note and flags fees paid in another token", () => {
     const h = hist({ windowStart: at(12, 4, 0), truncated: { fills: true, funding: false }, otherTokenFees: true })
-    expect(historyNotes(h)).toEqual([
+    expect(historyNotes(h, true)).toEqual([
       "History starts Dec 4 (Hyperliquid returns the 2000 most recent fills)",
+      "The selected range is limited to the history available.",
       "Some fills paid fees in another token and are not counted.",
     ])
   })
+  it("does not talk about a clip that does not limit the selected range", () => {
+    const h = hist({ truncated: { fills: true, funding: true }, otherTokenFees: true })
+    expect(historyNotes(h, false)).toEqual(["Some fills paid fees in another token and are not counted."])
+  })
   it("is empty for a complete history", () => {
-    expect(historyNotes(hist())).toEqual([])
+    expect(historyNotes(hist(), false)).toEqual([])
   })
 })

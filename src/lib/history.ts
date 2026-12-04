@@ -37,6 +37,8 @@ export type History = {
 export const RANGE_WIDTH: Record<Range, number> = { "7D": 0, "30D": 1, All: 2 }
 
 export const FILLS_CAP = 2000
+// userFillsByTime only has the 10000 most recent fills, 2000 per page.
+export const FILLS_BY_TIME_CAP = 10_000
 export const FUNDING_PAGE_SIZE = 500
 export const FUNDING_MAX_PAGES = 20
 export const HISTORY_DAYS = 365
@@ -243,11 +245,14 @@ export function buildHistory(
 }
 
 // A cached History can serve a range when it reaches today and either starts at or before the range's first
-// day, or was fetched for exactly that range (a second fetch would clip the same way). A complete 30D covers a
-// later 7D; a complete All covers 7D and 30D; an All clipped to Dec 1 does not cover a 30D that starts in
-// November, so that range is fetched again from its own start.
+// day, or a second fetch could not reach further back. A complete 30D covers a later 7D; a complete All covers
+// 7D and 30D. A 7D/30D fetch comes from by-time endpoints, so when it starts late the source itself ran out and
+// any narrower range gets the same. An All clipped to Dec 1 (userFills' 2000 cap) is different: it does not
+// cover a 30D that starts in November, which is fetched again from its own start. All itself is final.
 export const coversRange = (h: History, range: Range, now: number) =>
-  h.lastDay >= dayStart(now) && (h.windowStart <= rangeStart(range, now) || h.range === range)
+  h.lastDay >= dayStart(now) &&
+  (h.windowStart <= rangeStart(range, now) ||
+    (RANGE_WIDTH[h.range] >= RANGE_WIDTH[range] && (h.range !== "All" || range === "All")))
 
 // The covering entry with the latest start, i.e. the one fetched for the tightest range.
 export function pickHistory(items: History[], range: Range, now: number): History | null {
@@ -255,11 +260,29 @@ export function pickHistory(items: History[], range: Range, now: number): Histor
   return ok.length === 0 ? null : ok.reduce((a, b) => (b.windowStart > a.windowStart ? b : a))
 }
 
-// Plain-language notes under the headline. A capped source always loses its OLDEST days.
-export function historyNotes(h: History): string[] {
+// When the window is shorter than the selected range because a source was clipped, the days actually shown.
+// 7D/30D are limited when the window starts after the range's first day; All when anything was clipped.
+// All of a young account that was not clipped is not a limitation: its first event is simply when it started.
+export function historyLimit(h: History, range: Range): { from: number; to: number } | null {
+  const limited =
+    range === "All"
+      ? h.truncated.fills || h.truncated.funding
+      : h.windowStart > addDays(h.lastDay, -(range === "7D" ? 6 : 29))
+  return limited ? { from: h.windowStart, to: h.lastDay } : null
+}
+
+export const limitedText = ({ from, to }: { from: number; to: number }) =>
+  `Showing ${from === to ? dayLabel(from) : `${dayLabel(from)}–${dayLabel(to)}`} (limited by available history)`
+
+// Plain-language notes under the headline. A clipped source always loses its OLDEST days. The clip notes
+// only appear when they limit the selected range: a clipped All that still covers 30D says nothing on 30D.
+export function historyNotes(h: History, limited: boolean): string[] {
   const notes: string[] = []
-  if (h.truncated.fills) notes.push(`History starts ${dayLabel(h.windowStart)} (Hyperliquid returns the 2000 most recent fills)`)
-  if (h.truncated.funding) notes.push(`Oldest funding days are missing (page limit). Showing from ${dayLabel(h.windowStart)}.`)
+  if (limited) {
+    if (h.truncated.fills) notes.push(`History starts ${dayLabel(h.windowStart)} (Hyperliquid returns the 2000 most recent fills)`)
+    if (h.truncated.funding) notes.push(`Oldest funding days are missing (page limit). Showing from ${dayLabel(h.windowStart)}.`)
+    notes.push("The selected range is limited to the history available.")
+  }
   if (h.otherTokenFees) notes.push("Some fills paid fees in another token and are not counted.")
   return notes
 }
