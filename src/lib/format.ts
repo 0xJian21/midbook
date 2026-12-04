@@ -34,3 +34,5 @@ export const snapPct = (v: number, digits = 2) => {
   const r = Number(v.toFixed(digits))
   return r === 0 ? `${(0).toFixed(digits)}%` : minus(pct(r, digits))
 }
+
+export const UNAVAILABLE_TIP = "Hyperliquid's public data doesn't include this."

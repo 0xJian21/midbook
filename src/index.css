@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource/inter/700.css";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -100,6 +101,14 @@
   /* Brand accent: CTA, links, focus rings, small icon tints only. */
   --color-accent: #6e8bff;
   --color-accent-foreground: #0b1020;
+  /* Snapshot card (dark surface). */
+  --color-snapshot-surface: #0f1624;
+  --color-snapshot-border: #1f2a3d;
+  --color-snapshot-text: #e8eef6;
+  --color-snapshot-label: #8b99ae;
+  --color-snapshot-leg: #b4c0d4;
+  --color-snapshot-leg-dim: #5e6e88;
+  --font-figure: "JetBrains Mono Variable", ui-monospace, monospace;
   /* Status colours: only on status, always icon + word + fill. */
   --color-status-healthy: #2dd4a7;
   --color-status-drifting: #f5b841;
