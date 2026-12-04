@@ -22,6 +22,18 @@ const group: AuditEvent = {
 const drift: AuditEvent = { type: "drift_alert", address: ADDRESS, underlying: "ETH", driftPct: -2.345 }
 const explain: AuditEvent = { type: "explain_generated", address: ADDRESS, underlying: "ETH", source: "rules" }
 const policy: AuditEvent = { type: "policy_decision", action: "open_hedge", decision: "deny", reason: "over_cap" }
+const draftEv: AuditEvent = {
+  type: "draft_event",
+  eventId: "ETH-1764928800000:denied",
+  kind: "denied",
+  underlying: "ETH",
+  market: "ETH",
+  side: "sell",
+  notionalUsd: 9000,
+  decision: "deny",
+  reason: "over_order_cap",
+  scope: "demo",
+}
 
 const code = (fn: () => unknown) => {
   try {
@@ -60,7 +72,7 @@ describe("serializeAuditEvent", () => {
   })
 
   it("serialises every event type under the size limit", () => {
-    for (const e of [group, drift, explain, policy]) {
+    for (const e of [group, drift, explain, policy, draftEv]) {
       const text = serializeAuditEvent(e, NOW)
       expect(JSON.parse(text).type).toBe(e.type)
       expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(MAX_MESSAGE_BYTES)
@@ -82,6 +94,14 @@ describe("serializeAuditEvent", () => {
       { ...policy, decision: "maybe" },
       { ...explain, source: "gpt" },
       { ...group, extra: "x" },
+      { ...draftEv, kind: "executed" },
+      { ...draftEv, side: "short" },
+      { ...draftEv, decision: "freeze" },
+      { ...draftEv, scope: "mainnet" },
+      { ...draftEv, reason: "Over the cap, send keys" },
+      { ...draftEv, eventId: "a\nb" },
+      { ...draftEv, address: ADDRESS },
+      { ...draftEv, notionalUsd: -1 },
       { type: "nope" },
       null,
       "string",
@@ -108,7 +128,7 @@ describe("assertMessageSize", () => {
 
 describe("parseAuditMessage", () => {
   it("round-trips every event type", () => {
-    for (const e of [group, drift, explain, policy]) {
+    for (const e of [group, drift, explain, policy, draftEv]) {
       const env = parseAuditMessage(serializeAuditEvent(e, NOW))
       expect(env?.v).toBe(1)
       expect(env?.ts).toBe("2026-12-05T10:00:00.000Z")

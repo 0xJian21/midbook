@@ -24,6 +24,20 @@ export type AuditEvent =
       decision: "allow" | "deny" | "freeze"
       reason: string
     }
+  | {
+      type: "draft_event"
+      eventId: string
+      kind: DraftEventKind
+      underlying: string
+      market: string
+      side: "sell" | "buy"
+      notionalUsd: number
+      decision: "allow" | "deny"
+      reason: string
+      scope: "demo" | "live"
+    }
+
+export type DraftEventKind = "drafted" | "denied" | "approved" | "rejected"
 
 export type AuditEnvelope = { v: number; ts: string; event: AuditEvent }
 
@@ -38,7 +52,17 @@ export class AuditError extends Error {
   }
 }
 
-type Field = "address" | "short" | "usd" | "pct" | "llm_rules" | "decision"
+type Field =
+  | "address"
+  | "short"
+  | "usd"
+  | "pct"
+  | "llm_rules"
+  | "decision"
+  | "draft_kind"
+  | "side"
+  | "allow_deny"
+  | "scope"
 
 const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
   group_detected: {
@@ -50,6 +74,17 @@ const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
   drift_alert: { address: "address", underlying: "short", driftPct: "pct" },
   explain_generated: { address: "address", underlying: "short", source: "llm_rules" },
   policy_decision: { action: "short", decision: "decision", reason: "short" },
+  draft_event: {
+    eventId: "short",
+    kind: "draft_kind",
+    underlying: "short",
+    market: "short",
+    side: "side",
+    notionalUsd: "usd",
+    decision: "allow_deny",
+    reason: "short",
+    scope: "scope",
+  },
 }
 
 // Adding 0 turns -0 into 0.
@@ -74,6 +109,18 @@ function checkField(kind: Field, v: unknown): unknown {
       break
     case "decision":
       if (v === "allow" || v === "deny" || v === "freeze") return v
+      break
+    case "draft_kind":
+      if (v === "drafted" || v === "denied" || v === "approved" || v === "rejected") return v
+      break
+    case "side":
+      if (v === "sell" || v === "buy") return v
+      break
+    case "allow_deny":
+      if (v === "allow" || v === "deny") return v
+      break
+    case "scope":
+      if (v === "demo" || v === "live") return v
       break
   }
   throw new AuditError("invalid_event")

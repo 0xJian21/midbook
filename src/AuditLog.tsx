@@ -17,6 +17,7 @@ const LABELS: Record<AuditEvent["type"], string> = {
   drift_alert: "Drift alert",
   explain_generated: "Explain generated",
   policy_decision: "Policy decision",
+  draft_event: "Draft event",
 }
 
 function summary(e: AuditEvent): string {
@@ -29,6 +30,8 @@ function summary(e: AuditEvent): string {
       return `${e.underlying} explained (${e.source})`
     case "policy_decision":
       return `${e.action}: ${e.decision} (${e.reason})`
+    case "draft_event":
+      return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} ${e.kind} (${e.reason})`
   }
 }
 
