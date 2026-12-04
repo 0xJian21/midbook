@@ -55,10 +55,10 @@ Start `pnpm bot` with `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` and `TELEGR
 
 **Not live-checked.** No bot was started and no Telegram message was sent (that needs a token). This step is described from `server/telegram/run.ts` and `bot.ts`, and is covered by the unit tests in `server/telegram/`.
 
-**In progress, not on main:** `server/telegram/run.ts` does not pass `onEvent` to `createBot`, so a Telegram Approve or Reject is not posted to `/api/audit` and does not appear in the console's audit log. Re-confirmed in the code. Wiring it is in a separate, parallel PR. Do not show the Telegram decision appearing in the console audit log.
+**Audit wiring (merged, PR #22):** `server/telegram/run.ts` passes the audit hook (`makeTelegramAuditOnEvent`) to `createBot`, so a Telegram Approve or Reject is posted to the audit log when the Hedera operator env is set. Not live-checked; without it nothing is posted.
 
 ## 7. The snapshot (about 20 s)
 On the same demo view, the Snapshot card shows net PnL (funding minus fees) with a "Demo data" chip. The default range is 30D: +$76.21 (funding +$88.01, fees −$11.80). There is a Cumulative/Daily chart and 7D, 30D and All range toggles (All will show a larger total). The demo view makes no Hyperliquid info API calls (`e2e/data-source.spec.ts` asserts this). Checked in the UI.
 
 ## Not part of the demo
-Mainnet execution, option C (a one-time key approved by your wallet), the MCP/x402 API, Uniswap quotes and ENS are planned, not built. Do not present them as working.
+Mainnet execution and option C (a one-time key approved by your wallet) are not built. The MCP/x402 API, Uniswap quotes and ENS are built but read-only or quote-only, and the x402 endpoint settles no payment. Do not present anything beyond that as working.
