@@ -32,9 +32,10 @@ function formatGroup(g: HedgeGroup): string {
 }
 
 // `ensName` is the verified ENS name for the address, when there is one; the address is then shown short beside it.
+export const whoOf = (address: string, ensName: string | null) => (ensName ? `${ensName} (${shortAddress(address)})` : address)
+
 export function formatStatus(address: string, groups: HedgeGroup[], ensName: string | null = null): string {
-  const who = ensName ? `${ensName} (${shortAddress(address)})` : address
-  const head = `Midbook status for ${who}\nData: ${DATA_SOURCE_LABEL.live}`
+  const head = `Midbook status for ${whoOf(address, ensName)}\nData: ${DATA_SOURCE_LABEL.live}`
   if (groups.length === 0) return `${head}\n\nNo hedge groups found: no spot balance or perp position.`
   return `${head}\n\n${groups.map(formatGroup).join("\n\n")}`
 }
