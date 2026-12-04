@@ -4,11 +4,11 @@ For Jian, carrying on alone after the hackathon build run. Facts here come from 
 
 ## Current state
 
-- `main` HEAD when this was written: `6ad4a2d` (merge of PR #31, M7). PR #32 (MCP polish) is merged just before it.
+- `main` HEAD when the code was last described here: `6ad4a2d` (merge of PR #31, M7). PR #32 (MCP polish) is merged just before it. Five more PRs (#44 to #48) were opened on top of it in the final run; none is merged as of this writing. See "Open PRs" below.
 - **Works end to end, live data:** paste a public Hyperliquid address into `/app` and read spot balances, perp positions and marks (public info API, no keys). Hedge groups with drift, funding and liquidation distance. Snapshot card (funding minus fees). Multi-address watchlist. Explain (OpenRouter if `OPENROUTER_API_KEY` is set, otherwise rule-based text). Intents with the M6 caps verdict, approve and reject. Hedera testnet HCS audit log with HashScan links (topic `0.0.11719294`). ENS names (read-only). Uniswap v3 quote for ETH (read-only). Telegram bot (`/status`, alerts, approve and reject, posted to the same audit log). Read-only MCP (`group_summary`, `explain_group`).
 - **Testnet execute (M7):** one approved, M6-allowed intent becomes one IOC order on Hyperliquid **testnet only**, signed by the box's testnet API wallet (option B demo signer). Proven live on Dec 4, 4:28 PM MYT: order 66472463345, HCS `executed` seq 17. Mainnet is blocked in code.
 - **Demo versus live:** `/app?demo=1` shows invented figures labelled "Demo data". The landing page and demo mode need no env. Anything labelled "Live" came from the Hyperliquid info API.
-- **Not built:** option C (per-intent one-time key approved by a wallet), a wallet signing prompt, x402 settlement (the endpoint returns 402 with an empty `accepts`), Telegram Explain, any mainnet trade. Nothing is deployed yet.
+- **Not built:** option C (per-intent one-time key approved by a wallet), a wallet signing prompt, x402 settlement (the endpoint returns 402 with an empty `accepts`), Telegram Explain, any mainnet trade. Nothing is deployed yet (PR #45 adds the deploy files; the deploy itself is by hand).
 - **Open security items:** see the hardening issue below. PR #33 (server-held approval token, execute rate limit and origin allowlist) is not merged as of this writing.
 
 ## What's done (M0 to M12, with merged PRs)
@@ -30,18 +30,40 @@ For Jian, carrying on alone after the hackathon build run. Facts here come from 
 | M12 | Landing, design pass, accurate security copy, docs | #5, #8, #10, #20 |
 | Infra and polish | Deploy plan, production API server, trust-proxy, console and chart polish | #21, #27, #28, #23, #24 |
 
+## Open PRs (final run, none merged yet)
+
+All five are docs or small UI changes with hosted CI green (`SUCCESS`) at the head SHA shown, and all five runs finished `DONE`: no PARTIAL, so there is no resume point inside any of them. The next step for each is review and merge (merge commit, no squash). Several of them add rows to `AI_ATTRIBUTION.md`, so a merge conflict there is likely; resolve it by keeping every row.
+
+| PR | What it does | Head | CI | Closes |
+| --- | --- | --- | --- | --- |
+| #44 | This handover doc and the README link to it | `08c3c62` | pass | |
+| #45 | Deploy files: systemd units for the API and the bot, nginx site, `deploy/midbook.env.example`, a test that the env template lists every name `server/` reads, copy-paste steps in `docs/DEPLOY.md`. Not run against a real nginx or systemd | `c06ebd2` | pass | part of #35 |
+| #46 | Intent card shows the size at the live testnet price (new read-only `GET /api/execute-preview`), labelled, with a labelled demo-price fallback. Execution, caps and signing untouched | `719ae07` | pass | part of #40 |
+| #47 | Landing sections: what it is, the loop, safety caps, audit trail | `e9f5349` | pass | #42 |
+| #48 | Corrects stale status lines in PLAN, DEMO_SCRIPT and README | `9d38966` | pass | #36 |
+
+Links: [#44](https://github.com/0xJian21/midbook/pull/44), [#45](https://github.com/0xJian21/midbook/pull/45), [#46](https://github.com/0xJian21/midbook/pull/46), [#47](https://github.com/0xJian21/midbook/pull/47), [#48](https://github.com/0xJian21/midbook/pull/48).
+
+Still open in these PRs (from their follow-ups):
+- #45: dry-run the steps on the real box (Node and pnpm paths); one env file feeds both services. Not run: nginx, systemd, https redirect and 429 smoke tests.
+- #46: only item 1 of #40 is done. The bot supervisor and the other #40 items remain.
+- #47: older copy still says "Today Midbook is read-only and holds no keys" (security paragraph and footer) although M7 can execute on testnet. An e2e asserts it; reconcile both.
+- #48: Telegram audit wiring is not live-checked.
+
+No PR exists yet for #41 (PR #33 hardening), #34 (demo video), #43 (submission audit), #39 (option C note), #37 (prod test flake) or #38 (Vite config warning). Start from their prompts at the end of this file.
+
 ## What's left, in priority order
 
 Each item links to an issue; the number replaces the placeholder. The ready-to-paste prompts are at the end of this file.
 
 1. Finish and merge PR #33: #41
-2. Deploy prep, VPS deploy by hand, smoke test: #35
-3. Fixes from the testnet run (preview size versus live fill, dev-only notional field, bot supervisor): #40
-4. Landing sections (what it is, the loop, safety caps, audit trail): #42
+2. Deploy prep (files in PR #45), VPS deploy by hand, smoke test: #35
+3. Fixes from the testnet run (preview size is PR #46; dev-only notional field and bot supervisor remain): #40
+4. Landing sections (what it is, the loop, safety caps, audit trail): #42, PR #47 awaiting merge
 5. Demo video script, recording and upload: #34
 6. ETHGlobal submission checklist, due 1:00 AM MYT Dec 7, 2026: #43
 7. Pending features (option C, wallet signing, server-side freeze, Telegram Explain, close action, x402): #39
-8. Stale status text in docs: #36
+8. Stale status text in docs: #36, PR #48 awaiting merge
 9. Flaky tmp dir cleanup in the prod server test: #37
 10. Vite config warning about extensionless imports: #38
 
