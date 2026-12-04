@@ -405,3 +405,9 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 ### Production API server (Claude Code)
 
 See `docs/prompts/prod-server.md` for the full prompt.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `server/api/explain-route.ts`, `server/api/audit-route.ts` | Claude Code | Framework-neutral explain and audit request handlers, extracted from the Vite plugins and shared with the production server. |
+| `server/api/audit-route.test.ts` | Claude Code | The audit handler tests, moved from `server/hcs/vite-plugin.test.ts` with import-path edits only. |
+| `server/vite-plugin.ts`, `server/hcs/vite-plugin.ts` | Claude Code | Reduced to thin Vite mounts of the shared route modules. |
