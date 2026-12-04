@@ -72,6 +72,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
+| src/lib/watchlist.ts, src/lib/watchlist.test.ts | Claude Code | M1b: pure watchlist add/remove/tick/parse functions; tests written first (red before green). |
 
 ## Prompts used
 
