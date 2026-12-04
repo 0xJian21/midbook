@@ -2,7 +2,7 @@
 // Nothing here signs or executes: it records what the owner decided. Logs carry fixed phrases, the
 // kind and a fixed error code only: never the event body, a key or a URL.
 import type { OnDraftEvent } from "../../src/lib/draft.ts"
-import { isRecordableDraftEvent, toDraftAuditEvent } from "../../src/lib/audit/draftEvents.ts"
+import { toDraftAuditEvent } from "../../src/lib/audit/draftEvents.ts"
 import type { HcsClient } from "../../src/lib/audit/client.ts"
 import { readConfigTopicId, resolveTopicId } from "../hcs/config.ts"
 import { createSdkClient } from "../hcs/sdk-client.ts"
@@ -16,8 +16,6 @@ export function createAuditHook(service: AuditService, scope: "demo" | "live", l
   return async (e) => {
     try {
       const event = toDraftAuditEvent(e, scope)
-      // Same rule the server enforces: a dismissed denied intent is not a decision record.
-      if (!isRecordableDraftEvent(event, Date.now())) return
       try {
         const r = await service.post(event)
         log(r.ok ? `Audit posted kind=${event.kind}` : `Audit post failed kind=${event.kind} error=${r.error}`)

@@ -58,13 +58,11 @@ export function DraftCard({
           {new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
         </p>
       )}
-      {d.status === "drafted" && (
+      {d.status === "drafted" && !denied && (
         <div className="flex flex-wrap gap-2">
-          {!denied && (
-            <Button size="sm" onClick={onApprove} data-testid={`draft-approve-${u}`}>
-              Approve
-            </Button>
-          )}
+          <Button size="sm" onClick={onApprove} data-testid={`draft-approve-${u}`}>
+            Approve
+          </Button>
           <Button size="sm" variant="outline" onClick={onReject} data-testid={`draft-reject-${u}`}>
             Reject
           </Button>

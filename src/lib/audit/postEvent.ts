@@ -3,7 +3,7 @@
 import type { DraftEvent } from "../draft"
 import { SHORT_RE, validateEvent } from "./audit"
 import type { AuditListItem } from "./client"
-import { isRecordableDraftEvent, toDraftAuditEvent } from "./draftEvents"
+import { toDraftAuditEvent } from "./draftEvents"
 
 export const POSTED_KEY = "midbook.audit.posted.v1"
 export const MAX_POSTED_IDS = 200
@@ -61,8 +61,6 @@ function toItem(body: unknown): AuditListItem | null {
 
 export async function postDraftEvent(e: DraftEvent, scope: "demo" | "live"): Promise<void> {
   const event = toDraftAuditEvent(e, scope)
-  // Dismissing an intent M6 denied stays local: the server refuses a decision record for it.
-  if (!isRecordableDraftEvent(event, Date.now())) return
   const id = event.eventId
   if (inFlight.has(id) || loadPostedIds().includes(id)) return
   inFlight.add(id)

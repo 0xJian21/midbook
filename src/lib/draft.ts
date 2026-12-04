@@ -83,7 +83,8 @@ export function draftHedgeFix(
 // Only a drafted draft with an allow decision can be approved. Anything else comes back unchanged.
 export function decide(draft: Draft, to: "approved" | "rejected", now: number): Draft {
   if (draft.status !== "drafted") return draft
-  if (to === "approved" && draft.decision.kind !== "allow") return draft
+  // M6 already decided a denied intent: it can be neither approved nor rejected.
+  if (draft.decision.kind !== "allow") return draft
   return { ...draft, status: to, decidedAt: now }
 }
 

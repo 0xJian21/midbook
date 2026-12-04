@@ -227,14 +227,15 @@ describe("decide", () => {
   it("approves a drafted, allowed draft", () => {
     expect(decide(draftOf(small()), "approved", T2).status).toBe("approved")
   })
-  it("rejects a drafted draft, allowed or denied", () => {
+  it("rejects a drafted, allowed draft", () => {
     expect(decide(draftOf(small()), "rejected", T2).status).toBe("rejected")
-    expect(decide(draftOf(under()), "rejected", T2).status).toBe("rejected")
   })
-  it("never approves a denied draft", () => {
+  it("never approves or rejects a denied draft: M6 already decided", () => {
     const d = draftOf(under())
-    expect(decide(d, "approved", T2)).toBe(d)
-    expect(decide(d, "approved", T2).status).toBe("drafted")
+    for (const to of ["approved", "rejected"] as const) {
+      expect(decide(d, to, T2)).toBe(d)
+      expect(decide(d, to, T2).status).toBe("drafted")
+    }
   })
   it("leaves approved and rejected drafts alone", () => {
     const approved = decide(draftOf(small()), "approved", T2)

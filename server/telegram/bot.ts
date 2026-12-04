@@ -148,11 +148,10 @@ export function createBot(deps: BotDeps) {
       drafts.delete(evicted)
       demoIds.delete(evicted)
     }
-    // A denied draft can only be dismissed, never approved.
-    const buttons = stored.decision.kind === "allow"
-      ? [{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]
-      : [{ text: "Dismiss", callback_data: `r:${id}` }]
-    const keyboard: InlineKeyboard = [buttons]
+    // M6 already decided a denied draft: no buttons at all. The callback handler refuses it too.
+    const keyboard: InlineKeyboard | undefined = stored.decision.kind === "allow"
+      ? [[{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]]
+      : undefined
     const note = stored.decision.kind === "allow" ? "\nApproving only records your decision. Nothing is sent to the exchange." : ""
     let messageId: number
     try {
