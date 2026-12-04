@@ -46,6 +46,9 @@ They are Vite middleware only, for now, not a production server. `/api/explain` 
 - `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
 - `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. POST needs the Hedera operator env (see `.env.example`); without it POST answers 503 and the console shows that the event could not be recorded.
 
+### Uniswap price check (M9, read-only)
+The intent card shows a spot price check from one Uniswap v3 QuoterV2 `eth_call` on Ethereum (ETH via the WETH/USDC 0.05% pool; other underlyings say no pool is configured). It is not a swap: nothing is signed or sent. `/api/quote` is mounted on the Vite dev server only (not preview). The call uses a keyless public RPC by default; `MIDBOOK_ETH_RPC_URL` (name only in `.env.example`) overrides it. Tests mock the endpoint; `pnpm quote:smoke` is an opt-in live check that quotes 1 WETH to USDC once and is never run by `pnpm test`.
+
 ### Telegram bot
 `pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons. Approving only records the decision in the bot process; nothing is sent to the exchange.
 
