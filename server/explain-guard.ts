@@ -6,13 +6,16 @@ export type GuardResult = { status: number; json: { error: string }; headers?: R
 
 const DEFAULT_LIMIT = 30
 const DEFAULT_WINDOW_MS = 60_000
-const SWEEP_AT = 1000
+// Hard cap on tracked IPs, so unique (or spoofed) addresses cannot grow the map without bound.
+const MAX_ENTRIES = 10_000
 
 const windows = new Map<string, { start: number; count: number }>()
 
 export function resetExplainGuardForTests() {
   windows.clear()
 }
+
+export const explainGuardSizeForTests = () => windows.size
 
 const positiveInt = (v: string | undefined, fallback: number) => {
   const n = Number(v)
@@ -58,11 +61,16 @@ export function checkExplainRequest(req: {
 
   const limit = positiveInt(req.env.MIDBOOK_EXPLAIN_RATE_LIMIT, DEFAULT_LIMIT)
   const windowMs = positiveInt(req.env.MIDBOOK_EXPLAIN_RATE_WINDOW_MS, DEFAULT_WINDOW_MS)
-  if (windows.size >= SWEEP_AT) {
-    for (const [ip, w] of windows) if (req.now - w.start >= windowMs) windows.delete(ip)
+  // Insertion order is window-start order (a restarted window is re-inserted), so expired entries
+  // are at the front: stop at the first live one and the sweep costs only what it deletes.
+  for (const [ip, w] of windows) {
+    if (req.now - w.start < windowMs) break
+    windows.delete(ip)
   }
   let w = windows.get(req.ip)
   if (!w || req.now - w.start >= windowMs) {
+    if (w) windows.delete(req.ip)
+    else if (windows.size >= MAX_ENTRIES) windows.delete(windows.keys().next().value!)
     w = { start: req.now, count: 0 }
     windows.set(req.ip, w)
   }

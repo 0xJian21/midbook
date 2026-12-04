@@ -1,0 +1,447 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { request, type Server } from "node:http"
+import type { AddressInfo } from "node:net"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { buildExplainInput } from "../src/lib/explain"
+import { groupLegs } from "../src/lib/hedge"
+import type { HcsClient } from "../src/lib/audit/client.ts"
+import { resetExplainGuardForTests } from "./explain-guard.ts"
+import { createAuditService, type AuditService } from "./hcs/service.ts"
+import { createProdServer } from "./prod-server.ts"
+
+const INDEX = "<!doctype html><title>midbook</title>"
+const dist = mkdtempSync(path.join(tmpdir(), "midbook-dist-"))
+mkdirSync(path.join(dist, "assets"))
+writeFileSync(path.join(dist, "index.html"), INDEX)
+writeFileSync(path.join(dist, "assets", "app-abc123.js"), "console.log(1)")
+writeFileSync(path.join(dist, "assets", "app-abc123.css"), "body{}")
+
+const explainInput = buildExplainInput(
+  groupLegs(
+    [
+      {
+        coin: "HYPE",
+        szi: "-6650",
+        entryPx: "1",
+        positionValue: "422873.5",
+        unrealizedPnl: "0",
+        leverage: { type: "cross", value: 3 },
+        liquidationPx: "70",
+        cumFunding: { sinceOpen: "-123.45" },
+      },
+    ],
+    [{ coin: "HYPE", total: "27985", hold: "0" }],
+    { HYPE: { markPx: 63.59, funding: 0.00002 } },
+  )[0],
+  { accountValue: "100000", totalMarginUsed: "25000" },
+)
+
+const draft = (n = 1) => ({
+  type: "draft_event",
+  eventId: `ETH-${n}:drafted`,
+  kind: "drafted",
+  underlying: "ETH",
+  market: "ETH",
+  side: "sell",
+  notionalUsd: 90,
+  decision: "allow",
+  reason: "within_caps",
+  scope: "demo",
+})
+
+type Res = { status: number; headers: Record<string, string | string[] | undefined>; body: string; closed: Promise<void> }
+
+let server: Server | undefined
+let base: { port: number }
+let origin: string
+
+async function start(opts: Partial<Parameters<typeof createProdServer>[0]> = {}) {
+  server = createProdServer({
+    distDir: dist,
+    env: { MIDBOOK_AUDIT_OFFLINE: "1" },
+    fetch: vi.fn<typeof fetch>(async () => {
+      throw new Error("network is not allowed in tests")
+    }),
+    ...opts,
+  })
+  await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r))
+  base = { port: (server.address() as AddressInfo).port }
+  origin = `http://127.0.0.1:${base.port}`
+}
+
+function call(method: string, url: string, init: { headers?: Record<string, string>; body?: string | Buffer } = {}): Promise<Res> {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: "127.0.0.1", port: base.port, method, path: url, headers: init.headers, agent: false }, (res) => {
+      const chunks: Buffer[] = []
+      const closed = new Promise<void>((r) => res.socket.once("close", () => r()))
+      res.on("data", (c: Buffer) => chunks.push(c))
+      res.on("end", () => resolve({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks).toString("utf8"), closed }))
+      res.on("error", reject)
+    })
+    req.on("error", reject)
+    req.end(init.body)
+  })
+}
+
+const json = (r: Res) => JSON.parse(r.body)
+
+beforeEach(() => resetExplainGuardForTests())
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections()
+    await new Promise((r) => server!.close(r))
+    server = undefined
+  }
+})
+
+describe("static", () => {
+  it("serves files with the right content type and cache headers", async () => {
+    await start()
+    const js = await call("GET", "/assets/app-abc123.js")
+    expect(js.status).toBe(200)
+    expect(js.headers["content-type"]).toContain("text/javascript")
+    expect(js.headers["cache-control"]).toContain("immutable")
+    expect(js.headers["x-content-type-options"]).toBe("nosniff")
+    expect(js.headers["x-frame-options"]).toBe("DENY")
+    expect(js.headers["referrer-policy"]).toBeTruthy()
+    expect((await call("GET", "/assets/app-abc123.css")).headers["content-type"]).toContain("text/css")
+    const index = await call("GET", "/")
+    expect(index.body).toBe(INDEX)
+    expect(index.headers["content-type"]).toContain("text/html")
+    expect(index.headers["cache-control"]).toBe("no-cache")
+  })
+
+  it("falls back to index.html for SPA routes", async () => {
+    await start()
+    for (const url of ["/app", "/app?demo=1", "/app/deep/link"]) {
+      const r = await call("GET", url)
+      expect(r.status).toBe(200)
+      expect(r.body).toBe(INDEX)
+      expect(r.headers["cache-control"]).toBe("no-cache")
+    }
+  })
+
+  it("404s a missing file with an extension instead of serving the SPA page", async () => {
+    await start()
+    const r = await call("GET", "/assets/missing.js")
+    expect(r.status).toBe(404)
+    expect(r.body).not.toContain("midbook")
+  })
+
+  it("gives unknown /api paths a JSON 404", async () => {
+    await start()
+    for (const url of ["/api/unknown", "/api", "/api/audit/x"]) {
+      const r = await call("GET", url)
+      expect(r.status).toBe(404)
+      expect(r.headers["content-type"]).toContain("application/json")
+      expect(json(r)).toEqual({ error: "Not found." })
+    }
+  })
+
+  it("gives every spelling of an unmounted /api path a JSON 404, never the SPA page", async () => {
+    await start()
+    for (const url of ["/API/audit", "/Api/explain", "/api%2Faudit", "/%61pi/audit", "/%41PI"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.headers["content-type"], url).toContain("application/json")
+      expect(r.body, url).not.toContain("midbook")
+    }
+  })
+
+  it("does not serve dotfiles or symlinks that point outside dist", async () => {
+    const outside = mkdtempSync(path.join(tmpdir(), "midbook-outside-"))
+    writeFileSync(path.join(outside, "secret.txt"), "FAKE_SECRET=1")
+    symlinkSync(path.join(outside, "secret.txt"), path.join(dist, "assets", "leak.txt"))
+    writeFileSync(path.join(dist, ".env"), "FAKE_DOTENV=1")
+    mkdirSync(path.join(dist, ".git"), { recursive: true })
+    writeFileSync(path.join(dist, ".git", "config"), "FAKE_GIT=1")
+    await start()
+    for (const url of ["/assets/leak.txt", "/.env", "/.git/config", "/%2eenv", "/assets/.hidden"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.body, url).not.toContain("FAKE_")
+    }
+    rmSync(outside, { recursive: true, force: true })
+  })
+
+  it("never leaks files outside dist", async () => {
+    await start()
+    const pkg = readFileSync(path.resolve("package.json"), "utf8")
+    for (const url of ["/../package.json", "/%2e%2e/package.json", "/%2E%2E%2Fpackage.json", "/assets/../../package.json", "/%00", "/a%00.js", "/..%5cpackage.json", "/%zz"]) {
+      const r = await call("GET", url)
+      expect(r.body, url).not.toContain(pkg.slice(0, 40))
+      expect(r.status, url).toBeGreaterThanOrEqual(400)
+      expect(r.status, url).toBeLessThan(500)
+    }
+  })
+
+  it("answers non-GET/HEAD on static paths with 405", async () => {
+    await start()
+    for (const m of ["POST", "PUT", "DELETE"]) {
+      const r = await call(m, "/app")
+      expect(r.status).toBe(405)
+      expect(r.headers.allow).toBe("GET, HEAD")
+    }
+  })
+
+  it("supports HEAD without a body", async () => {
+    await start()
+    const r = await call("HEAD", "/")
+    expect(r.status).toBe(200)
+    expect(r.body).toBe("")
+    expect(r.headers["content-length"]).toBe(String(INDEX.length))
+  })
+})
+
+describe("/api/explain", () => {
+  const post = (headers: Record<string, string>, body: string = JSON.stringify({ input: explainInput })) =>
+    call("POST", "/api/explain", { headers: { "content-type": "application/json", ...headers }, body })
+
+  it("403s a missing or wrong Origin", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example" } })
+    expect((await post({})).status).toBe(403)
+    expect((await post({ origin: "https://evil.example" })).status).toBe(403)
+  })
+
+  it("returns the rule-based text for an allowed origin without a key, and never calls fetch", async () => {
+    const f = vi.fn<typeof fetch>()
+    await start({ fetch: f, env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example" } })
+    const r = await post({ origin: "https://site.example" })
+    expect(r.status).toBe(200)
+    expect(json(r)).toMatchObject({ source: "template" })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it("uses the injected fetch when a (fake) key is set", async () => {
+    const f = vi.fn<typeof fetch>(async () => new Response("{}", { status: 500 }))
+    await start({ fetch: f, env: { MIDBOOK_AUDIT_OFFLINE: "1", OPENROUTER_API_KEY: "fake-key", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example" } })
+    const r = await post({ origin: "https://site.example" })
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(json(r)).toMatchObject({ source: "template" })
+  })
+
+  it("429s with Retry-After past the limit", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example", MIDBOOK_EXPLAIN_RATE_LIMIT: "2" } })
+    const h = { origin: "https://site.example" }
+    expect((await post(h)).status).toBe(200)
+    expect((await post(h)).status).toBe(200)
+    const r = await post(h)
+    expect(r.status).toBe(429)
+    expect(Number(r.headers["retry-after"])).toBeGreaterThanOrEqual(1)
+  })
+
+  it("405s GET", async () => {
+    await start()
+    expect((await call("GET", "/api/explain")).status).toBe(405)
+  })
+
+  it("rejects a body over 16 KB with 400 and a fixed message", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example" } })
+    const big = JSON.stringify({ input: explainInput, pad: "x".repeat(16 * 1024) })
+    const r = await post({ origin: "https://site.example" }, big)
+    expect(r.status).toBe(400)
+    expect(json(r)).toEqual({ error: "Body must be { input } with a valid explain input." })
+  })
+})
+
+describe("/api/audit", () => {
+  const fakeClient = () => {
+    const submitMessage = vi.fn<HcsClient["submitMessage"]>(async () => ({ sequenceNumber: 7, consensusTimestamp: null }))
+    return { submitMessage }
+  }
+  const realService = (client: HcsClient) =>
+    createAuditService({
+      client,
+      fetch: vi.fn<typeof fetch>(async () => {
+        throw new Error("network is not allowed in tests")
+      }),
+      getTopicId: () => "0.0.5",
+      now: () => new Date("2026-12-05T10:00:00.000Z"),
+    })
+  const online = (auditService: AuditService) => ({ auditService, env: {} })
+  const post = (body: string | Buffer, headers: Record<string, string> = {}) =>
+    call("POST", "/api/audit", { headers: { origin, "content-type": "application/json", ...headers }, body })
+
+  it("403s a cross-origin or missing Origin", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    expect((await post(JSON.stringify(draft()), { origin: "http://evil.example" })).status).toBe(403)
+    const noOrigin = await call("POST", "/api/audit", { headers: { "content-type": "application/json" }, body: JSON.stringify(draft()) })
+    expect(noOrigin.status).toBe(403)
+    expect(client.submitMessage).not.toHaveBeenCalled()
+  })
+
+  it("refuses an approved or rejected record for an M6-denied intent, as live seq 6 and 9 were", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    for (const kind of ["approved", "rejected"]) {
+      const denied = { ...draft(2), eventId: `ETH-2:${kind}`, kind, notionalUsd: 9000, decision: "deny", reason: "over_order_cap" }
+      const r = await post(JSON.stringify(denied))
+      expect(r.status).toBe(400)
+      expect(json(r)).toEqual({ ok: false, error: "invalid_event" })
+      // A forged allow on an over-cap notional is refused too.
+      const forged = { ...denied, eventId: `ETH-3:${kind}`, decision: "allow", reason: "within_caps" }
+      expect((await post(JSON.stringify(forged))).status).toBe(400)
+    }
+    expect(client.submitMessage).not.toHaveBeenCalled()
+    const ok = await post(JSON.stringify({ ...draft(4), eventId: "ETH-4:rejected", kind: "rejected" }))
+    expect(ok.status).toBe(200)
+    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it("415s a bad content-type", async () => {
+    await start(online(realService(fakeClient())))
+    const r = await post(JSON.stringify(draft()), { "content-type": "text/plain" })
+    expect(r.status).toBe(415)
+    expect(json(r)).toEqual({ ok: false, error: "unsupported_media_type" })
+  })
+
+  it("413s over 4 KB with Connection: close and drops the socket", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    const r = await post(" ".repeat(4097))
+    expect(r.status).toBe(413)
+    expect(r.headers.connection).toBe("close")
+    expect(json(r)).toEqual({ ok: false, error: "body_too_large" })
+    await r.closed
+    expect(client.submitMessage).not.toHaveBeenCalled()
+  })
+
+  it("413s an oversize chunked body too", async () => {
+    await start(online(realService(fakeClient())))
+    const r = await new Promise<Res>((resolve, reject) => {
+      const req = request(
+        { host: "127.0.0.1", port: base.port, method: "POST", path: "/api/audit", agent: false, headers: { origin, "content-type": "application/json" } },
+        (res) => {
+          const chunks: Buffer[] = []
+          const closed = new Promise<void>((c) => res.socket.once("close", () => c()))
+          res.on("data", (c: Buffer) => chunks.push(c))
+          res.on("end", () => resolve({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks).toString(), closed }))
+        },
+      )
+      req.on("error", reject)
+      req.write(" ".repeat(3000))
+      req.write(" ".repeat(3000))
+      req.end()
+    })
+    expect(r.status).toBe(413)
+    expect(r.headers.connection).toBe("close")
+  })
+
+  it("passes the size check at exactly 4096 bytes", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    const body = JSON.stringify(draft()).padEnd(4096, " ")
+    expect(Buffer.byteLength(body)).toBe(4096)
+    const r = await post(body)
+    expect(r.status).toBe(200)
+    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it("400s invalid JSON and non-allowlisted bodies", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    const cases = [
+      "{not json",
+      JSON.stringify({ ...draft(), reason: "free text reason" }),
+      JSON.stringify({ ...draft(), type: "hedge_event" }),
+      JSON.stringify({ ...draft(), extra: 1 }),
+      '{"__proto__":{"polluted":true},' + JSON.stringify(draft()).slice(1),
+      JSON.stringify([draft()]),
+    ]
+    for (const body of cases) {
+      const r = await post(body)
+      expect(r.status, body).toBe(400)
+      expect(json(r)).toEqual({ ok: false, error: "invalid_event" })
+    }
+    expect(client.submitMessage).not.toHaveBeenCalled()
+  })
+
+  it("accepts a valid draft event and returns the first result for a duplicate eventId", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    const first = await post(JSON.stringify(draft()))
+    expect(first.status).toBe(200)
+    expect(json(first)).toMatchObject({ ok: true, topicId: "0.0.5", sequenceNumber: 7 })
+    const second = await post(JSON.stringify(draft()))
+    expect(second.status).toBe(200)
+    expect(json(second)).toMatchObject({ ok: true, sequenceNumber: 7, duplicate: true })
+    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it("429s post_cap_reached after 25 posts in one process", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    for (let i = 1; i <= 25; i++) expect((await post(JSON.stringify(draft(i)))).status).toBe(200)
+    const r = await post(JSON.stringify(draft(26)))
+    expect(r.status).toBe(429)
+    expect(json(r)).toEqual({ ok: false, error: "post_cap_reached" })
+    expect(client.submitMessage).toHaveBeenCalledTimes(25)
+  })
+
+  it("is offline when MIDBOOK_AUDIT_OFFLINE=1: POST 503, GET empty, service untouched", async () => {
+    const svc: AuditService = { list: vi.fn(), post: vi.fn() }
+    await start({ auditService: svc, env: { MIDBOOK_AUDIT_OFFLINE: "1" } })
+    const p = await post(JSON.stringify(draft()))
+    expect(p.status).toBe(503)
+    expect(json(p)).toEqual({ ok: false, error: "not_configured" })
+    const g = await call("GET", "/api/audit")
+    expect(g.status).toBe(200)
+    expect(json(g)).toEqual({ configured: false, network: "testnet", topicId: null, events: [] })
+    expect(svc.list).not.toHaveBeenCalled()
+    expect(svc.post).not.toHaveBeenCalled()
+  })
+
+  it("builds its own audit service offline without reading operator env", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1" } })
+    expect((await call("GET", "/api/audit")).status).toBe(200)
+    expect((await post(JSON.stringify(draft()))).status).toBe(503)
+  })
+
+  it("lists through the service on GET", async () => {
+    const svc = realService(fakeClient())
+    vi.spyOn(svc, "list").mockResolvedValue({ configured: true, network: "testnet", topicId: "0.0.5", events: [] })
+    await start(online(svc))
+    const r = await call("GET", "/api/audit")
+    expect(r.status).toBe(200)
+    expect(json(r)).toMatchObject({ configured: true, topicId: "0.0.5" })
+  })
+
+  it("405s other methods", async () => {
+    await start(online(realService(fakeClient())))
+    for (const m of ["PUT", "DELETE", "PATCH"]) expect((await call(m, "/api/audit")).status).toBe(405)
+  })
+
+  it("never echoes error text", async () => {
+    const boom: AuditService = {
+      list: async () => {
+        throw new Error("SECRET=abc")
+      },
+      post: async () => {
+        throw new Error("SECRET=abc")
+      },
+    }
+    await start(online(boom))
+    const g = await call("GET", "/api/audit")
+    const p = await post(JSON.stringify(draft()))
+    expect(g.status).toBe(502)
+    expect(json(g)).toEqual({ ok: false, error: "mirror_unavailable" })
+    expect(p.status).toBe(502)
+    expect(json(p)).toEqual({ ok: false, error: "internal_error" })
+    expect(g.body + p.body).not.toContain("SECRET")
+  })
+})
+
+describe("one implementation", () => {
+  it("the Vite plugins and the production server import the same route modules", () => {
+    const read = (f: string) => readFileSync(path.resolve(f), "utf8")
+    expect(read("server/vite-plugin.ts")).toContain("./api/explain-route.ts")
+    expect(read("server/hcs/vite-plugin.ts")).toContain("../api/audit-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/explain-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/audit-route.ts")
+  })
+})
+
+afterAll(() => rmSync(dist, { recursive: true, force: true }))

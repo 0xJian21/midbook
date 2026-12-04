@@ -76,13 +76,19 @@ describe("Telegram audit hook", () => {
     expect(kinds).not.toContain("approved")
 
     const denied = seen.findIndex((s) => s.e.draft.decision.kind === "deny")
-    const deniedButtons = buttons(denied)
-    expect(deniedButtons).toHaveLength(1)
+    const sends = tg.of("sendMessage")
+    // M6 already decided: the message has no keyboard.
+    expect(sends[denied].body.reply_markup).toBeUndefined()
+    // Forge both callbacks for the denied draft's id (a neighbour of an allowed draft's id).
+    const allowedIdx = seen.findIndex((s) => s.e.draft.decision.kind === "allow")
+    const sibling = buttons(allowedIdx)[0].callback_data
+    const deniedId = sibling.slice(2, -1) + (Number.parseInt(sibling.slice(-1), 36) + (denied - allowedIdx)).toString(36)
     const before = posted.mock.calls.length
-    await bot.handleUpdate(cb(deniedButtons[0].callback_data.replace("r:", "a:")))
+    await bot.handleUpdate(cb(`a:${deniedId}`, OWNER, "qa"))
+    await bot.handleUpdate(cb(`r:${deniedId}`, OWNER, "qr"))
     await flush()
     expect(posted).toHaveBeenCalledTimes(before)
-    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Not allowed")
+    expect(tg.of("answerCallbackQuery").slice(-2).map((c) => c.body.text)).toEqual(["Not allowed", "Not allowed"])
   })
 
   it("a second press posts nothing more", async () => {

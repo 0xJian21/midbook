@@ -69,6 +69,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: keep the model-B docs neutral on the signing mechanism (approve each move; no standing trade key; mechanism TBD after the chainId-1337 spike). |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: record Jian's option C decision (per-move one-time key via approveAgent, option B as fallback after the chainId-1337 spike). |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: accuracy wording — one-time is Midbook-enforced; impossible-by-construction is the action builder; agent keys can't withdraw or send to another address, and Midbook never builds vault/sub-account transfers. |
+| src/lib/audit/draftEvents.ts, server/hcs/service.ts, src/lib/audit/postEvent.ts, server/telegram/auditHook.ts and their tests | Cursor agent | Server-side rule: an approved or rejected audit record is accepted only for an intent M6 allowed (venue, market and per-order cap re-run from the event). Also src/DraftCard.tsx, src/lib/draft.ts, server/telegram/bot.ts and e2e specs: a denied intent shows no decision buttons in the web UI or Telegram, and `decide` and the callback handler refuse both actions for it. |
+| docs/screenshots/denied-card-{before,after}.png | Cursor agent | Denied intent card before and after removing the Reject button. |
 | docs/prompts/m12-landing-iris.md | Claude Code | M12 part 2 (Iris design calls and Atlas follow-ups) prompt, condensed verbatim. |
 | src/index.css, package.json, pnpm-lock.yaml | Claude Code | M12 part 2: brand accent #6E8BFF as `--color-accent`; shadcn's gray hover surface renamed to `--color-surface-accent` (no component used `bg-accent`, so nothing changed visually); status tokens; focus ring uses the accent; `@fontsource/inter` 700 for the wordmark. |
 | src/Logo.tsx | Claude Code | M12 part 2: inline SVG mark (gradient half-dome, eyes, level line with ticks) drawn from scratch plus the Inter 700 wordmark. |
@@ -195,6 +197,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
 | src/lib/quote.ts, src/lib/quote.test.ts, e2e/quote.spec.ts | Claude Code | M9 client fetch/mapping for the quote, unit tests, and Playwright spec with a mocked /api/quote. |
 | src/DraftCard.tsx, docs/screenshots/m4-*.png | Claude Code | M9: small labelled quote block on the intent card; M4 card shots refreshed because the card copy changed. |
+
+| docs/prompts/prod-server.md | Claude Code | Production API server prompt, verbatim (shared handler modules, node:http server, tests, docs). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -416,3 +420,17 @@ See `docs/prompts/tg-audit-hcs.md` for the full prompt.
 | `server/telegram/auditHook.ts` | Claude Code | Posts Telegram draft events through the shared `AuditService` and `toDraftAuditEvent`. |
 | `server/telegram/auditHook.test.ts` | Claude Code | Mocked-service tests: approve, reject, denied, non-owner, post failure. |
 Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet): three verified findings fixed with tests. (1) `makeTelegramAuditOnEvent` now treats a missing or garbled `hcs.config.json` as `Audit not configured` and still starts the bot. (2) `demoIds` is keyed by the short callback id so a live and demo draft in the same millisecond keep their scopes; evicted drafts drop their demo flag. (3) `toDraftAuditEvent` runs inside the hook's try so a mapping failure cannot become an unhandled rejection. Author: Talos (direct edit after the TUI).
+
+### Production API server (Claude Code)
+
+See `docs/prompts/prod-server.md` for the full prompt.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `server/api/explain-route.ts`, `server/api/audit-route.ts` | Claude Code | Framework-neutral explain and audit request handlers, extracted from the Vite plugins and shared with the production server. |
+| `server/api/audit-route.test.ts` | Claude Code | The audit handler tests, moved from `server/hcs/vite-plugin.test.ts` with import-path edits only. |
+| `server/vite-plugin.ts`, `server/hcs/vite-plugin.ts` | Claude Code | Reduced to thin Vite mounts of the shared route modules. |
+| `server/static.ts`, `server/prod-server.ts`, `server/prod.ts` | Claude Code | Production Node server: static `dist/` with SPA fallback, `/api/explain` and `/api/audit` through the shared route modules. `pnpm start` runs `server/prod.ts`. |
+| `server/prod.test.ts` | Claude Code | Real-HTTP tests of the production server with fake fetch, env and HCS client (no network). |
+| `e2e/prod-server.spec.ts` | Claude Code | Playwright smoke of `pnpm start` on its own port: landing, `/app?demo=1` via SPA fallback, offline `GET /api/audit`. |
+| `README.md`, `CLAUDE.md`, `.env.example`, `docs/DEPLOY.md`, `docs/PLAN.md` | Claude Code | Production server run command, env names and deploy plan updates. |

@@ -75,7 +75,7 @@ Real landing at `/`, name/logo, demo video, "keys and quantum" note, README poli
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
 - Pre-deploy checklist:
   - [x] Pre-deploy: /api/explain needs a rate limit and an origin check before any public deploy. Status: implemented on branch `explain-guard` (`server/explain-guard.ts`), awaiting review and merge; not a public deploy. A deploy must set `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`.
-  - [ ] Pre-deploy: /api/audit and /api/explain are dev-server-only until a deploy server is picked; pick one (with origin check, rate limit, and the audit post cap) before any public deploy.
+  - [x] Pre-deploy: /api/audit and /api/explain are dev-server-only until a deploy server is picked; pick one (with origin check, rate limit, and the audit post cap) before any public deploy. Status: implemented on branch `prod-server` (`pnpm start`, `server/prod.ts`): a `node:http` server serving `dist/` plus both routes through the same modules as the dev plugins; awaiting review and merge, not deployed.
 
 ## Day targets
 - **Dec 4**: M0 to M3 (read-only skeleton and explain). Stretch: start M4.
