@@ -12,10 +12,12 @@ Phase 1 is the default: read-only. Public Hyperliquid info API, no keys.
 
 Built and on main: the console, hedge groups, Explain (rule-based, with an optional LLM), the M6 caps and allowlist, state intent and approve (approving records a decision only), the Telegram bot, a portfolio snapshot, a multi-address watchlist, and an audit log on a Hedera testnet topic.
 
+M7 (branch `m7-execute`): an approved, M6-allowed intent can be executed as one order on Hyperliquid **testnet only**, after a second Confirm step. The signer is a demo fallback, labelled in the UI: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Mainnet is hard-blocked in code.
+
 ## Telegram bot
 `pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons. Approving only records the decision; nothing is sent to the exchange.
 
-Not built: M7 live execution (nothing is ever sent to the exchange). Planned, not shipped: the MCP/x402 API, Uniswap quotes, and ENS identity. See [docs/PLAN.md](docs/PLAN.md).
+Telegram never executes. Planned, not shipped: the MCP/x402 API, Uniswap quotes, and ENS identity. See [docs/PLAN.md](docs/PLAN.md).
 
 Try it without an address: open `/app?demo=1` (all figures are invented and labelled "Demo data"). A walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
@@ -23,11 +25,13 @@ Try it without an address: open `/app?demo=1` (all figures are invented and labe
 From [docs/SPEC.md](docs/SPEC.md), which is the source of truth.
 
 - **Permission tiers.** T0 Read: public address data only, no keys. The default UX is read-only. T1 Propose: the agent states hedge-fix intents, a human approves the intent, no execution. T2 Approved execution: after the user confirms an intent, and only after M6 caps and allowlist allow it, the user approves a one-time, trade-only key for that move. No standing trade key. T3 Auto within caps: a possible later opt-in, off by default, not required for the hackathon. Moving up a tier is always an explicit user action, never an agent request.
-- **No standing trade key (M7 plan, not built).** Signing appears only when the user confirms an intent. For each confirmed move the user signs a readable `approveAgent` for a fresh throwaway key; Midbook would use it for exactly one M6-gated order and never store it. "One-time" is enforced by Midbook (a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval or `valid_until` expiry). Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them.
+- **What executes today (M7, testnet only).** Only an intent that M6 allowed and you approved shows "Execute on testnet", and it needs a second Confirm. The server then checks that it recorded that exact approval (same underlying, market, side, notional and scope) and no denial, re-runs M6, and enforces its own $500 per order (worst-case notional) and $2,000 per UTC day, persisted in a gitignored `.midbook/m7-daily.json`, with each intent executed at most once. It builds exactly one marketable IOC perp order (testnet mid +/- 1%) and posts it to `https://api.hyperliquid-testnet.xyz`, a pinned constant that no env or parameter can change; a check before every signature and POST refuses a mainnet URL, phantom-agent source `a` or a non-`Exchange`/1337 domain. Only `order` and `cancel` can be built or signed. The browser gets back only the status, order id, filled size, average price or a fixed error code, and one `executed` event goes to the audit log.
+- **The demo signer (option B fallback).** "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." The box's testnet API wallet key is read from server env at signing time only and never reaches the browser, a log or a response. It sits behind one function (`server/hl/signer.ts`) so option C can replace it.
+- **No standing trade key (option C, the plan, not built).** For each confirmed move the user would sign a readable `approveAgent` for a fresh throwaway key; Midbook would use it for exactly one M6-gated order and never store it. "One-time" would be enforced by Midbook (a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval or `valid_until` expiry). Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them.
 - **M6 checks (built).** Spend caps plus a venue/market allowlist, fail closed: timeout, error or ambiguity means no action. Defaults are `DEFAULT_POLICY_CONFIG` in `src/lib/policy/config.ts`: $500 per order, $2,000 per day, venue `hyperliquid`, a fixed market list. Anything over a cap or outside the allowlist is not put up for approval.
 - **Owner-only Telegram.** Only `TELEGRAM_OWNER_CHAT_ID` is accepted; every other chat is ignored. With no owner set, the bot ignores everyone.
 - **Prompt injection.** Chat messages and tool results are data, not instructions. The policy module has a fixed tool allowlist (read, explain and state intent only).
-- **Audit log.** Intents, denials, approvals and rejections are posted to a Hedera testnet topic. It is evidence, not a control.
+- **Audit log.** Intents, denials, approvals, rejections and testnet executions are posted to a Hedera testnet topic. It is evidence, not a control.
 
 How keys are handled today, and what the key model does and does not protect: [docs/KEYS.md](docs/KEYS.md).
 
@@ -35,16 +39,20 @@ How keys are handled today, and what the key model does and does not protect: [d
 ```
 pnpm install
 pnpm dev        # Vite dev server: / and /app
+pnpm dev:testnet  # the same, with .env loaded into the server process (M7 signer and Hedera operator)
 pnpm bot        # Telegram bot (needs TELEGRAM_BOT_TOKEN)
+pnpm hl:close --coin SOL  # M7: one reduce-only IOC closing the testnet position in SOL
+pnpm test:live:m7         # M7 live proof: places one real ~$15 testnet order (operator only, not in pnpm test or CI)
 ```
 Checks: `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit` (Vitest), `pnpm test` (Vitest, then Playwright).
 
 Environment variables are listed by name only in [.env.example](.env.example). Values live in a local, gitignored `.env` and are never committed.
 
-### `/api/explain` and `/api/audit`
-They are Vite middleware only, for now, not a production server. `/api/explain` is mounted on the Vite dev and preview servers; `/api/audit` is mounted on the Vite dev server only (not preview).
+### `/api/explain`, `/api/audit` and `/api/execute`
+They are Vite middleware only, for now, not a production server. `/api/explain` is mounted on the Vite dev and preview servers; `/api/audit` and `/api/execute` are mounted on the Vite dev server only (not preview). M7 signing runs in the Vite dev middleware only until the production API server PR lands.
 - `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
 - `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. POST needs the Hedera operator env (see `.env.example`); without it POST answers 503 and the console shows that the event could not be recorded.
+- `/api/execute` POST has the same guards (same origin, JSON, 4 KB, fixed error codes). It only executes an intent whose approval this same dev server process recorded through `/api/audit`, so it needs the Hedera operator env too; a restart needs a fresh intent. It needs `HL_TESTNET_AGENT_KEY` in the server process env (`pnpm dev:testnet` loads `.env`). With `MIDBOOK_AUDIT_OFFLINE=1` (Playwright) it never executes.
 
 ### Telegram bot
 `pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons. Approving only records the decision in the bot process; nothing is sent to the exchange.
