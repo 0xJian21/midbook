@@ -12,7 +12,7 @@ Phase 1 is the default: read-only. Public Hyperliquid info API, no keys.
 
 Built and on main: the console, hedge groups, Explain (rule-based, with an optional LLM), the M6 caps and allowlist, state intent and approve (approving records a decision only), the Telegram bot, a portfolio snapshot, a multi-address watchlist, and an audit log on a Hedera testnet topic.
 
-M7 (branch `m7-execute`): an approved, M6-allowed intent can be executed as one order on Hyperliquid **testnet only**, after a second Confirm step. The signer is a demo fallback, labelled in the UI: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Mainnet is hard-blocked in code.
+M7 (merged, PR #31): an approved, M6-allowed intent can be executed as one order on Hyperliquid **testnet only**, after a second Confirm step. The signer is a demo fallback, labelled in the UI: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Mainnet is hard-blocked in code.
 
 ## Telegram bot
 `pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision; nothing is sent to the exchange.
@@ -83,6 +83,7 @@ A small MCP server exposes two read-only tools: `group_summary` and `explain_gro
 - [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md): what Midbook is, the security model, and the milestones.
 - [docs/KEYS.md](docs/KEYS.md): keys and secrets.
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): a 2-3 minute demo outline.
+- [docs/HANDOVER.md](docs/HANDOVER.md): current state, what is left, how to run and deploy, and Claude Code prompts.
 
 ## Starter kits and libraries
 - Vite, React, TypeScript

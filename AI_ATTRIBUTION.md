@@ -525,3 +525,23 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `README.md`, `docs/PLAN.md`, `docs/DEPLOY.md`, `.env.example` | Claude Code | M7 hardening docs, with the honest caveat that the token does not prove a human. |
 | `server/api/approval-tokens.ts`, `server/api/audit-route.ts`, `server/api/audit-route.test.ts` | Claude Code | M7 interrogate fix: a rejection before the drafted post blocks token issue; regression test. |
 | `src/lib/audit/postEvent.ts`, `src/HedgeGroups.tsx`, `e2e/audit-events.spec.ts` | Claude Code | M7 interrogate fix: Execute panel only when the server recorded the approval; e2e test. |
+## Landing sections (branch `final-landing-sections`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-landing.md`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `e2e/smoke.spec.ts` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | The task prompt, plus the what-it-is, loop, safety caps and audit trail landing sections and their e2e. |
+| `docs/prompts/final-extra.md`, `docs/PLAN.md`, `docs/DEMO_SCRIPT.md`, `README.md` | Talos (Grok Bot) | Prompt for the extra small win run; Claude Code edits: stale status lines (merged PRs, Telegram audit wiring, built-but-limited MCP/x402, Uniswap, ENS) corrected in PLAN, DEMO_SCRIPT and README. |
+
+## Final handover (branch `final-handover`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-handover.md`, `docs/HANDOVER.md`, `README.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Prompt for the handover run; the handover doc (state, done, left, run, env names, workflow notes, prompts per issue); README link to it. |
+| `docs/prompts/final-handover-status.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Prompt for the handover status update run; HANDOVER now lists the open PRs #44 to #48 with CI state and next steps. |
+## Final deploy prep (branch `final-deploy-prep`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-deploy.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Final deploy-prep prompt, verbatim. |
+| `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |
+| `docs/prompts/final-handover-update2.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Handover update 2 prompt, verbatim, and the HANDOVER update: merge order, #33 and #46 review status, resume points. |

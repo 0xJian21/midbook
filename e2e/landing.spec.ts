@@ -33,6 +33,29 @@ async function expectLanding(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
   await expect(page.locator("main svg:not([aria-hidden='true'])")).toHaveCount(0)
 
+  const what = page.getByTestId("what")
+  await expect(what.getByRole("heading", { name: "What Midbook is" })).toBeVisible()
+  await expect(what.getByText(/Hyperliquid basis traders/)).toBeVisible()
+
+  const loop = page.getByTestId("loop")
+  await expect(loop.getByRole("listitem")).toHaveText([
+    /^1\. Paste an address/,
+    /^2\. Explain/,
+    /^3\. Intent/,
+    /^4\. Testnet sign/,
+    /^5\. Result/,
+  ])
+
+  const caps = page.getByTestId("caps")
+  for (const title of ["$500 per order", "$2,000 per day", "Testnet only", "Human approval", "Denied stays denied"]) {
+    await expect(caps.getByRole("heading", { name: title })).toBeVisible()
+  }
+  await expect(caps.getByText(/can't be approved/)).toBeVisible()
+
+  const audit = page.getByTestId("audit")
+  await expect(audit.getByRole("heading", { name: "Audit trail on Hedera" })).toBeVisible()
+  await expect(audit.getByText(/HashScan topic link/)).toBeVisible()
+
   const demo = page.getByTestId("demo-data")
   await expect(demo.getByText("Demo data", { exact: true })).toBeVisible()
   await expect(demo.getByText("Drifting", { exact: true })).toBeVisible()
