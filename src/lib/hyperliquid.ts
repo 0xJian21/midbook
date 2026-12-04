@@ -1,4 +1,15 @@
 import type { Market } from "./hedge"
+import {
+  addDays,
+  buildHistory,
+  collectFunding,
+  dayStart,
+  HISTORY_DAYS,
+  spotBaseNames,
+  type History,
+  type RawFill,
+  type RawFunding,
+} from "./history"
 
 // Public Hyperliquid info API. Read-only, no keys. Numbers arrive as strings.
 const INFO_URL = "https://api.hyperliquid.xyz/info"
@@ -88,4 +99,27 @@ export async function fetchPortfolio(
     ),
     fetchedAt: Date.now(),
   }
+}
+
+type SpotMeta = Parameters<typeof spotBaseNames>[0]
+
+// Funding (userFunding, paged) and fees (userFills, the 2000 most recent) for the last 365 days.
+// spotMeta is only fetched when a fill is on a spot market, to name the base token of "@N" coins.
+export async function fetchHistory(user: string, signal: AbortSignal, now = Date.now()): Promise<History> {
+  const start = addDays(dayStart(now), -HISTORY_DAYS)
+  const [funding, fills] = await Promise.all([
+    collectFunding((startTime) => info<RawFunding[]>({ type: "userFunding", user, startTime }, signal), start),
+    info<(RawFill & { coin: string })[]>({ type: "userFills", user }, signal),
+  ])
+  const hasSpot = fills.some((f) => f.coin.startsWith("@") || f.coin.includes("/"))
+  const spotBase = hasSpot ? spotBaseNames(await info<SpotMeta>({ type: "spotMeta" }, signal)) : {}
+  return buildHistory(
+    {
+      funding: funding.entries.map((e) => ({ time: e.time, coin: e.delta.coin, usdc: e.delta.usdc })),
+      fills,
+      fundingCapped: funding.capped,
+      spotBase,
+    },
+    now,
+  )
 }

@@ -90,7 +90,7 @@ describe("buildHistory", () => {
       now,
     )
     expect(h.fees.map((f) => f.coin)).toEqual(["ETH", null, "PURR", "BTC"])
-    expect(sumPoints(dailyPoints(h, "All")).fees).toBe(10)
+    expect(sumPoints(dailyPoints(h, "All")!).fees).toBe(10)
   })
   it("does not sum fees paid in another token and flags it", () => {
     const h = buildHistory(
@@ -181,7 +181,7 @@ describe("daily series", () => {
     fees: [{ time: at(12, 2, 10), coin: "ETH", usd: 1 }],
   })
   it("buckets by local calendar day and keeps no-event days as real zeros", () => {
-    const pts = dailyPoints(h, "All")
+    const pts = dailyPoints(h, "All")!
     expect(pts).toHaveLength(10)
     expect(pts[1]).toMatchObject({ day: at(12, 2, 0), funding: 6, fees: 1, net: 5 })
     expect(pts[2]).toMatchObject({ funding: 0, fees: 0, net: 0 })
