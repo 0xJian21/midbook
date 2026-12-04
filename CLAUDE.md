@@ -18,7 +18,7 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm typecheck`
 - `pnpm lint`
 - `pnpm test:unit`: Vitest unit tests (`src/**/*.test.ts`, `server/**/*.test.ts`)
-- `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`)
+- `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock file, persisted offset, no webhook)
 - `pnpm test`: Vitest, then Playwright
 
 ## Rules

@@ -8,7 +8,7 @@ import { DEFAULT_OFFSET_FILE, loadOffset, saveOffset } from "./offset.ts"
 import { runPollLoop } from "./pollLoop.ts"
 
 const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 const token = process.env.TELEGRAM_BOT_TOKEN
 if (!token) {
