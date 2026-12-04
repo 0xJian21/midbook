@@ -591,3 +591,9 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/prompts/tg-explain.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for Telegram Explain, recorded. |
 | `server/telegram/explain.ts`, `server/telegram/explain.test.ts`, `server/telegram/bot.ts`, `server/telegram/run.ts`, `server/telegram/status.ts`, `server/telegram/guards.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain <address> [UNDERLYING]`: the console's three-part explanation through the same `handleExplain` path (LLM with its reply guard only when a key is set, else rule-based); tests with mocked Telegram, portfolio loader and OpenRouter. |
 | `docs/PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/OPTION_C.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain` documented; M5 status and the #39 ranked list updated (Explain done, state-intent from a command still pending). |
+
+## Submission audit (branch `submission-audit`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/PLAN.md`, `docs/SPEC.md`, `docs/KEYS.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #36: stale status lines corrected against merged PRs and code (M5 live Telegram run, M7 live proof, HCS topic live, prod routes, M12 keys note and `/slides`; SPEC x402 and HCS wording; KEYS standing-key wording). |
