@@ -503,3 +503,10 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `server/mcp/tools.ts`, `server/mcp/http.ts`, `server/mcp/rpc.ts`, `server/explain-guard.ts`, `server/mcp/mcp.test.ts`, `README.md`, `docs/DEPLOY.md` | Talos (Grok Bot) | Direct edits: group_summary drift rounded to 2 decimals; POST /api/mcp gets the /api/explain per-IP limiter (`rateLimit`, `clientIp`) with its own counter; tests for 429 and trust-proxy. |
+
+## Final deploy prep (branch `final-deploy-prep`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-deploy.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Final deploy-prep prompt, verbatim. |
+| `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |
