@@ -5,11 +5,13 @@ import { pct } from "../../src/lib/format.ts"
 import { decideAndEmit, describeDraft, draftHedgeFix, ruleLine, type Draft, type OnDraftEvent } from "../../src/lib/draft.ts"
 import { DRIFT_ALERT_PCT, groupLegs } from "../../src/lib/hedge.ts"
 import { ADDRESS_RE, type Portfolio } from "../../src/lib/hyperliquid.ts"
+import { buildExplainInput, templateExplanation } from "../../src/lib/explain.ts"
 import { DEFAULT_POLICY_CONFIG } from "../../src/lib/policy/config.ts"
 import { INITIAL_POLICY_STATE } from "../../src/lib/policy/policy.ts"
 import { evaluateAlerts, INITIAL_ALERT_STATE, type AlertState } from "./alerts.ts"
 import type { InlineKeyboard, TelegramApi, Update } from "./api.ts"
-import { chunkText, formatStatus } from "./status.ts"
+import { formatExplain, type ExplainFn } from "./explain.ts"
+import { chunkText, formatStatus, whoOf } from "./status.ts"
 
 export type BotDeps = {
   // Empty or non-numeric means the bot is fail-closed and accepts nothing.
@@ -19,6 +21,8 @@ export type BotDeps = {
   // M10, optional and display only: a verified ENS name for an address, and the agent's own ENS name. Null when none; must not throw.
   resolveName?: (address: string) => Promise<string | null>
   agentName?: () => Promise<string | null>
+  // Explains one group. Defaults to the rule-based text; `pnpm bot` passes explainWith (server/explain.ts).
+  explain?: ExplainFn
   now: () => number
   log: (line: string) => void
   // Hook for the audit log (M8): called on drafted, approved and rejected.
@@ -34,9 +38,11 @@ const help = (agent: string | null) =>
   [
     `${agent ? `Midbook (${agent})` : "Midbook"} is read-only. Nothing is ever sent to the exchange.`,
     "/status <address>: hedge groups, drift, funding and liquidation distance for a Hyperliquid address.",
+    "/explain <address> [UNDERLYING]: what's off, why it matters and what is safe to ignore, for each group or the one named.",
   ].join("\n")
 
 const USAGE = "Usage: /status 0x… (a 42-character Hyperliquid address)."
+const EXPLAIN_USAGE = "Usage: /explain 0x… [UNDERLYING] (a 42-character Hyperliquid address, then optionally a group such as ETH)."
 const READ_FAILED = "Couldn't read Hyperliquid, nothing changed."
 
 // Owner ids are Telegram user ids: positive safe integers with no leading zeros. Anything else accepts nothing.
@@ -48,6 +54,7 @@ function parseOwner(raw: string): number | null {
 
 export function createBot(deps: BotDeps) {
   const { api, loadPortfolio, now, log } = deps
+  const explain: ExplainFn = deps.explain ?? (async (input) => templateExplanation(input))
   // Keyed by the short callback id, not draft.id, so a live and demo draft in the same millisecond
   // cannot steal each other's scope.
   const demoIds = new Set<string>()
@@ -77,22 +84,49 @@ export function createBot(deps: BotDeps) {
   const fromOwner = (chatId: number | undefined, fromId: number | undefined) =>
     owner !== null && chatId === owner && fromId === owner
 
+  // Null after a failed read, which has already been answered.
+  async function read(chatId: number, address: string): Promise<Portfolio | null> {
+    try {
+      return await loadPortfolio(address)
+    } catch {
+      log("Hyperliquid read failed")
+      await api.sendMessage(chatId, READ_FAILED)
+      return null
+    }
+  }
+
+  // Sequential, so a failed later chunk throws to the caller instead of looking like a full reply.
+  async function reply(chatId: number, text: string) {
+    for (const chunk of chunkText(text)) await api.sendMessage(chatId, chunk)
+  }
+
   async function onMessage(chatId: number, text: string) {
-    const [command, arg] = text.trim().split(/\s+/)
-    if (command?.split("@")[0] === "/status") {
+    const [command, arg, name] = text.trim().split(/\s+/)
+    const cmd = command?.split("@")[0]
+    if (cmd === "/status") {
       if (!arg || !ADDRESS_RE.test(arg)) return api.sendMessage(chatId, USAGE)
-      let portfolio: Portfolio
-      try {
-        portfolio = await loadPortfolio(arg)
-      } catch {
-        log("Hyperliquid read failed")
-        return api.sendMessage(chatId, READ_FAILED)
-      }
-      // Sequential, so a failed later chunk throws to the caller instead of looking like a full reply.
-      for (const chunk of chunkText(formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets), (await deps.resolveName?.(arg)) ?? null))) {
-        await api.sendMessage(chatId, chunk)
-      }
+      const portfolio = await read(chatId, arg)
+      if (!portfolio) return
+      await reply(chatId, formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets), (await deps.resolveName?.(arg)) ?? null))
       log("Answered /status")
+      return
+    }
+    if (cmd === "/explain") {
+      if (!arg || !ADDRESS_RE.test(arg)) return api.sendMessage(chatId, EXPLAIN_USAGE)
+      const portfolio = await read(chatId, arg)
+      if (!portfolio) return
+      const groups = groupLegs(portfolio.positions, portfolio.balances, portfolio.markets)
+      // Exact name first, so case-only differences (kPEPE) still pick the right group.
+      const named = name === undefined ? undefined : groups.find((g) => g.underlying === name) ?? groups.find((g) => g.underlying.toLowerCase() === name.toLowerCase())
+      if (name !== undefined && !named) {
+        const known = groups.map((g) => g.underlying).join(", ") || "none"
+        return api.sendMessage(chatId, `No hedge group named ${name.slice(0, 32)} for this address. Groups: ${known}.`)
+      }
+      const items = await Promise.all(
+        (named ? [named] : groups).map(async (g) => ({ underlying: g.underlying, explanation: await explain(buildExplainInput(g, portfolio)) })),
+      )
+      await reply(chatId, formatExplain(whoOf(arg, (await deps.resolveName?.(arg)) ?? null), items))
+      log("Answered /explain")
       return
     }
     // /start and anything else: message text is data, never instructions.

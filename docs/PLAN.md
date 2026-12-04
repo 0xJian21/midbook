@@ -34,7 +34,7 @@ Agent states a hedge-fix intent (e.g. "sell X perp to cut drift to 0"). The user
 
 ### M5 Telegram bot
 Same read, explain, and intent/approve flow via Telegram, with alerts for drift, funding flip, liquidation distance.
-- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on intents work; Explain is not in Telegram yet. Merged (PR #16). Not yet run against the real Telegram API.
+- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on intents work. `/explain <address> [UNDERLYING]` (branch `tg-explain`) sends the console's three-part explanation for each group or the named one, through the same `handleExplain` path as `/api/explain` (LLM with its reply guard only when `OPENROUTER_API_KEY` is set, else rule-based), labelled Live. Merged (PR #16). Not yet run against the real Telegram API.
 - Accept: `/status <address>` returns group summary; an alert fires on a fixture breach; approve/reject buttons work; only the owner's chat ID is accepted.
 
 ### M6 Caps and allowlist
