@@ -35,7 +35,7 @@ const okReply = (seq: number) =>
       ts: "2026-12-05T10:00:00.000Z",
       event: {
         type: "draft_event",
-        eventId: `ETH-${NOW}:drafted`,
+        eventId: `${draft.id}:drafted`,
         kind: "drafted",
         underlying: "ETH",
         market: "ETH",
@@ -70,7 +70,7 @@ describe("postDraftEvent", () => {
     expect(init.method).toBe("POST")
     expect(init.headers).toEqual({ "content-type": "application/json" })
     expect(JSON.parse(init.body)).toMatchObject({ type: "draft_event", kind: "drafted", scope: "demo" })
-    expect(JSON.parse(storage.get(mod.POSTED_KEY)!)).toEqual([`ETH-${NOW}:drafted`])
+    expect(JSON.parse(storage.get(mod.POSTED_KEY)!)).toEqual([`${draft.id}:drafted`])
     expect(mod.getPosted().items.map((i) => i.sequenceNumber)).toEqual([5])
   })
 
@@ -129,7 +129,7 @@ describe("approval token", () => {
     ts: "2026-12-05T10:00:00.000Z",
     event: {
       type: "draft_event",
-      eventId: `ETH-${NOW}:drafted`,
+      eventId: `${draft.id}:drafted`,
       kind: "drafted",
       underlying: "ETH",
       market: "ETH",
