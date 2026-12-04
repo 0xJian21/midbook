@@ -33,3 +33,7 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+.midbook-telegram-offset
+.midbook-telegram-offset.*.tmp
+.midbook-telegram.lock

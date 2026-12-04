@@ -34,6 +34,7 @@ Agent drafts a hedge fix (e.g. "sell X perp to cut drift to 0"). The user approv
 
 ### M5 Telegram bot
 Same read, explain, and draft/approve flow via Telegram, with alerts for drift, funding flip, liquidation distance.
+- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on drafts work; Explain is not in Telegram yet. Not yet run against the real Telegram API; awaiting review.
 - Accept: `/status <address>` returns group summary; an alert fires on a fixture breach; approve/reject buttons work; only the owner's chat ID is accepted.
 
 ### M6 Caps and allowlist
