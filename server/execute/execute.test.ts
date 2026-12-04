@@ -7,7 +7,7 @@ import type { AuditEvent } from "../../src/lib/audit/audit.ts"
 import type { HcsClient } from "../../src/lib/audit/client.ts"
 import type { ExecuteBody } from "../../src/lib/execute.ts"
 import { createAuditService, type AuditService } from "../hcs/service.ts"
-import type { TypedDataSigner } from "../hl/exchange.ts"
+import { FETCH_TIMEOUT_MS, type TypedDataSigner } from "../hl/exchange.ts"
 import { executeIntent, type ExecuteDeps } from "./execute.ts"
 import { createLedger } from "./ledger.ts"
 
@@ -273,6 +273,28 @@ describe("executeIntent: failures are fixed codes", () => {
     expect(r).toEqual({ ok: true, status: "error", error: "exchange_unreachable" })
     expect(JSON.stringify(r)).not.toContain(key.slice(2))
     expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "duplicate" })
+  })
+
+  it("gives up on a hung exchange or info call with a fixed code, keeping a posted order spent", async () => {
+    await approve()
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      const hang = (on: string) =>
+        vi.fn((url: string, init: RequestInit) =>
+          url === on
+            ? new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error(`aborted ${key}`))))
+            : fetchMock(url, init),
+        ) as unknown as typeof fetch
+      const infoHung = executeIntent(body, deps({ fetch: hang(INFO) }))
+      await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS)
+      expect(await infoHung).toEqual({ ok: false, error: "market_unavailable" })
+      const exchangeHung = executeIntent(body, deps({ fetch: hang(EXCHANGE) }))
+      await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS)
+      expect(await exchangeHung).toEqual({ ok: true, status: "error", error: "exchange_unreachable" })
+      expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "duplicate" })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("refuses when the testnet market is unavailable", async () => {

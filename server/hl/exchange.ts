@@ -225,21 +225,29 @@ export async function signL1(signer: TypedDataSigner, action: L1Action, nonce: n
 export async function postExchange(req: SignedRequest, fetchImpl: typeof fetch): Promise<unknown> {
   assertAllowedAction(req.action)
   assertTestnetSigningContext({ url: EXCHANGE_URL, source: SOURCE, domain: L1_DOMAIN })
-  let res: Response
+  return postJson(EXCHANGE_URL, { action: req.action, nonce: req.nonce, signature: req.signature }, fetchImpl, "exchange_unreachable")
+}
+
+// Every HL call gives up after this long, so a hung host never hangs a request.
+export const FETCH_TIMEOUT_MS = 10_000
+
+// One JSON POST, reply body included, within FETCH_TIMEOUT_MS. Any failure is the fixed code.
+async function postJson(url: string, body: unknown, fetchImpl: typeof fetch, code: string): Promise<unknown> {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), FETCH_TIMEOUT_MS)
   try {
-    res = await fetchImpl(EXCHANGE_URL, {
+    const res = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: req.action, nonce: req.nonce, signature: req.signature }),
+      body: JSON.stringify(body),
+      signal: abort.signal,
     })
-  } catch {
-    throw new HlError("exchange_unreachable")
-  }
-  if (!res.ok) throw new HlError("exchange_unreachable")
-  try {
+    if (!res.ok) throw new Error()
     return await res.json()
   } catch {
-    throw new HlError("exchange_unreachable")
+    throw new HlError(code)
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -259,17 +267,7 @@ export async function perpMarket(coin: string, fetchImpl: typeof fetch): Promise
 }
 
 export async function info(body: Record<string, unknown>, fetchImpl: typeof fetch): Promise<unknown> {
-  try {
-    const res = await fetchImpl(INFO_URL, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) throw new Error()
-    return await res.json()
-  } catch {
-    throw new HlError("market_unavailable")
-  }
+  return postJson(INFO_URL, body, fetchImpl, "market_unavailable")
 }
 
 export type OrderOutcome =
