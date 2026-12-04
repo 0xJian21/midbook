@@ -15,7 +15,7 @@ The Hedge groups table shows three groups:
 Only drifted groups have a Draft button (ETH and SOL; HYPE has none). Checked in the UI.
 
 ## 2. Explain (about 20 s)
-Click Explain on a group (for example HYPE). It shows "What's off" and "Why it matters" text. With no `OPENROUTER_API_KEY` this is the rule-based explanation, which is all the demo needs. With a key set, the dev server's `/api/explain` calls the LLM instead; do not make the demo depend on that. Checked in the UI without a key.
+Each group row has an Explain icon (including the hedged HYPE row). Click it on HYPE. The panel is titled "Explain: HYPE" and has "What's off", "Why it matters" and "Safe to ignore". With no `OPENROUTER_API_KEY` the footer is "Rule-based explanation · Demo data", which is all the demo needs. With a key set, the dev server's `/api/explain` can call the LLM instead; do not make the demo depend on that. Checked in the UI without a key.
 
 ## 3. A draft over the cap is denied (about 30 s)
 Click Draft on ETH.
@@ -37,19 +37,19 @@ Checked in the UI.
 ## 5. The audit log on HashScan (about 20 s)
 The Audit log panel below the groups lists events from the Hedera testnet topic `0.0.11719294` (from `hcs.config.json`). Every HashScan link goes to the topic page, https://hashscan.io/testnet/topic/0.0.11719294. Per-message HashScan pages 404 on testnet, so entries show their sequence number instead.
 
-Each draft, denial, approval and rejection should post one event (Drafted, Denied, Approved, Rejected) through `POST /api/audit`. This needs the dev server and the Hedera operator env (`HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`; see `.env.example`).
+Each draft, denial, approval and rejection should post one event (Drafted, Denied, Approved, Rejected) through `POST /api/audit`. That needs the dev server and the Hedera operator env (`HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`; names only, see `.env.example`).
 
-Status when checked: **posting was not working in my run**, because no operator env was set (I did not set or read any secret). `POST /api/audit` answered 503, and the panel showed "The last event could not be recorded on Hedera. The console keeps working." The panel's list itself loaded from the topic and showed six earlier events (sequence numbers 1 to 6) from previous runs, each with a "HashScan topic" link; those are not from this walkthrough. So the read side and the HashScan links are checked, and live posting is only covered by the Playwright test `e2e/audit-events.spec.ts`. Before presenting this step, run it once with the operator env set and confirm new events appear.
+**Checked without operator env:** `GET /api/audit` still loads the topic from the public mirror, and every HashScan link is the topic page. **Without operator env, posting does not work:** `POST /api/audit` returns 503 (`not_configured`) and the panel shows "The last event could not be recorded on Hedera. The console keeps working." Before presenting this step, run it once with the operator env set and confirm new events appear on the topic (and on HashScan). Existing sequence numbers on the topic are from earlier runs, not from this script.
 
 ## 6. Telegram alert with Approve (about 30 s)
 Start `pnpm bot` with `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` and `TELEGRAM_DEMO_ALERT=1` (exactly `1`; names only here, values in your local `.env`). On startup the bot sends the owner one "Demo data" drift draft for the demo SOL group, with Approve and Reject buttons. Approve and Reject only record the decision in that bot process (M4 `decideAndEmit`); nothing is sent to the exchange. Only the owner chat is accepted.
 
-**Not live-checked.** I did not start the bot or send any Telegram message (no token). This is described from `server/telegram/run.ts` and `bot.ts`, and covered by the unit tests in `server/telegram/`.
+**Not live-checked.** No bot was started and no Telegram message was sent (that needs a token). This step is described from `server/telegram/run.ts` and `bot.ts`, and is covered by the unit tests in `server/telegram/`.
 
 **In progress, not on main:** `server/telegram/run.ts` does not pass `onEvent` to `createBot`, so a Telegram Approve or Reject is not posted to `/api/audit` and does not appear in the console's audit log. Re-confirmed in the code. Wiring it is in a separate, parallel PR. Do not show the Telegram decision appearing in the console audit log.
 
 ## 7. The snapshot (about 20 s)
-On the same demo view, the Snapshot card shows net PnL (funding minus fees) with a "Demo data" chip: +$76.21 (funding +$88.01, fees −$11.80), a Cumulative/Daily chart, and 7D, 30D and All range toggles. The demo view makes no Hyperliquid info API calls (`e2e/data-source.spec.ts` asserts this). Checked in the UI.
+On the same demo view, the Snapshot card shows net PnL (funding minus fees) with a "Demo data" chip. The default range is 30D: +$76.21 (funding +$88.01, fees −$11.80). There is a Cumulative/Daily chart and 7D, 30D and All range toggles (All will show a larger total). The demo view makes no Hyperliquid info API calls (`e2e/data-source.spec.ts` asserts this). Checked in the UI.
 
 ## Not part of the demo
 Live execution (M7), the MCP/x402 API, Uniswap quotes and ENS are planned, not built. Do not present them as working.

@@ -20,7 +20,7 @@ What Midbook does with keys today, what the M7 plan is, and what that does and d
 ## What this protects
 - No standing trade key means there is no long-lived key for Midbook to leak or misuse between moves.
 - An agent key cannot withdraw or send funds to another address.
-- M6 caps ($500 per order, $2,000 per day) and the venue/market allowlist fail closed, and anything over a cap waits for a human.
+- M6 caps ($500 per order, $2,000 per day) and the venue/market allowlist fail closed. Anything over a cap or outside the allowlist is not drafted for approval (no Approve button).
 - The audit log on Hedera testnet is a record of drafts and decisions.
 
 ## What this does not protect
