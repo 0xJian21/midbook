@@ -5,6 +5,7 @@ import {
   apr,
   buildHistory,
   capitalOf,
+  chartData,
   collectFunding,
   cumulative,
   dailyPoints,
@@ -300,5 +301,24 @@ describe("yTicks", () => {
   })
   it("handles all zeros", () => {
     expect(yTicks([0, 0])).toEqual([0])
+  })
+})
+
+describe("chartData", () => {
+  const h = hist({
+    funding: [{ time: at(12, 1), coin: "ETH", usd: 10 }, { time: at(12, 2), coin: "ETH", usd: 10 }],
+    fees: [{ time: at(12, 2), coin: "ETH", usd: 4 }],
+    lastDay: at(12, 2, 0),
+  })
+  const pts = dailyPoints(h, "All")!
+  it("daily in dollars shows fees as a negative part", () => {
+    expect(chartData(pts, "daily", "usd", null).map((d) => [d.value, d.funding, d.fees])).toEqual([[10, 10, 0], [6, 10, -4]])
+  })
+  it("cumulative in dollars is the running total and split", () => {
+    expect(chartData(pts, "cumulative", "usd", null).map((d) => [d.value, d.funding, d.fees])).toEqual([[10, 10, 0], [16, 20, -4]])
+  })
+  it("APR annualises each point over capital with today's capital", () => {
+    expect(chartData(pts, "daily", "apr", 1000)[0].value).toBeCloseTo(365, 6)
+    expect(chartData(pts, "cumulative", "apr", 1000)[1].value).toBeCloseTo((16 / 1000) * (365 / 2) * 100, 6)
   })
 })

@@ -281,3 +281,44 @@ export function yTicks(values: number[]): number[] {
   if (min === 0) return [0, max / 2, max]
   return [min, min / 2, 0]
 }
+
+// ---- Chart data ----
+
+export type Unit = "usd" | "apr"
+export type ChartKind = "cumulative" | "daily"
+export type Datum = { day: number; label: string; days: number; value: number; funding: number; fees: number }
+
+// One chart point per daily (or weekly) point, all in the chosen unit so the axis and tooltip agree.
+// APR uses today's capital for every point. A daily bar is its day annualised; a cumulative point is the
+// running total annualised over the days elapsed so far.
+export function chartData(points: DayPoint[], kind: ChartKind, unit: Unit, capital: number | null): Datum[] {
+  const conv = (v: number, days: number) => (unit === "usd" ? v : (apr(v, days, capital) ?? 0))
+  if (kind === "daily") {
+    return points.map((p) => ({
+      day: p.day,
+      label: dayLabel(p.day),
+      days: p.days,
+      value: conv(p.net, p.days),
+      funding: conv(p.funding, p.days),
+      fees: conv(0 - p.fees, p.days),
+    }))
+  }
+  let net = 0
+  let funding = 0
+  let fees = 0
+  let elapsed = 0
+  return points.map((p) => {
+    net += p.net
+    funding += p.funding
+    fees += p.fees
+    elapsed += p.days
+    return {
+      day: p.day,
+      label: dayLabel(p.day),
+      days: elapsed,
+      value: conv(net, elapsed),
+      funding: conv(funding, elapsed),
+      fees: conv(0 - fees, elapsed),
+    }
+  })
+}

@@ -82,6 +82,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/format.ts, src/lib/format.test.ts | Claude Code | M1c: snapUsd and snapPct (real minus sign, no sign on zero) for the Snapshot. |
 | src/lib/strategy.ts, src/lib/strategy.test.ts | Claude Code | M1c: Healthy/Drifting/Breached/unknown mapping on the hedge.ts thresholds, and leg text. |
 | src/lib/hyperliquid.ts, src/lib/hyperliquid.test.ts | Claude Code | M1c: fetchHistory (userFunding paged, userFills, spotMeta only when needed); portfolio and borrowLendUserState are not called. |
+| src/lib/demo.ts, src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c: invented deterministic 90-day demo history (labelled Demo data); chartData converts series to $ or APR. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
