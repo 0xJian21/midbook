@@ -151,3 +151,7 @@ See `docs/prompts/m3c.md` for the full prompt.
 ### M1b multi-address watchlist (Claude Code)
 
 See `docs/prompts/m1b.md` for the full prompt.
+
+### M1b review (Claude Code)
+
+See `docs/prompts/m1b-review.md` for the full prompt.
