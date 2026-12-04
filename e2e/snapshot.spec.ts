@@ -186,7 +186,7 @@ test("390px: one column, no sidebar, toggles on one row, 120px chart, labels eve
   await expect(net(page)).toHaveText("+$38.60")
   const main = await page.locator("main").boundingBox()
   expect(main!.width).toBeGreaterThanOrEqual(340)
-  await expect(page.getByText("Sidebar")).toBeHidden()
+  await expect(page.getByRole("link", { name: "Midbook home" })).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
   const type = await page.getByRole("group", { name: "Chart type" }).boundingBox()
@@ -211,7 +211,7 @@ test("390px: one column, no sidebar, toggles on one row, 120px chart, labels eve
 test("1440px: 160px chart, chart type left, range and unit toggles on one row on the right", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, ONE)
-  await expect(page.getByText("Sidebar")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Midbook home" })).toBeVisible()
   const chart = await page.getByTestId("chart-cumulative").boundingBox()
   expect(chart!.height).toBe(160)
   const type = await page.getByRole("group", { name: "Chart type" }).boundingBox()

@@ -36,7 +36,7 @@ Checked in the UI.
 
 ## 4b. Execute on testnet (about 30 s, optional, needs Jian's OK for the run)
 Needs `pnpm dev:testnet` (loads `.env`: the Hedera operator env and `HL_TESTNET_AGENT_KEY`; names only). The server only executes an approval it recorded itself, so state and approve the intent in the same server session, with the Hedera post succeeding.
-- Before step 4, type `15` into "Testnet order size (USD, optional)" under the Hedge groups table, so the SOL intent is about $15, not $300. M6 still checks it, and the field is on every build (dev server and `pnpm start`), so a deploy with the demo signer can show this step too.
+- Before step 4, type `15` into "Testnet order size (USD)" (placeholder "full drift") under the Hedge groups table, so the SOL intent is about $15, not $300. M6 still checks it, and the field is on every build (dev server and `pnpm start`), so a deploy with the demo signer can show this step too.
 - After Approve, the card shows the label "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." and an "Execute on testnet" button.
 - Click it, read the confirm line ("Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $15.00?"), then Confirm. The card shows the fill ("Filled … SOL at … on testnet, order …") or the refusal in words, and the audit log shows "Executed on testnet".
 - Clicking again on the same intent is refused ("already been executed"). Close the position afterwards with `pnpm hl:close --coin SOL`.

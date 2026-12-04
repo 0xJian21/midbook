@@ -26,7 +26,7 @@ describe("browser bundle", () => {
     // Sanity: this is the bundle with the execute step in it.
     expect(text).toContain("Execute on testnet")
     // The order size control ships in production too, so a deploy with the signer can state a small intent.
-    expect(text).toContain("Testnet order size (USD, optional)")
+    expect(text).toContain("Testnet order size (USD)")
     expect(text).not.toContain(FAKE_KEY.slice(2))
     for (const banned of [
       /HL_TESTNET_/,

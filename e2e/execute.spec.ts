@@ -131,7 +131,7 @@ test("a denied or rejected intent never shows Execute", async ({ page }) => {
 test("the testnet order size states a small intent that M6 still checks", async ({ page }) => {
   await mockAuditPosting(page)
   await page.goto("/app?demo=1")
-  await expect(page.getByText("Testnet order size (USD, optional)")).toBeVisible()
+  await expect(page.getByText("Testnet order size (USD)")).toBeVisible()
   await page.getByTestId("intent-notional").fill("15")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-summary-SOL")).toContainText("Sell 0.15 SOL perp, about $15.00")
