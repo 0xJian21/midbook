@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { request, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
@@ -138,6 +138,32 @@ describe("static", () => {
       expect(r.headers["content-type"]).toContain("application/json")
       expect(json(r)).toEqual({ error: "Not found." })
     }
+  })
+
+  it("gives every spelling of an unmounted /api path a JSON 404, never the SPA page", async () => {
+    await start()
+    for (const url of ["/API/audit", "/Api/explain", "/api%2Faudit", "/%61pi/audit", "/%41PI"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.headers["content-type"], url).toContain("application/json")
+      expect(r.body, url).not.toContain("midbook")
+    }
+  })
+
+  it("does not serve dotfiles or symlinks that point outside dist", async () => {
+    const outside = mkdtempSync(path.join(tmpdir(), "midbook-outside-"))
+    writeFileSync(path.join(outside, "secret.txt"), "FAKE_SECRET=1")
+    symlinkSync(path.join(outside, "secret.txt"), path.join(dist, "assets", "leak.txt"))
+    writeFileSync(path.join(dist, ".env"), "FAKE_DOTENV=1")
+    mkdirSync(path.join(dist, ".git"), { recursive: true })
+    writeFileSync(path.join(dist, ".git", "config"), "FAKE_GIT=1")
+    await start()
+    for (const url of ["/assets/leak.txt", "/.env", "/.git/config", "/%2eenv", "/assets/.hidden"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.body, url).not.toContain("FAKE_")
+    }
+    rmSync(outside, { recursive: true, force: true })
   })
 
   it("never leaks files outside dist", async () => {

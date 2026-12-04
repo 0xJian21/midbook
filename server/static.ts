@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises"
+import { readFile, realpath, stat } from "node:fs/promises"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import path from "node:path"
 
@@ -39,6 +39,7 @@ const text = (res: ServerResponse, status: number, message: string, extra?: Reco
 // a 404, anything else falls back to index.html.
 export function createStaticHandler(distDir: string) {
   const root = path.resolve(distDir)
+  const realRoot = realpath(root)
 
   return async function handleStatic(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") return text(res, 405, "Method not allowed", { Allow: "GET, HEAD" })
@@ -55,6 +56,8 @@ export function createStaticHandler(distDir: string) {
       return text(res, 400, "Bad request")
     }
 
+    if (decoded.split("/").some((seg) => seg.startsWith("."))) return text(res, 404, "Not found")
+
     let file = path.join(root, decoded)
     if (file !== root && !file.startsWith(root + path.sep)) return text(res, 400, "Bad request")
 
@@ -67,6 +70,11 @@ export function createStaticHandler(distDir: string) {
       if (path.extname(decoded)) return text(res, 404, "Not found")
       file = path.join(root, "index.html")
     }
+
+    // A symlink inside dist must not lead outside it.
+    const real = await realpath(file)
+    const rr = await realRoot
+    if (real !== rr && !real.startsWith(rr + path.sep)) return text(res, 404, "Not found")
 
     const ext = path.extname(file).toLowerCase()
     const cache = decoded.startsWith("/assets/") && file !== path.join(root, "index.html")
