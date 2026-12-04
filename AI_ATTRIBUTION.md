@@ -470,6 +470,7 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `server/hl/exchange.ts`, `server/hl/exchange.test.ts`, `scripts/hl-testnet-close.ts`, `scripts/hl-testnet-close.test.ts` | Claude Code | M7 interrogate fix: a sell's worst-case notional is bounded by the mid (an IOC sell can fill above its limit), in execute and the close script; the worst case is rounded to 6 decimals so float noise never refuses an exact fit. |
 | `server/hl/exchange.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: every Hyperliquid info and exchange call (reply body included) gives up after 10 s with its fixed code, so a hung host never hangs `/api/execute`; a posted order stays spent. |
 | `docs/prompts/m7-merge-prod.md` | Talos (Grok Bot) | Claude Code prompt for merging main (production API server, M9, M10) into M7 and mounting `/api/execute` on the production server. |
+| `package.json`, `pnpm-lock.yaml`, `.env.example`, `README.md`, `server/hcs/vite-plugin.ts`, `server/api/audit-route.ts`, `src/DraftCard.tsx`, `src/lib/policy/policy.ts`, `server/prod.test.ts`, `server/execute/execute.test.ts`, `e2e/execute.spec.ts` | Claude Code | M7 merge of main (production API server, M9, M10): conflict resolutions keeping both sides; the shared POST guards (`guardedJson`, `adaptNode`, `sendReply`) moved into `server/api/audit-route.ts`; tests updated for main's refusal to record an approval M6 denies and its hidden decision buttons on denied intents. |
 
 ### Production API server (Claude Code)
 
