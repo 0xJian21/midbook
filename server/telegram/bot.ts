@@ -16,6 +16,9 @@ export type BotDeps = {
   ownerChatId: string
   api: TelegramApi
   loadPortfolio: (address: string) => Promise<Portfolio>
+  // M10, optional and display only: a verified ENS name for an address, and the agent's own ENS name. Null when none; must not throw.
+  resolveName?: (address: string) => Promise<string | null>
+  agentName?: () => Promise<string | null>
   now: () => number
   log: (line: string) => void
   // Hook for the audit log (M8): called on drafted, approved and rejected.
@@ -27,10 +30,11 @@ export type BotDeps = {
 // Drafts live in memory only. The oldest are dropped past this many.
 const MAX_DRAFTS = 50
 
-const HELP = [
-  "Midbook is read-only. Nothing is ever sent to the exchange.",
-  "/status <address>: hedge groups, drift, funding and liquidation distance for a Hyperliquid address.",
-].join("\n")
+const help = (agent: string | null) =>
+  [
+    `${agent ? `Midbook (${agent})` : "Midbook"} is read-only. Nothing is ever sent to the exchange.`,
+    "/status <address>: hedge groups, drift, funding and liquidation distance for a Hyperliquid address.",
+  ].join("\n")
 
 const USAGE = "Usage: /status 0x… (a 42-character Hyperliquid address)."
 const READ_FAILED = "Couldn't read Hyperliquid, nothing changed."
@@ -85,14 +89,14 @@ export function createBot(deps: BotDeps) {
         return api.sendMessage(chatId, READ_FAILED)
       }
       // Sequential, so a failed later chunk throws to the caller instead of looking like a full reply.
-      for (const chunk of chunkText(formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets)))) {
+      for (const chunk of chunkText(formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets), (await deps.resolveName?.(arg)) ?? null))) {
         await api.sendMessage(chatId, chunk)
       }
       log("Answered /status")
       return
     }
     // /start and anything else: message text is data, never instructions.
-    return api.sendMessage(chatId, HELP)
+    return api.sendMessage(chatId, help((await deps.agentName?.()) ?? null))
   }
 
   // Approving or rejecting only records the decision (reusing the M4 rules). Nothing is executed.
@@ -148,11 +152,10 @@ export function createBot(deps: BotDeps) {
       drafts.delete(evicted)
       demoIds.delete(evicted)
     }
-    // A denied draft can only be dismissed, never approved.
-    const buttons = stored.decision.kind === "allow"
-      ? [{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]
-      : [{ text: "Dismiss", callback_data: `r:${id}` }]
-    const keyboard: InlineKeyboard = [buttons]
+    // M6 already decided a denied draft: no buttons at all. The callback handler refuses it too.
+    const keyboard: InlineKeyboard | undefined = stored.decision.kind === "allow"
+      ? [[{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]]
+      : undefined
     const note = stored.decision.kind === "allow" ? "\nApproving only records your decision. Nothing is sent to the exchange." : ""
     let messageId: number
     try {

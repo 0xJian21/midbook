@@ -69,6 +69,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: keep the model-B docs neutral on the signing mechanism (approve each move; no standing trade key; mechanism TBD after the chainId-1337 spike). |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: record Jian's option C decision (per-move one-time key via approveAgent, option B as fallback after the chainId-1337 spike). |
 | docs/SPEC.md, docs/PLAN.md | Cursor agent | Follow-up: accuracy wording — one-time is Midbook-enforced; impossible-by-construction is the action builder; agent keys can't withdraw or send to another address, and Midbook never builds vault/sub-account transfers. |
+| src/lib/audit/draftEvents.ts, server/hcs/service.ts, src/lib/audit/postEvent.ts, server/telegram/auditHook.ts and their tests | Cursor agent | Server-side rule: an approved or rejected audit record is accepted only for an intent M6 allowed (venue, market and per-order cap re-run from the event). Also src/DraftCard.tsx, src/lib/draft.ts, server/telegram/bot.ts and e2e specs: a denied intent shows no decision buttons in the web UI or Telegram, and `decide` and the callback handler refuse both actions for it. |
+| docs/screenshots/denied-card-{before,after}.png | Cursor agent | Denied intent card before and after removing the Reject button. |
 | docs/prompts/m12-landing-iris.md | Claude Code | M12 part 2 (Iris design calls and Atlas follow-ups) prompt, condensed verbatim. |
 | src/index.css, package.json, pnpm-lock.yaml | Claude Code | M12 part 2: brand accent #6E8BFF as `--color-accent`; shadcn's gray hover surface renamed to `--color-surface-accent` (no component used `bg-accent`, so nothing changed visually); status tokens; focus ring uses the accent; `@fontsource/inter` 700 for the wordmark. |
 | src/Logo.tsx | Claude Code | M12 part 2: inline SVG mark (gradient half-dome, eyes, level line with ticks) drawn from scratch plus the Inter 700 wordmark. |
@@ -190,6 +192,21 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/HedgeGroups.tsx, src/DraftCard.tsx, src/AuditLog.tsx, src/Landing.tsx, src/lib/draft.ts, src/lib/draft.test.ts, e2e/draft.spec.ts, e2e/layout.spec.ts, e2e/audit.spec.ts, e2e/audit-events.spec.ts, docs/screenshots/m4-*.png | Claude Code | User-visible draft labels renamed to intent (State intent, Intent stated, Intent: ETH); old draft_event codes still render; wire formats unchanged. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts, server/telegram/api.test.ts | Claude Code | Telegram user-visible 'Draft:' / 'Draft expired' renamed to Intent; callback_data unchanged. |
 | README.md, docs/DEMO_SCRIPT.md, docs/KEYS.md, docs/DEPLOY.md, docs/SPEC.md, docs/PLAN.md, .env.example | Claude Code | User-facing docs use intent wording; HCS event codes and milestone ids kept. |
+| docs/prompts/m9-uniswap.md | Claude Code | M9 Uniswap quotes prompt, verbatim (quote-only, keyless QuoterV2, shown on the intent card). |
+| server/quote/quote.ts, server/quote/quote.test.ts, server/quote/vite-plugin.ts | Claude Code | M9 read-only Uniswap v3 QuoterV2 price check (raw eth_call over a keyless RPC, no swap); dev-server GET /api/quote; mocked-RPC tests. |
+| server/eth.ts | Claude Code | M10: the shared keyless Ethereum RPC transport (default URL, eth_call), extracted from the M9 quote so quote and ENS use one RPC. Quote behaviour unchanged. |
+| server/ens/ens.ts, server/ens/ens.test.ts, server/ens/vite-plugin.ts | Claude Code | M10 read-only ENS identity: Universal Resolver eth_call (reverse, forward check, avatar text record) over the shared keyless RPC; `agentIdentity` helper for M11; dev-server GET /api/ens; mocked-RPC tests. |
+| scripts/ens-smoke.ts | Claude Code | Opt-in live smoke: resolves vitalik.eth's address to its primary name and avatar. Not run by tests. |
+| src/lib/ens.ts, src/lib/ens.test.ts, e2e/ens.spec.ts | Claude Code | M10 client fetch for /api/ens (null on any miss, https avatars only), unit tests, and Playwright spec with a mocked /api/ens. |
+| src/Console.tsx | Claude Code | M10: watchlist rows show the ENS name and a small avatar (short address fallback, full address in title); agent ENS in the header when set. |
+| server/telegram/bot.ts, server/telegram/status.ts, server/telegram/run.ts, server/telegram/bot.test.ts, server/telegram/status.test.ts, server/telegram/guards.test.ts | Claude Code | M10: /status shows the verified ENS name (full address kept when none), /start names the agent's ENS when set; injected resolvers, run.ts wires the read-only ENS resolve; guard allows run.ts only. |
+| README.md, docs/PLAN.md, .env.example, package.json, pnpm-lock.yaml | Claude Code | M10 docs: ENS identity paragraph and status line, `MIDBOOK_AGENT_ENS` name in `.env.example`, `ens:smoke` script, `@noble/hashes` (keccak for namehash; read-only, no keys). |
+| scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
+| src/lib/quote.ts, src/lib/quote.test.ts, e2e/quote.spec.ts | Claude Code | M9 client fetch/mapping for the quote, unit tests, and Playwright spec with a mocked /api/quote. |
+| src/DraftCard.tsx, docs/screenshots/m4-*.png | Claude Code | M9: small labelled quote block on the intent card; M4 card shots refreshed because the card copy changed. |
+| docs/prompts/m10-ens.md | Claude Code | M10 ENS identity prompt, verbatim (read-only names/avatars, reuse M9 RPC, console and Telegram, MCP deferred). |
+
+| docs/prompts/prod-server.md | Claude Code | Production API server prompt, verbatim (shared handler modules, node:http server, tests, docs). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -398,6 +415,14 @@ See `docs/prompts/polish-labels-scroll.md` for the full prompt.
 ### Rename drafted moves to intents (Claude Code)
 
 See `docs/prompts/rename-intents.md` for the full prompt.
+
+### M9 Uniswap quotes (Claude Code)
+
+See `docs/prompts/m9-uniswap.md` for the full prompt.
+
+### M10 ENS identity (Claude Code)
+
+See `docs/prompts/m10-ens.md` for the full prompt.
 ### Telegram audit hook (Claude Code)
 
 See `docs/prompts/tg-audit-hcs.md` for the full prompt.
@@ -444,3 +469,22 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `server/execute/execute.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: refuse an intent with a recorded rejection, even if an approval is posted after it. |
 | `server/hl/exchange.ts`, `server/hl/exchange.test.ts`, `scripts/hl-testnet-close.ts`, `scripts/hl-testnet-close.test.ts` | Claude Code | M7 interrogate fix: a sell's worst-case notional is bounded by the mid (an IOC sell can fill above its limit), in execute and the close script; the worst case is rounded to 6 decimals so float noise never refuses an exact fit. |
 | `server/hl/exchange.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: every Hyperliquid info and exchange call (reply body included) gives up after 10 s with its fixed code, so a hung host never hangs `/api/execute`; a posted order stays spent. |
+### Production API server (Claude Code)
+
+See `docs/prompts/prod-server.md` for the full prompt.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `server/api/explain-route.ts`, `server/api/audit-route.ts` | Claude Code | Framework-neutral explain and audit request handlers, extracted from the Vite plugins and shared with the production server. |
+| `server/api/audit-route.test.ts` | Claude Code | The audit handler tests, moved from `server/hcs/vite-plugin.test.ts` with import-path edits only. |
+| `server/vite-plugin.ts`, `server/hcs/vite-plugin.ts` | Claude Code | Reduced to thin Vite mounts of the shared route modules. |
+| `server/static.ts`, `server/prod-server.ts`, `server/prod.ts` | Claude Code | Production Node server: static `dist/` with SPA fallback, `/api/explain` and `/api/audit` through the shared route modules. `pnpm start` runs `server/prod.ts`. |
+| `server/prod.test.ts` | Claude Code | Real-HTTP tests of the production server with fake fetch, env and HCS client (no network). |
+| `e2e/prod-server.spec.ts` | Claude Code | Playwright smoke of `pnpm start` on its own port: landing, `/app?demo=1` via SPA fallback, offline `GET /api/audit`. |
+| `README.md`, `CLAUDE.md`, `.env.example`, `docs/DEPLOY.md`, `docs/PLAN.md` | Claude Code | Production server run command, env names and deploy plan updates. |
+| `server/explain-guard.ts`, `server/api/explain-route.ts`, `server/prod-server.ts`, `server/explain-guard.test.ts`, `server/prod.test.ts`, `README.md`, `CLAUDE.md`, `.env.example`, `docs/DEPLOY.md` | Claude Code | `MIDBOOK_TRUST_PROXY` (default off): `clientIp` ignores `X-Forwarded-For` unless the flag is `1`, then uses only the rightmost hop. Tests and docs updated. |
+
+### MIDBOOK_TRUST_PROXY (Claude Code)
+
+See `docs/prompts/trust-proxy.md` for the full prompt.
+

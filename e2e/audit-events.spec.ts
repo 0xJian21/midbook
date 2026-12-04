@@ -29,10 +29,9 @@ test("draft events are posted once each and shown with their sequence numbers", 
   await row(103, "Denied", "ETH sell $9,000.00 (over the $500 per-order cap)")
   expect(kinds(posts)).toEqual(["drafted", "approved", "denied"])
 
-  // Rejecting the denied draft is its own event.
-  await page.getByTestId("draft-reject-ETH").click()
-  await row(104, "Rejected", "ETH sell $9,000.00 (over the $500 per-order cap)")
-  expect(kinds(posts)).toEqual(["drafted", "approved", "denied", "rejected"])
+  // A denied intent has no decision buttons, so nothing more can be posted for it.
+  await expect(page.getByTestId("draft-reject-ETH")).toHaveCount(0)
+  await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
   await expect(page.getByTestId("audit-post-failed")).toHaveCount(0)
 
   // The panel shows labels, not the on-chain codes, and no "Draft event" or "Intent" type tag.
@@ -49,7 +48,7 @@ test("draft events are posted once each and shown with their sequence numbers", 
     expect(String(p.reason)).toMatch(/^[a-z_]+$/)
     expect(JSON.stringify(p)).not.toMatch(/won't|Over the|Allowed by/)
   }
-  expect(new Set(posts.map((p) => p.eventId)).size).toBe(4)
+  expect(new Set(posts.map((p) => p.eventId)).size).toBe(3)
 })
 
 test("drafting then rejecting an allowed draft posts drafted and rejected", async ({ page }) => {
@@ -70,16 +69,14 @@ test("reloading with stored decisions posts nothing and keeps the cards", async 
   await page.getByTestId("draft-btn-SOL").click()
   await page.getByTestId("draft-approve-SOL").click()
   await page.getByTestId("draft-btn-ETH").click()
-  await page.getByTestId("draft-reject-ETH").click()
-  await expect(page.getByTestId("audit-event-104")).toBeVisible()
-  expect(posts).toHaveLength(4)
+  await expect(page.getByTestId("audit-event-103")).toBeVisible()
+  expect(posts).toHaveLength(3)
 
   await page.reload()
   await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
-  await expect(page.getByTestId("draft-status-ETH")).toHaveText("Rejected")
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible()
   await page.waitForTimeout(500)
-  expect(posts).toHaveLength(4)
+  expect(posts).toHaveLength(3)
 })
 
 test("a failed post shows a small line and does not break the console", async ({ page }) => {

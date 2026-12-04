@@ -1,5 +1,6 @@
 import { AuditError, serializeAuditEvent, validateEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
 import type { AuditResponse, HcsClient } from "../../src/lib/audit/client.ts"
+import { isRecordableDraftEvent } from "../../src/lib/audit/draftEvents.ts"
 import { HcsConfigError } from "./config.ts"
 import { fetchTopicMessages } from "./mirror.ts"
 
@@ -80,6 +81,11 @@ export function createAuditService(deps: {
           return { ok: false, error: e.code === "too_large" ? "message_too_large" : "invalid_event" }
         }
         throw e
+      }
+
+      // Server-side rule: no approved or rejected record for an intent M6 denied, whatever the caller says.
+      if (valid.type === "draft_event" && !isRecordableDraftEvent(valid, now.getTime())) {
+        return { ok: false, error: "invalid_event" }
       }
 
       // Draft events are posted once per eventId (per process). Concurrent callers share one submit.

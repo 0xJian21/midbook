@@ -1,7 +1,7 @@
 // Pure policy checks. Nothing here executes orders, reads the clock or does I/O.
 // Every public function returns a typed decision and never throws on bad input.
 import { formatUsd } from "../hedge.ts"
-import type { PolicyConfig } from "./config"
+import type { PolicyConfig } from "./config.ts"
 import { asksForSecret } from "./screen.ts"
 
 export type DenyReason =

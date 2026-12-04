@@ -121,8 +121,8 @@ test("a denied or rejected intent never shows Execute", async ({ page }) => {
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Intent stated")
   await expect(page.getByTestId("exec-btn-ETH")).toHaveCount(0)
-  await page.getByTestId("draft-reject-ETH").click()
-  await expect(page.getByTestId("exec-btn-ETH")).toHaveCount(0)
+  // An M6-denied intent gets no decision buttons at all.
+  await expect(page.getByTestId("draft-reject-ETH")).toHaveCount(0)
   await page.getByTestId("draft-btn-SOL").click()
   await page.getByTestId("draft-reject-SOL").click()
   await expect(page.getByTestId("exec-btn-SOL")).toHaveCount(0)

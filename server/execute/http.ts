@@ -1,7 +1,7 @@
 // POST /api/execute: the same guards as POST /api/audit (same origin, JSON, at most 4 KB, fixed
 // error codes), then one executeIntent call. Offline (Playwright) never executes.
 import type { ExecuteReply } from "../../src/lib/execute.ts"
-import { fail, guardedJson, type AuditRequest, type Reply } from "../hcs/vite-plugin.ts"
+import { fail, guardedJson, type AuditRequest, type Reply } from "../api/audit-route.ts"
 
 const STATUS: Partial<Record<string, number>> = {
   invalid_request: 400,

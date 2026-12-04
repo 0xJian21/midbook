@@ -1,0 +1,68 @@
+import { createServer, type Server } from "node:http"
+import { handleAuditHttp } from "./api/audit-route.ts"
+import { handleExplainHttp } from "./api/explain-route.ts"
+import { readConfigTopicId, resolveTopicId } from "./hcs/config.ts"
+import { createSdkClient } from "./hcs/sdk-client.ts"
+import { createAuditService, type AuditService } from "./hcs/service.ts"
+import { createStaticHandler } from "./static.ts"
+
+type Env = Record<string, string | undefined>
+
+// Any spelling of /api (case, percent-encoding) that is not a mounted route gets a JSON 404, never
+// the SPA page. The mounted routes above match exactly, like the dev plugins.
+function isApiPath(pathname: string): boolean {
+  let p = pathname
+  try {
+    p = decodeURIComponent(pathname)
+  } catch {
+    return false
+  }
+  p = p.toLowerCase()
+  return p === "/api" || p.startsWith("/api/")
+}
+
+// Production server: dist/ plus the same /api/explain and /api/audit modules the Vite plugins mount.
+// `env` is read per request for explain and once here for the audit service, like the plugins.
+// X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop (see clientIp).
+export function createProdServer(opts: {
+  distDir: string
+  env: Env
+  auditService?: AuditService
+  fetch?: typeof globalThis.fetch
+  now?: () => Date
+}): Server {
+  const { distDir, env } = opts
+  const fetchFn = opts.fetch ?? fetch
+  const now = opts.now ?? (() => new Date())
+  const offline = env.MIDBOOK_AUDIT_OFFLINE === "1"
+  const audit =
+    opts.auditService ??
+    createAuditService({
+      client: createSdkClient(env),
+      fetch: fetchFn,
+      getTopicId: () => (offline ? null : resolveTopicId(env, readConfigTopicId())),
+      now,
+    })
+  const serveStatic = createStaticHandler(distDir)
+
+  return createServer(async (req, res) => {
+    try {
+      const pathname = (req.url ?? "").split(/[?#]/)[0]
+      if (pathname === "/api/explain") {
+        return await handleExplainHttp(req, res, { getEnv: () => env, fetch: fetchFn, now: () => now().getTime() })
+      }
+      if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
+      if (isApiPath(pathname)) {
+        res.writeHead(404, { "Content-Type": "application/json" })
+        return res.end(JSON.stringify({ error: "Not found." }))
+      }
+      await serveStatic(req, res)
+    } catch (e) {
+      console.error(`request error: ${e instanceof Error ? e.name : "unknown"}`)
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json" })
+        res.end(JSON.stringify({ error: "Internal error." }))
+      } else res.destroy()
+    }
+  })
+}

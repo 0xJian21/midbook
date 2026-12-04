@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { ExecuteReply } from "../../src/lib/execute.ts"
-import type { AuditRequest } from "../hcs/vite-plugin.ts"
+import type { AuditRequest } from "../api/audit-route.ts"
 import { handleExecute } from "./http.ts"
 
 const ok = { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" }

@@ -1,10 +1,11 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DATA_SOURCE_LABEL, type DataSource } from "@/lib/demo"
 import { describeDraft, ruleLine, type Draft, type DraftStatus } from "@/lib/draft"
 import { pct, size } from "@/lib/format"
 import { formatUsd } from "@/lib/hedge"
+import { QUOTE_TITLE, fetchQuote, type QuoteState } from "@/lib/quote"
 
 const STATUS_LABEL: Record<DraftStatus, string> = { drafted: "Intent stated", approved: "Approved", rejected: "Rejected" }
 const STATUS_CLASS: Record<DraftStatus, string> = {
@@ -54,18 +55,17 @@ export function DraftCard({
       <p className={`break-words text-sm ${denied ? "text-destructive" : ""}`} data-testid={`draft-rule-${u}`}>
         {ruleLine(d.decision)}
       </p>
+      <QuoteBlock key={`${u}-${d.size}`} underlying={u} size={d.size} source={source} />
       {d.decidedAt !== undefined && (
         <p className="text-sm text-muted-foreground" data-testid={`draft-decided-at-${u}`}>
           {new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
         </p>
       )}
-      {d.status === "drafted" && (
+      {d.status === "drafted" && !denied && (
         <div className="flex flex-wrap gap-2">
-          {!denied && (
-            <Button size="sm" onClick={onApprove} data-testid={`draft-approve-${u}`}>
-              Approve
-            </Button>
-          )}
+          <Button size="sm" onClick={onApprove} data-testid={`draft-approve-${u}`}>
+            Approve
+          </Button>
           <Button size="sm" variant="outline" onClick={onReject} data-testid={`draft-reject-${u}`}>
             Reject
           </Button>
@@ -86,6 +86,40 @@ function Item({ label, value, testid }: { label: string; value: string; testid?:
       <dd className="break-words font-medium" data-testid={testid}>
         {value}
       </dd>
+    </div>
+  )
+}
+
+// Read-only Uniswap price check for the spot side. A failure only affects this block.
+function QuoteBlock({ underlying: u, size: amount, source }: { underlying: string; size: number; source: DataSource }) {
+  const [state, setState] = useState<QuoteState>({ status: "loading" })
+  useEffect(() => {
+    let live = true
+    fetchQuote(u, amount).then((s) => live && setState(s))
+    return () => {
+      live = false
+    }
+  }, [u, amount])
+
+  let body: string
+  if (state.status === "loading") body = "Checking the spot price..."
+  else if (state.status === "no_pool") body = `No Uniswap pool is configured for ${u}, so there is no spot price check.`
+  else if (state.status === "failed") body = "The Uniswap price check is unavailable right now. The intent is unaffected."
+  else {
+    const q = state.quote
+    body = `Selling ${q.amountIn} ${u} spot is about ${formatUsd(Number(q.amountOutUsdc))} (${formatUsd(q.usdcPerUnit)} per ${u}).`
+  }
+  return (
+    <div className="min-w-0 space-y-1 rounded-md bg-muted/50 p-3 text-sm" data-testid={`draft-quote-${u}`}>
+      <p className="font-medium">{QUOTE_TITLE}</p>
+      <p className="break-words" data-testid={`draft-quote-text-${u}`}>
+        {body}
+      </p>
+      {state.status === "ok" && (
+        <p className="break-words text-muted-foreground" data-testid={`draft-quote-meta-${u}`}>
+          {state.quote.source}, {state.quote.chain}, {state.quote.pool}, {new Date(state.quote.quotedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" })}. A price check only, not an offer to swap.{source === "demo" ? " Live Ethereum price, not from the demo marks." : ""}
+        </p>
+      )}
     </div>
   )
 }

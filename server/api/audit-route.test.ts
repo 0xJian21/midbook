@@ -2,8 +2,8 @@ import type { IncomingMessage } from "node:http"
 import { Readable } from "node:stream"
 import { describe, expect, it, vi } from "vitest"
 import type { AuditEvent } from "../../src/lib/audit/audit.ts"
-import { createAuditService, type AuditService } from "./service.ts"
-import { MAX_BODY_BYTES, handleAudit, handleNodeRequest, type AuditRequest } from "./vite-plugin.ts"
+import { createAuditService, type AuditService } from "../hcs/service.ts"
+import { MAX_BODY_BYTES, handleAudit, handleNodeRequest, type AuditRequest } from "./audit-route.ts"
 
 const draft: AuditEvent = {
   type: "draft_event",

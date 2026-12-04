@@ -14,7 +14,10 @@
     "test:unit": "vitest run",
     "hcs:create-topic": "node --env-file-if-exists=.env scripts/hcs-create-topic.ts",
     "hcs:post": "node --env-file-if-exists=.env scripts/hcs-post.ts",
+    "quote:smoke": "node --env-file-if-exists=.env scripts/quote-smoke.ts",
+    "ens:smoke": "node --env-file-if-exists=.env scripts/ens-smoke.ts",
     "bot": "tsx server/telegram/run.ts",
+    "start": "tsx server/prod.ts",
     "test:live:m7": "playwright test -c playwright.live.config.ts",
     "hl:close": "node --env-file-if-exists=.env --import tsx scripts/hl-testnet-close.ts"
   },
@@ -23,6 +26,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
     "@hashgraph/sdk": "^2.81.0",
+    "@noble/hashes": "^2.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

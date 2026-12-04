@@ -15,9 +15,9 @@ Built and on main: the console, hedge groups, Explain (rule-based, with an optio
 M7 (branch `m7-execute`): an approved, M6-allowed intent can be executed as one order on Hyperliquid **testnet only**, after a second Confirm step. The signer is a demo fallback, labelled in the UI: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Mainnet is hard-blocked in code.
 
 ## Telegram bot
-`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons. Approving only records the decision; nothing is sent to the exchange.
+`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision; nothing is sent to the exchange.
 
-Telegram never executes. Planned, not shipped: the MCP/x402 API, Uniswap quotes, and ENS identity. See [docs/PLAN.md](docs/PLAN.md).
+Telegram never executes. Planned, not shipped: the MCP/x402 API. See [docs/PLAN.md](docs/PLAN.md).
 
 Try it without an address: open `/app?demo=1` (all figures are invented and labelled "Demo data"). A walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
@@ -44,18 +44,26 @@ pnpm bot        # Telegram bot (needs TELEGRAM_BOT_TOKEN)
 pnpm hl:close --coin SOL  # M7: one reduce-only IOC closing the testnet position in SOL
 pnpm test:live:m7         # M7 live proof: places one real ~$15 testnet order (operator only, not in pnpm test or CI)
 ```
+Production: `pnpm build`, then `pnpm start` (see below).
 Checks: `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit` (Vitest), `pnpm test` (Vitest, then Playwright).
 
 Environment variables are listed by name only in [.env.example](.env.example). Values live in a local, gitignored `.env` and are never committed.
 
 ### `/api/explain`, `/api/audit` and `/api/execute`
-They are Vite middleware only, for now, not a production server. `/api/explain` is mounted on the Vite dev and preview servers; `/api/audit` and `/api/execute` are mounted on the Vite dev server only (not preview). M7 signing runs in the Vite dev middleware only until the production API server PR lands.
-- `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
-- `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. POST needs the Hedera operator env (see `.env.example`); without it POST answers 503 and the console shows that the event could not be recorded.
-- `/api/execute` POST has the same guards (same origin, JSON, 4 KB, fixed error codes). It only executes an intent whose approval this same dev server process recorded through `/api/audit`, so it needs the Hedera operator env too; a restart needs a fresh intent. It needs `HL_TESTNET_AGENT_KEY` in the server process env (`pnpm dev:testnet` loads `.env`). With `MIDBOOK_AUDIT_OFFLINE=1` (Playwright) it never executes.
+`pnpm build` then `pnpm start` runs a small `node:http` server (`server/prod.ts`) that serves `dist/` (with a fallback to `index.html` for client routes; unknown `/api/*` paths get a JSON 404) and mounts `/api/explain` and `/api/audit`. The Vite dev server mounts the same modules (`server/api/`), so dev and prod behave the same. Like the dev and preview servers, it is not the place for TLS: put a reverse proxy in front of it (see [docs/DEPLOY.md](docs/DEPLOY.md)). Nothing here is claimed to be deployed.
+- Env: `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server needs a full `pnpm install` (it runs through `tsx`) and refuses to start without `dist/index.html`.
+- `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). The limiter keys on the socket address; set `MIDBOOK_TRUST_PROXY=1` only behind a proxy such as nginx that appends the real client IP, and it then keys on the rightmost `X-Forwarded-For` hop. Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
+- `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. POST needs the Hedera operator env (see `.env.example`); without it (or with `MIDBOOK_AUDIT_OFFLINE=1`) POST answers 503 and the console shows that the event could not be recorded.
+- `/api/execute` (M7, testnet only) is mounted on the Vite dev server only for now, not `pnpm start`. POST has the same guards as the audit POST (same origin, JSON, 4 KB, fixed error codes). It only executes an intent whose approval this same dev server process recorded through `/api/audit`, so it needs the Hedera operator env too; a restart needs a fresh intent. It needs `HL_TESTNET_AGENT_KEY` in the server process env (`pnpm dev:testnet` loads `.env`). With `MIDBOOK_AUDIT_OFFLINE=1` (Playwright) it never executes.
+
+### Uniswap price check (M9, read-only)
+The intent card shows a spot price check from one Uniswap v3 QuoterV2 `eth_call` on Ethereum (ETH via the WETH/USDC 0.05% pool; other underlyings say no pool is configured). It is not a swap: nothing is signed or sent. `/api/quote` is mounted on the Vite dev server only (not preview). The call uses a keyless public RPC by default; `MIDBOOK_ETH_RPC_URL` (name only in `.env.example`) overrides it. Tests mock the endpoint; `pnpm quote:smoke` is an opt-in live check that quotes 1 WETH to USDC once and is never run by `pnpm test`.
+
+### ENS identity (M10, read-only)
+Read-only. Watchlist rows in the console and Telegram `/status` show an address's primary ENS name (and a small avatar in the console) when it resolves and still points back at that address; otherwise they show the short address. Set `MIDBOOK_AGENT_ENS` to show the agent's own ENS name in the console header and Telegram `/start`; unset keeps the "Midbook" label. Resolution is keyless `eth_call`s to the ENS Universal Resolver over the same public Ethereum RPC as the Uniswap quote (`MIDBOOK_ETH_RPC_URL` to override). In the console it is served by the dev-server `/api/ens` route only, not `vite preview`. Only https avatar records are shown. `pnpm ens:smoke` is an opt-in live check (resolves vitalik.eth's address). The MCP API will publish the agent identity through `agentIdentity` when M11 lands.
 
 ### Telegram bot
-`pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons. Approving only records the decision in the bot process; nothing is sent to the exchange.
+`pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision in the bot process; nothing is sent to the exchange.
 
 1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
 2. Run `pnpm bot` with no `TELEGRAM_OWNER_CHAT_ID`, message the bot, and read your chat id from the "Waiting for owner" log line.

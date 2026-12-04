@@ -1,7 +1,7 @@
 // Plain-text group summary for /status. Every number goes through the shared formatters, so
 // Telegram shows the same strings as the console. A missing value is a dash, never a guess.
 import { DATA_SOURCE_LABEL } from "../../src/lib/demo.ts"
-import { dash, pct, signedUsd } from "../../src/lib/format.ts"
+import { dash, pct, shortAddress, signedUsd } from "../../src/lib/format.ts"
 import {
   DRIFT_ALERT_PCT,
   LIQ_DISTANCE_ALERT_PCT,
@@ -31,8 +31,10 @@ function formatGroup(g: HedgeGroup): string {
   ].join("\n")
 }
 
-export function formatStatus(address: string, groups: HedgeGroup[]): string {
-  const head = `Midbook status for ${address}\nData: ${DATA_SOURCE_LABEL.live}`
+// `ensName` is the verified ENS name for the address, when there is one; the address is then shown short beside it.
+export function formatStatus(address: string, groups: HedgeGroup[], ensName: string | null = null): string {
+  const who = ensName ? `${ensName} (${shortAddress(address)})` : address
+  const head = `Midbook status for ${who}\nData: ${DATA_SOURCE_LABEL.live}`
   if (groups.length === 0) return `${head}\n\nNo hedge groups found: no spot balance or perp position.`
   return `${head}\n\n${groups.map(formatGroup).join("\n\n")}`
 }

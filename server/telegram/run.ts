@@ -1,6 +1,8 @@
 // Entry point: `pnpm bot`. Long polling, no webhook, so it needs an always-on Node host.
 // The only file here without unit tests; everything it wires up is tested. One poller at a time (lock held by this process).
 import { ADDRESS_RE, fetchPortfolio } from "../../src/lib/hyperliquid.ts"
+import { agentIdentity, resolveIdentity } from "../ens/ens.ts"
+import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
 import { createTelegramApi } from "./api.ts"
 import { makeTelegramAuditOnEvent } from "./auditHook.ts"
 import { createBot } from "./bot.ts"
@@ -41,6 +43,12 @@ const bot = createBot({
   ownerChatId: process.env.TELEGRAM_OWNER_CHAT_ID ?? "",
   api,
   loadPortfolio: (address) => fetchPortfolio(address, AbortSignal.timeout(15_000)),
+  // Display only, read-only eth_calls over the shared keyless RPC; any miss or failure is null (short address / "Midbook").
+  resolveName: async (address) => {
+    const r = await resolveIdentity(address, { fetch, rpcUrl: process.env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
+    return r.ok ? (r.identity?.name ?? null) : null
+  },
+  agentName: async () => (await agentIdentity(process.env, { fetch })).ens?.name ?? null,
   now: Date.now,
   log,
   ...audit,

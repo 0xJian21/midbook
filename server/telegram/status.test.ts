@@ -44,6 +44,7 @@ describe("formatStatus", () => {
 
   it("says so when there are no groups", () => {
     expect(formatStatus(ADDRESS, [])).toContain("No hedge groups found")
+    expect(formatStatus(ADDRESS, [], "alice.eth")).toContain(`Midbook status for alice.eth (${ADDRESS.slice(0, 6)}…${ADDRESS.slice(-4)})`)
   })
 })
 

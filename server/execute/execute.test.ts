@@ -84,6 +84,13 @@ async function approve(b: ExecuteBody = body, over = {}) {
   expect((await audit.post(approvedEvent(b, over))).ok).toBe(true)
 }
 
+// The audit service refuses to record an approval M6 would deny, so to test executeIntent's own
+// checks behind it, this audit "recorded" such an approval anyway.
+async function forceApproval(b: ExecuteBody, over = {}): Promise<AuditService> {
+  expect(await audit.post(approvedEvent(b, over))).toEqual({ ok: false, error: "invalid_event" })
+  return { ...audit, recorded: async (id) => (id === b.eventId ? approvedEvent(b, over) : null) }
+}
+
 describe("executeIntent: happy path", () => {
   it("places one marketable IOC sell, returns only the outcome and posts one executed event", async () => {
     await approve()
@@ -172,8 +179,8 @@ describe("executeIntent: approval", () => {
   })
 
   it("refuses an approved record that carries a deny decision", async () => {
-    await approve(body, { decision: "deny", reason: "over_order_cap" })
-    expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "not_approved" })
+    const forced = await forceApproval(body, { decision: "deny", reason: "over_order_cap" })
+    expect(await executeIntent(body, deps({ audit: forced }))).toEqual({ ok: false, error: "not_approved" })
   })
 
   it.each([
@@ -191,15 +198,15 @@ describe("executeIntent: approval", () => {
 describe("executeIntent: M6 and caps", () => {
   it("re-runs M6: an off-allowlist market is refused", async () => {
     const doge = { ...body, eventId: "DOGE-1764928800000:approved", underlying: "DOGE", market: "DOGE" }
-    await approve(doge)
-    expect(await executeIntent(doge, deps())).toEqual({ ok: false, error: "policy_denied" })
+    const forced = await forceApproval(doge)
+    expect(await executeIntent(doge, deps({ audit: forced }))).toEqual({ ok: false, error: "policy_denied" })
     expect(exchangeCalls()).toHaveLength(0)
   })
 
   it("re-runs M6: over the per-order cap is refused", async () => {
     const big = { ...body, notionalUsd: 600 }
-    await approve(big)
-    expect(await executeIntent(big, deps())).toEqual({ ok: false, error: "over_order_cap" })
+    const forced = await forceApproval(big)
+    expect(await executeIntent(big, deps({ audit: forced }))).toEqual({ ok: false, error: "over_order_cap" })
   })
 
   it("enforces the per-day cap from the persisted ledger, across a restart", async () => {
