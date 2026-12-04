@@ -143,7 +143,7 @@ function alertSetup(load?: () => Promise<ReturnType<typeof demoPortfolio>>) {
     onEvent: (e) => events.push({ type: e.type, id: e.draft.id }),
   })
   const sent = () => s.tg.of("sendMessage").map((c) => c.body as Sent)
-  const draftFor = (coin: string) => sent().find((m) => m.text.includes("Draft:") && m.text.startsWith(coin))!
+  const draftFor = (coin: string) => sent().find((m) => m.text.includes("Intent:") && m.text.startsWith(coin))!
   return { ...s, bot, events, sent, draftFor, setFetch: (f: typeof fetch) => void (hook = f) }
 }
 
@@ -195,7 +195,7 @@ describe("alerts and drafts", () => {
     const { bot, draftFor } = alertSetup()
     await bot.pollOnce(ADDRESS)
     const m = draftFor("SOL hedge")
-    expect(m.text).toContain("Draft: Sell 3 SOL perp, about $300.00, to cut drift from +2.91% to 0.00%")
+    expect(m.text).toContain("Intent: Sell 3 SOL perp, about $300.00, to cut drift from +2.91% to 0.00%")
     expect(m.text).toContain("Allowed by: within caps ($500 per order, $2,000 per day)")
     expect(m.text).toContain("Nothing is sent to the exchange")
     const buttons = m.reply_markup!.inline_keyboard.flat()
@@ -236,7 +236,7 @@ describe("alerts and drafts", () => {
     const { bot, draftFor, tg, events } = alertSetup()
     await bot.pollOnce(ADDRESS)
     const m = draftFor("ETH hedge")
-    expect(m.text).toContain("Over the per-order cap of $500.00, so Midbook won't draft this for approval.")
+    expect(m.text).toContain("Over the per-order cap of $500.00, so Midbook won't put this intent up for approval.")
     expect(m.text).not.toContain("Approving only records")
     expect(m.text).not.toContain("Nothing is sent to the exchange")
     const buttons = m.reply_markup!.inline_keyboard.flat()
@@ -256,7 +256,7 @@ describe("alerts and drafts", () => {
     await bot.handleUpdate(cb("a:zzzz"))
     await bot.handleUpdate(cb("garbage"))
     await bot.handleUpdate(cb("a:" + "x".repeat(200)))
-    expect(tg.of("answerCallbackQuery").map((c) => c.body.text)).toEqual(["Draft expired", "Draft expired", "Draft expired"])
+    expect(tg.of("answerCallbackQuery").map((c) => c.body.text)).toEqual(["Intent expired", "Intent expired", "Intent expired"])
     expect(events).toEqual([])
     expect(tg.of("editMessageText")).toHaveLength(0)
   })
@@ -300,7 +300,7 @@ describe("alerts and drafts", () => {
     for (let i = 0; i < 30; i++) await bot.pollOnce(addr(i))
     const first = sent()[0].reply_markup!.inline_keyboard[0][0].callback_data
     await bot.handleUpdate(cb(first))
-    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Draft expired")
+    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Intent expired")
   })
 
   it("never puts the token in a log line or a message body; it only appears in request URLs", async () => {
@@ -385,7 +385,7 @@ describe("demo alert", () => {
     expect(chat_id).toBe(OWNER)
     expect(text).toContain("Demo data")
     expect(text).not.toContain("Live")
-    expect(text).toContain("Draft: Sell 3 SOL perp, about $300.00")
+    expect(text).toContain("Intent: Sell 3 SOL perp, about $300.00")
     expect(text).toContain("Allowed by: within caps")
     expect(reply_markup.inline_keyboard.flat().map((b: { text: string }) => b.text)).toEqual(["Approve", "Reject"])
     expect(DEMO_PORTFOLIO.positions.some((p) => p.coin === "SOL")).toBe(true)
