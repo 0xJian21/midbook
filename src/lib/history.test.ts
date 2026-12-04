@@ -572,7 +572,9 @@ describe("xTickLabels", () => {
     expect(three.slice(0, 3)).toEqual(["Dec 1", "Dec 4", "Dec 7"])
     expect(three[three.length - 1]).toBe("Dec 30")
     const seven = xTickLabels(labels, 7)
-    expect(seven).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29", "Dec 30"])
+    // Dec 29 is the day before the end, so it is dropped rather than overlapping Dec 30.
+    expect(seven).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 30"])
+    expect(xTickLabels(labels, 3).slice(-2)).toEqual(["Dec 28", "Dec 30"])
   })
   it("does not repeat the last label when the cadence already lands on it", () => {
     expect(xTickLabels(labels.slice(0, 29), 7)).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29"])

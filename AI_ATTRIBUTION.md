@@ -181,6 +181,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/chart-polish.md | Claude Code | Chart-polish prompt, verbatim (y-tick clearance from $0, final x-axis day, All starts at the earliest event). |
 | src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Claude Code | Chart polish: y-ticks skip a non-zero tick within 15% of the span of $0 (or reading the same as the zero label) with the domain taken from the data, and the x-axis always labels the final day; unit and Playwright tests updated. |
 | src/lib/history.test.ts | Claude Code | Chart polish: tests that All starts on the earliest first event day, for a young account and across aggregated addresses. |
+| src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Grok Bot (by hand, review) | Chart polish review: drop a cadence x-tick that is the day before the last label so they do not overlap, and widen the right chart margin so the final date is not clipped. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

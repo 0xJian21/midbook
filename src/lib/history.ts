@@ -517,10 +517,16 @@ export function yTicks(values: number[], unit: Unit = "usd"): number[] {
 }
 
 // Keeps the cadence of `interval = every - 1` (every `every`th label from the first) and always ends on the last label.
+// If the last cadence tick is the day just before the end, drop it so the two labels do not overlap.
 export function xTickLabels(labels: string[], every: number): string[] {
-  const out = labels.filter((_, i) => i % every === 0)
-  const last = labels[labels.length - 1]
-  return last === undefined || out[out.length - 1] === last ? out : [...out, last]
+  if (labels.length === 0) return []
+  const last = labels.length - 1
+  const idxs = labels.map((_, i) => i).filter((i) => i % every === 0)
+  if (idxs[idxs.length - 1] !== last) {
+    if (idxs[idxs.length - 1] === last - 1) idxs.pop()
+    idxs.push(last)
+  }
+  return idxs.map((i) => labels[i])
 }
 
 // ---- Chart data ----

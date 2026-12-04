@@ -199,9 +199,12 @@ test("390px: one column, no sidebar, toggles on one row, 120px chart, labels eve
   const chart = await page.getByTestId("chart-cumulative").boundingBox()
   expect(chart!.height).toBe(120)
   await button(page, "Daily").click()
-  // Every day is plotted; labels sit on every 7th day (5 for 30 days) and the final day is labelled too.
+  // Every day is plotted; labels sit on every 7th day, and the final day is labelled (Dec 29 is dropped so it does not overlap Dec 30).
   const dates = page.locator('[data-testid="chart-daily"] text').filter({ hasText: /^[A-Z][a-z]{2} \d+$/ })
-  await expect(dates).toHaveText(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29", "Dec 30"])
+  await expect(dates).toHaveText(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 30"])
+  const chartBox = await page.getByTestId("chart-daily").boundingBox()
+  const lastBox = await dates.last().boundingBox()
+  expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(chartBox!.x + chartBox!.width + 1)
   await expect(bars(page)).toHaveCount(28)
 })
 

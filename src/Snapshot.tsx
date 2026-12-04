@@ -117,7 +117,8 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   const every = Math.max(weekly ? (mobile ? 4 : 2) : mobile ? 7 : 3, Math.ceil(data.length / (mobile ? 5 : 10)))
   const common = {
     data,
-    margin: { top: 8, right: 8, bottom: 0, left: 0 },
+    // 28px on the right keeps the last x-axis date (sitting on the last point) from being clipped.
+    margin: { top: 8, right: 28, bottom: 0, left: 0 },
   }
   const axes = (
     <>
