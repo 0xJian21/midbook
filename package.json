@@ -11,10 +11,13 @@
     "test": "vitest run && playwright test",
     "preview": "vite preview",
     "test:unit": "vitest run",
+    "hcs:create-topic": "node --env-file-if-exists=.env scripts/hcs-create-topic.ts",
+    "hcs:post": "node --env-file-if-exists=.env scripts/hcs-post.ts",
     "bot": "tsx server/telegram/run.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
+    "@hashgraph/sdk": "^2.81.0",
     "@fontsource/inter": "^5.3.0",
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",

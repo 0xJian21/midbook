@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { AuditLog } from "@/AuditLog"
 import { Badge } from "@/components/ui/badge"
 import { HedgeGroups } from "@/HedgeGroups"
 import type { OnDraftEvent } from "@/lib/draft"
@@ -115,6 +116,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
         ) : (
           <PortfolioView p={current.portfolio} source="live" scope={address} onDraftEvent={onDraftEvent} />
         )}
+        <AuditLog />
       </main>
     </div>
   )
