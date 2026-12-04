@@ -13,8 +13,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { AuditLog } from "@/AuditLog"
 import { Badge } from "@/components/ui/badge"
 import { HedgeGroups } from "@/HedgeGroups"
+import type { OnDraftEvent } from "@/lib/draft"
 import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
 import { dash, signedUsd, size } from "@/lib/format"
 import { aggregatePortfolios, type AggregatedPortfolio } from "@/lib/aggregate"
@@ -48,7 +50,7 @@ function initialWatchlist(paramAddress: string): WatchEntry[] {
   return added.ok ? added.list : saved
 }
 
-export function Console() {
+export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [params, setParams] = useSearchParams()
   const paramAddress = params.get("address") ?? ""
   const demo = !paramAddress && params.get("demo") === "1"
@@ -115,15 +117,19 @@ export function Console() {
   const view = demo ? DEMO_VIEW : aggregatePortfolios(selected)
   const isEmpty = view.positions.length === 0 && view.balances.length === 0
   const showBadge = view.contributing.length > 0 && !isEmpty
+  const liveScope = selected
+    .map((e) => key(e.address))
+    .sort()
+    .join(",")
   const source: DataSource = demo ? "demo" : "live"
 
   return (
     <div className="flex min-h-svh">
-      <aside className="flex w-56 items-start gap-2 border-r p-4">
+      <aside className="hidden w-56 items-start gap-2 border-r p-4 md:flex">
         <PanelLeft aria-hidden="true" className="mt-1 size-4" />
         <span>Sidebar</span>
       </aside>
-      <main className="flex-1 space-y-6 p-6">
+      <main className="min-w-0 flex-1 space-y-6 p-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-medium">Portfolio</h1>
           {showBadge && (
@@ -151,7 +157,7 @@ export function Console() {
         </form>
         {error && <ErrorAlert message={error} />}
         {demo ? (
-          <PortfolioView p={DEMO_VIEW} source="demo" />
+          <PortfolioView p={DEMO_VIEW} source="demo" scope="demo" onDraftEvent={onDraftEvent} />
         ) : watchlist.length === 0 ? (
           <div className="space-y-2">
             <p className="text-muted-foreground">Paste a Hyperliquid address to see your PnL.</p>
@@ -200,10 +206,11 @@ export function Console() {
             {selected.length === 0 ? (
               <p className="text-muted-foreground">Tick an address to include it in the portfolio.</p>
             ) : (
-              <PortfolioView p={view} source="live" />
+              <PortfolioView p={view} source="live" scope={liveScope} onDraftEvent={onDraftEvent} />
             )}
           </>
         )}
+        <AuditLog />
       </main>
     </div>
   )
@@ -218,7 +225,17 @@ function ErrorAlert({ message }: { message: string }) {
   )
 }
 
-function PortfolioView({ p, source }: { p: AggregatedPortfolio; source: DataSource }) {
+function PortfolioView({
+  p,
+  source,
+  scope,
+  onDraftEvent,
+}: {
+  p: AggregatedPortfolio
+  source: DataSource
+  scope: string
+  onDraftEvent?: OnDraftEvent
+}) {
   const lastUpdated = p.fetchedAt === null ? dash : new Date(p.fetchedAt).toLocaleTimeString("en-GB")
   const account =
     p.accountValue !== null && p.totalMarginUsed !== null
@@ -244,7 +261,14 @@ function PortfolioView({ p, source }: { p: AggregatedPortfolio; source: DataSour
       </p>
 
       {account && p.complete && (
-        <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} account={account} source={source} />
+        <HedgeGroups
+          key={scope}
+          groups={groupLegs(p.positions, p.balances, p.markets)}
+          account={account}
+          source={source}
+          scope={scope}
+          onDraftEvent={onDraftEvent}
+        />
       )}
 
       <section className="space-y-2">

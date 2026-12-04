@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
 import { Info } from "lucide-react"
+import { DraftCard } from "@/DraftCard"
 import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +13,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import type { DataSource } from "@/lib/demo"
+import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
+import { loadDrafts, saveDrafts } from "@/lib/draftStore"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
@@ -50,12 +53,18 @@ export function HedgeGroups({
   groups,
   account,
   source,
+  scope,
+  onDraftEvent = () => {},
 }: {
   groups: HedgeGroup[]
   account: Account
   source: DataSource
+  // Address (or "demo") that decided drafts are stored under.
+  scope: string
+  onDraftEvent?: OnDraftEvent
 }) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
+  const [drafts, setDrafts] = useState(() => loadDrafts(scope))
   const controller = useRef<AbortController | null>(null)
 
   function explainGroup(g: HedgeGroup) {
@@ -76,6 +85,22 @@ export function HedgeGroups({
         })
       },
     )
+  }
+
+  function commit(next: Record<string, Draft>) {
+    setDrafts(next)
+    saveDrafts(scope, next)
+  }
+
+  function draftGroup(g: HedgeGroup) {
+    const draft = draftHedgeFix(g, undefined, undefined, Date.now())
+    if (!draft) return
+    commit({ ...drafts, [g.underlying]: draft })
+    onDraftEvent({ type: "drafted", draft })
+  }
+
+  function decideDraft(draft: Draft, to: "approved" | "rejected") {
+    commit({ ...drafts, [draft.underlying]: decideAndEmit(draft, to, Date.now(), onDraftEvent) })
   }
 
   const hedged = groups.filter((g) => g.hedged)
@@ -110,6 +135,8 @@ export function HedgeGroups({
                 g={g}
                 busy={explain?.status === "loading" && explain.underlying === g.underlying}
                 onExplain={() => explainGroup(g)}
+                drafting={drafts[g.underlying]?.status === "drafted"}
+                onDraft={() => draftGroup(g)}
               />
             ))}
           </TableBody>
@@ -121,6 +148,17 @@ export function HedgeGroups({
         </p>
       )}
       {explain && <ExplainPanel state={explain} source={source} />}
+      {Object.values(drafts)
+        .filter((d) => hedged.some((g) => g.underlying === d.underlying))
+        .map((d) => (
+        <DraftCard
+          key={d.underlying}
+          draft={d}
+          source={source}
+          onApprove={() => decideDraft(d, "approved")}
+          onReject={() => decideDraft(d, "rejected")}
+        />
+      ))}
 
       {ungrouped.length > 0 && (
         <div className="space-y-2">
@@ -149,7 +187,19 @@ export function HedgeGroups({
   )
 }
 
-function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExplain: () => void }) {
+function GroupRow({
+  g,
+  busy,
+  onExplain,
+  drafting,
+  onDraft,
+}: {
+  g: HedgeGroup
+  busy: boolean
+  onExplain: () => void
+  drafting: boolean
+  onDraft: () => void
+}) {
   const u = g.underlying
   const alert = isDriftAlert(g.drift)
   const liqAlert = isLiqAlert(g.liqDistance)
@@ -214,9 +264,16 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
         )}
       </TableCell>
       <TableCell>
-        <Button variant="outline" size="sm" disabled={busy} onClick={onExplain} data-testid={`explain-${u}`}>
-          {busy ? "Explaining…" : "Explain"}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={busy} onClick={onExplain} data-testid={`explain-${u}`}>
+            {busy ? "Explaining…" : "Explain"}
+          </Button>
+          {alert && (
+            <Button variant="outline" size="sm" disabled={drafting} onClick={onDraft} data-testid={`draft-btn-${u}`}>
+              Draft
+            </Button>
+          )}
+        </div>
       </TableCell>
     </TableRow>
   )
