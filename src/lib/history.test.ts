@@ -30,6 +30,7 @@ const hist = (o: Partial<History> = {}): History => ({
   otherTokenFees: false,
   windowStart: at(12, 1, 0),
   lastDay: at(12, 10, 0),
+  firstDay: o.windowStart ?? at(12, 1, 0),
   truncated: { fills: false, funding: false },
   fetchedAt: 1,
   ...o,
@@ -126,6 +127,9 @@ describe("buildHistory", () => {
     const h = buildHistory({ funding: [], fills: [{ time: at(12, 5), coin: "ETH", fee: "1", feeToken: "USDC" }], fundingCapped: false, spotBase: {} }, now)
     expect(h.truncated.fills).toBe(false)
     expect(h.windowStart).toBe(dayStart(addDays(dayStart(now), -365)))
+    // All starts at the first event, not a year back.
+    expect(h.firstDay).toBe(at(12, 5, 0))
+    expect(dailyPoints(h, "All")).toHaveLength(6)
   })
   it("ends the window before the last funding day when the page cap was hit", () => {
     const h = buildHistory({ funding: [{ time: at(12, 7, 9), coin: "ETH", usdc: "1" }], fills: [], fundingCapped: true, spotBase: {} }, now)

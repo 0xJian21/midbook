@@ -64,6 +64,7 @@ export function demoHistory(now = Date.now()): History {
     fees,
     otherTokenFees: false,
     windowStart: addDays(today, -89),
+    firstDay: addDays(today, -89),
     lastDay: today,
     truncated: { fills: false, funding: false },
     fetchedAt: now,

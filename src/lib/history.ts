@@ -25,6 +25,9 @@ export type History = {
   // First and last included local day (midnight ms). The window is clamped when a source was truncated.
   windowStart: number
   lastDay: number
+  // First local day with any event (or lastDay with none). "All" starts here, not 365 days back, so a young
+  // account is not padded with a year of empty days. Days from here on with no events are real zeros.
+  firstDay: number
   truncated: { fills: boolean; funding: boolean }
   fetchedAt: number
 }
@@ -120,12 +123,15 @@ export function buildHistory(
     const coin = base !== undefined ? underlyingOf(base) : f.coin.startsWith("@") || f.coin.includes("/") ? null : f.coin
     fees.push({ time: f.time, coin, usd: Number(f.fee) })
   }
+  const funding = raw.funding.filter((f) => inWindow(f.time)).map((f) => ({ time: f.time, coin: f.coin, usd: Number(f.usdc) }))
+  const times = [...funding, ...fees].map((e) => e.time)
   return {
-    funding: raw.funding.filter((f) => inWindow(f.time)).map((f) => ({ time: f.time, coin: f.coin, usd: Number(f.usdc) })),
+    funding,
     fees,
     otherTokenFees,
     windowStart,
     lastDay,
+    firstDay: times.length === 0 ? lastDay : dayStart(Math.min(...times)),
     truncated,
     fetchedAt: now,
   }
@@ -152,6 +158,7 @@ export function aggregateHistories(selected: (History | null)[]): History | null
   const end = addDays(lastDay, 1)
   const inWindow = (t: number) => t >= windowStart && t < end
   return {
+    firstDay: Math.min(lastDay, Math.max(windowStart, Math.min(...hs.map((h) => h.firstDay)))),
     funding: hs.flatMap((h) => h.funding).filter((f) => inWindow(f.time)),
     fees: hs.flatMap((h) => h.fees).filter((f) => inWindow(f.time)),
     otherTokenFees: hs.some((h) => h.otherTokenFees),
@@ -184,8 +191,8 @@ export function netPnl(c: Components): number | null {
 export type DayPoint = { day: number; days: number; funding: number; fees: number; net: number }
 
 function rangeDays(h: History, range: Range): number[] {
-  const n = range === "7D" ? 7 : range === "30D" ? 30 : Infinity
-  const first = Math.max(h.windowStart, n === Infinity ? h.windowStart : addDays(h.lastDay, -(n - 1)))
+  const n = range === "7D" ? 7 : 30
+  const first = range === "All" ? h.firstDay : Math.max(h.windowStart, addDays(h.lastDay, -(n - 1)))
   const days: number[] = []
   for (let d = first; d <= h.lastDay; d = addDays(d, 1)) days.push(d)
   return days
