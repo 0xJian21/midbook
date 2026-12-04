@@ -552,3 +552,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `docs/prompts/landing-slides.md` | Claude Code (Opus) | The task prompt for this run, verbatim apart from local paths. |
 | `src/Landing.tsx`, `e2e/landing.spec.ts` | Claude Code (Opus) | Security paragraph, security cards and footer rewritten to match M7 as built (testnet only, option B demo signer, option C not built, caps denied not queued); e2e updated. |
+| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. |
