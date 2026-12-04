@@ -97,6 +97,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | tsconfig.node.json | Claude Code | M5: include `server/**/*.ts` so the Telegram files are typechecked. |
 | server/telegram/status.ts, server/telegram/status.test.ts, server/telegram/fixtures.ts | Claude Code | M5: plain-text `/status` summary on the shared formatters (Live label, flags with thresholds, dashes for missing values), its tests, and the demo-based test fixtures. |
 | server/telegram/alerts.ts, server/telegram/alerts.test.ts | Claude Code | M5: edge-triggered drift, liquidation-distance and funding-flip alerts with caller-owned state per address, underlying and kind; tests cover standing breach, re-arm, first observation and zero funding. |
+| server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5: bot core with injected API, loader, clock and log. Fail-closed owner auth (chat id and sender id), `/start`, `/status`, ignored-chat logging (chat id and update type only); tests written alongside. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
