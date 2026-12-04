@@ -3,9 +3,7 @@ import {
   buildHistory,
   collectFills,
   collectFunding,
-  collectFundingAll,
-  FILLS_BY_TIME_CAP,
-  FILLS_CAP,
+  collectFundingNewestFirst,
   rangeStart,
   spotBaseNames,
   type History,
@@ -107,10 +105,12 @@ export async function fetchPortfolio(
 type SpotMeta = Parameters<typeof spotBaseNames>[0]
 
 // Funding and fees for the selected range (7D, 30D or All = the last 365 days).
-//  - 7D / 30D: userFunding and userFillsByTime from the range's first day, paged forward with no cap, so
-//    they are complete.
-//  - All: userFunding oldest-first within the page cap, falling back to a newest-first collection, and
-//    userFills (the 2000 most recent). Whatever is lost is always the OLD end.
+//  - 7D / 30D: userFunding and userFillsByTime from the range's first day, paged with no cap, so they are
+//    complete.
+//  - All: the 30D window first, complete, then older data backwards from it (funding in 32-day windows,
+//    fills in 30-day windows) until the range start or the page cap. Whatever is lost is always the OLD end,
+//    and All never starts later than 30D.
+// userFills is never used: it only has the 2000 most recent fills.
 // spotMeta is only fetched when a fill is on a spot market, to name the base token of "@N" coins.
 export async function fetchHistory(
   user: string,
@@ -119,22 +119,27 @@ export async function fetchHistory(
   now = Date.now(),
 ): Promise<History> {
   const start = rangeStart(range, now)
+  const start30 = rangeStart("30D", now)
   const fundingPage = (startTime: number, endTime?: number) =>
     info<RawFunding[]>({ type: "userFunding", user, startTime, ...(endTime === undefined ? {} : { endTime }) }, signal)
-  const [funding, fills] = await Promise.all([
-    range === "All" ? collectFundingAll(fundingPage, now, start) : collectFunding(fundingPage, start, Infinity),
-    range === "All"
-      ? info<RawFill[]>({ type: "userFills", user }, signal)
-      : collectFills((startTime) => info<RawFill[]>({ type: "userFillsByTime", user, startTime }, signal), start),
-  ])
-  const hasSpot = fills.some((f) => f.coin.startsWith("@") || f.coin.includes("/"))
+  const fillsPage = (startTime: number, endTime?: number) =>
+    info<RawFill[]>({ type: "userFillsByTime", user, startTime, ...(endTime === undefined ? {} : { endTime }) }, signal)
+  const collectFundingFor = async () => {
+    if (range !== "All") return collectFunding(fundingPage, start, Infinity)
+    const recent = await collectFunding(fundingPage, start30, Infinity)
+    const older = await collectFundingNewestFirst(fundingPage, start30 - 1, start, undefined, undefined, start30 - 1)
+    return { entries: [...recent.entries, ...older.entries], capped: older.capped }
+  }
+  const [funding, fills] = await Promise.all([collectFundingFor(), collectFills(fillsPage, start, range === "All" ? start30 : start)])
+  const hasSpot = fills.fills.some((f) => f.coin.startsWith("@") || f.coin.includes("/"))
   const spotBase = hasSpot ? spotBaseNames(await info<SpotMeta>({ type: "spotMeta" }, signal)) : {}
   return buildHistory(
     {
       funding: funding.entries.map((e) => ({ time: e.time, coin: e.delta.coin, usdc: e.delta.usdc })),
-      fills,
+      fills: fills.fills,
       fundingCapped: funding.capped,
-      fillsCapped: fills.length >= (range === "All" ? FILLS_CAP : FILLS_BY_TIME_CAP),
+      fillsCapped: fills.capped,
+      fillsLimit: fills.limit,
       spotBase,
     },
     now,

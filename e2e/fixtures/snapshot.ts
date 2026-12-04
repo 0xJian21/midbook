@@ -67,7 +67,7 @@ const old = Array.from({ length: 160 * 120 }, (_, i) => funding(at(41 + Math.flo
 export const cappedUser = { ...account("5000.00", "ETH", "-1", "3000.00"), userFunding: [...old, ...recent], userFills: [] }
 
 // FOUR: a busy wallet. 10,000 fills (the most userFillsByTime holds) from Dec 26 00:00 at one every 38 s, so
-// by-time fetches run out on Dec 26 and are known from Dec 27; userFills only has the newest 2000, from Dec 29.
+// every range runs out on Dec 26 and is known from Dec 27. userFills (never called) only has the newest 2000.
 export const FOUR = "0x4444444444444444444444444444444444444444"
 const busyFills = Array.from({ length: 10_000 }, (_, i) => ({
   time: Date.parse("2026-12-26T00:00:00Z") + i * 38_000,

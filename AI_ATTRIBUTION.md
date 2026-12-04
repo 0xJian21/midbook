@@ -195,3 +195,4 @@ See `docs/prompts/m1c-followup.md` for the full prompt.
 ### M1c live-check fixes: fills paging, loading state, unpriced dust (Claude Code)
 
 See `docs/prompts/m1c-live-fixes.md` for the full prompt.
+| src/lib/history.ts, src/lib/history.test.ts, src/lib/hyperliquid.ts, src/lib/hyperliquid.test.ts, e2e/fills-paging.spec.ts, e2e/fixtures/snapshot.ts, e2e/snapshot.spec.ts | Claude Code | M1c live fixes (1): All uses userFillsByTime like 30D (never userFills); collectFills pages forward or older, dedupes, always completes 30D then pages older 30-day windows to a page cap; the note names the limit that applied; tests first. |

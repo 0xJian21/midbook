@@ -10,9 +10,12 @@ afterEach(() => vi.unstubAllGlobals())
 function stub(handlers: Record<string, unknown>) {
   const types: string[] = []
   vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
-    const body = JSON.parse(init.body) as { type: string }
+    const body = JSON.parse(init.body) as { type: string; startTime?: number; endTime?: number }
     types.push(body.type)
-    return { ok: true, json: async () => handlers[body.type] }
+    const rows = handlers[body.type]
+    // Like the API, by-time types only return rows inside [startTime, endTime].
+    const json = Array.isArray(rows) && body.startTime !== undefined ? rows.filter((r: { time: number }) => r.time >= body.startTime! && r.time <= (body.endTime ?? Infinity)) : rows
+    return { ok: true, json: async () => json }
   })
   return types
 }
@@ -21,21 +24,21 @@ describe("fetchHistory", () => {
   it("reads funding, fills and spotMeta from the public info API and attributes a spot fee", async () => {
     const types = stub({
       userFunding: [{ time: t, hash: "0x", delta: { type: "funding", coin: "ETH", usdc: "2.5", szi: "-1", fundingRate: "0.0001" } }],
-      userFills: [
+      userFillsByTime: [
         { time: t, coin: "@5", fee: "1", feeToken: "USDC" },
         { time: t, coin: "ETH", fee: "0.5", feeToken: "USDC" },
       ],
       spotMeta: { tokens: [{ name: "USDC" }, { name: "UETH" }], universe: [{ name: "@0", tokens: [0, 0] }, { name: "@1", tokens: [1, 0] }, { name: "@2", tokens: [1, 0] }, { name: "@3", tokens: [1, 0] }, { name: "@4", tokens: [1, 0] }, { name: "@5", tokens: [1, 0] }] },
     })
     const h = await fetchHistory("0x1", new AbortController().signal, "All", now)
-    expect(types.sort()).toEqual(["spotMeta", "userFills", "userFunding"])
+    expect([...new Set(types)].sort()).toEqual(["spotMeta", "userFillsByTime", "userFunding"])
     expect(h.fees.map((f) => f.coin)).toEqual(["ETH", "ETH"])
     expect(sumPoints(dailyPoints(h, "All")!)).toEqual({ funding: 2.5, lending: null, fees: 1.5 })
   })
   it("skips spotMeta when there is no spot fill, and never calls portfolio or borrowLendUserState", async () => {
-    const types = stub({ userFunding: [], userFills: [{ time: t, coin: "ETH", fee: "1", feeToken: "USDC" }] })
+    const types = stub({ userFunding: [], userFillsByTime: [{ time: t, coin: "ETH", fee: "1", feeToken: "USDC" }] })
     await fetchHistory("0x1", new AbortController().signal, "All", now)
-    expect(types.sort()).toEqual(["userFills", "userFunding"])
+    expect([...new Set(types)].sort()).toEqual(["userFillsByTime", "userFunding"])
   })
 })
 
@@ -87,7 +90,7 @@ describe("fetchHistory by range", () => {
     expect(h.funding.filter((f) => f.time >= today)).toHaveLength(100)
     expect(calls.filter((c) => c.type === "userFunding").length).toBeGreaterThan(20)
   })
-  it("7D/30D fees come from userFillsByTime at the range start, All from userFills", async () => {
+  it("fees come from userFillsByTime at the range start for every range, and userFills is never called", async () => {
     const calls: { type: string; startTime?: number }[] = []
     vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
       const b = JSON.parse(init.body) as { type: string; startTime?: number }
@@ -100,7 +103,22 @@ describe("fetchHistory by range", () => {
     expect(h.fees).toHaveLength(1)
     calls.length = 0
     await fetchHistory("0x1", new AbortController().signal, "All", now)
-    expect(calls.map((c) => c.type).sort()).toEqual(["userFills", "userFunding"])
+    expect(calls.map((c) => c.type)).not.toContain("userFills")
+    expect(calls.some((c) => c.type === "userFillsByTime")).toBe(true)
+  })
+  it("All starts no later than 30D and the clipped note names the fills limit", async () => {
+    const all = Array.from({ length: 3000 }, (_, i) => ({ time: now - i * 800_000, coin: "ETH", fee: "0.01", feeToken: "USDC", tid: i }))
+    vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+      const b = JSON.parse(init.body) as { type: string; startTime: number; endTime?: number }
+      const rows = b.type === "userFillsByTime" ? all.filter((f) => f.time >= b.startTime && f.time <= (b.endTime ?? Infinity)).sort((x, y) => x.time - y.time).slice(0, 2000) : []
+      return { ok: true, json: async () => rows }
+    })
+    const signal = new AbortController().signal
+    const h30 = await fetchHistory("0x1", signal, "30D", now)
+    const hAll = await fetchHistory("0x1", signal, "All", now)
+    expect(h30.fees).toHaveLength(3000)
+    expect(hAll.windowStart).toBeLessThanOrEqual(h30.windowStart)
+    expect(hAll.fees.length).toBeGreaterThanOrEqual(h30.fees.length)
   })
   it("7D/30D: userFillsByTime holds only the 10000 most recent fills, and reaching that count clips the window", async () => {
     const step = 38_000

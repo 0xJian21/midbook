@@ -302,9 +302,58 @@ describe("collectFills", () => {
   it("pages forward until a short page, with no cap, and drops the boundary duplicate", async () => {
     const all = [1, 2, 3, 3, 4, 5, 6].map((t, i) => fill(t, i))
     const starts: number[] = []
-    const r = await collectFills(async (s) => (starts.push(s), all.filter((f) => f.time >= s).slice(0, 3)), 0, 3)
-    expect(r).toHaveLength(7)
+    const r = await collectFills(async (s) => (starts.push(s), all.filter((f) => f.time >= s).slice(0, 3)), 0, 0, 25, 3)
+    expect(r.fills).toHaveLength(7)
+    expect(r.capped).toBe(false)
     expect(starts.length).toBeGreaterThan(2)
+  })
+  // A source that serves `size` fills per call, either end of [startTime, endTime].
+  const api = (all: ReturnType<typeof fill>[], size: number, newestFirst: boolean) => {
+    let calls = 0
+    const fetchPage = async (s: number, e = Infinity) => {
+      calls++
+      const rows = all.filter((f) => f.time >= s && f.time <= e).sort((a, b) => a.time - b.time)
+      return newestFirst ? rows.reverse().slice(0, size) : rows.slice(0, size)
+    }
+    return { fetchPage, calls: () => calls }
+  }
+  const day = 86_400_000
+  const from = new Date(2026, 10, 5).getTime()
+  const many = Array.from({ length: 2500 }, (_, i) => fill(from + i * 1_000_000, i))
+  for (const newestFirst of [false, true]) {
+    it(`collects more than one page inside the window (${newestFirst ? "newest" : "oldest"}-first pages)`, async () => {
+      const { fetchPage } = api(many, 2000, newestFirst)
+      const r = await collectFills(fetchPage, from)
+      expect(r.fills).toHaveLength(2500)
+      expect(new Set(r.fills.map((f) => f.tid)).size).toBe(2500)
+      expect(Math.min(...r.fills.map((f) => f.time))).toBe(from)
+      expect(r.capped).toBe(false)
+      expect(r.limit).toBeNull()
+    })
+  }
+  it("dedupes fills that share the boundary millisecond", async () => {
+    const same = Array.from({ length: 3 }, (_, i) => fill(1000, i))
+    const { fetchPage } = api([...same, fill(2000, 9), fill(3000, 10)], 4, false)
+    expect((await collectFills(fetchPage, 0, 0, 25, 4)).fills).toHaveLength(5)
+  })
+  it("a capped All keeps the newest days, covers the whole 30D window, and names the limit", async () => {
+    const start30 = from
+    const start365 = start30 - 100 * day
+    // 100 fills a day for 130 days, oldest-first pages of 100.
+    const all = Array.from({ length: 130 * 100 }, (_, i) => fill(start365 + Math.floor(i / 100) * day + (i % 100) * 1000, i))
+    const { fetchPage } = api(all, 100, false)
+    const thirty = await collectFills(fetchPage, start30)
+    const r = await collectFills(fetchPage, start365, start30, 5, 100)
+    expect(r.capped).toBe(true)
+    expect(r.limit).toContain("pages")
+    expect(r.fills.length).toBeGreaterThanOrEqual(thirty.fills.length)
+    const oldest = Math.min(...r.fills.map((f) => f.time))
+    expect(oldest).toBeLessThanOrEqual(start30)
+    expect(oldest).toBeGreaterThan(start365)
+    // Contiguous from the newest end: every retained day from the oldest on is complete.
+    const dayCount = new Map<number, number>()
+    for (const f of r.fills) dayCount.set(dayStart(f.time), (dayCount.get(dayStart(f.time)) ?? 0) + 1)
+    expect([...dayCount.entries()].filter(([d]) => d > dayStart(oldest)).every(([, n]) => n === 100)).toBe(true)
   })
 })
 
@@ -550,7 +599,7 @@ describe("historyNotes", () => {
   it("keeps the fills note and flags fees paid in another token", () => {
     const h = hist({ windowStart: at(12, 4, 0), truncated: { fills: true, funding: false }, otherTokenFees: true })
     expect(historyNotes(h, true)).toEqual([
-      "History starts Dec 4 (Hyperliquid returns the 2000 most recent fills)",
+      "History starts Dec 4 (fills limit: 25 pages of 2000 fills beyond the last 30 days)",
       "The selected range is limited to the history available.",
       "Some fills paid fees in another token and are not counted.",
     ])

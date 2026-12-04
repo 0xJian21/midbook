@@ -32,14 +32,21 @@ export type History = {
   // account is not padded with a year of empty days. Days from here on with no events are real zeros.
   firstDay: number
   truncated: { fills: boolean; funding: boolean }
+  fillsLimit?: string | null
   fetchedAt: number
 }
 
 export const RANGE_WIDTH: Record<Range, number> = { "7D": 0, "30D": 1, All: 2 }
 
+// userFillsByTime returns at most 2000 fills per call.
 export const FILLS_CAP = 2000
-// userFillsByTime only has the 10000 most recent fills, 2000 per page.
-export const FILLS_BY_TIME_CAP = 10_000
+// All pages back at most this many calls beyond the last 30 days (the 30D window itself is never capped).
+export const FILLS_MAX_PAGES = 25
+export const FILLS_LIMIT = `${FILLS_MAX_PAGES} pages of ${FILLS_CAP} fills beyond the last 30 days`
+// Hyperliquid only keeps the 10000 most recent fills for userFillsByTime.
+export const FILLS_SOURCE_MAX = 10_000
+export const FILLS_SOURCE_LIMIT = `Hyperliquid only returns the ${FILLS_SOURCE_MAX} most recent fills`
+const FILLS_WINDOW_DAYS = 30
 export const FUNDING_PAGE_SIZE = 500
 export const FUNDING_MAX_PAGES = 20
 export const HISTORY_DAYS = 365
@@ -137,12 +144,13 @@ export async function collectFundingNewestFirst(
   from: number,
   maxPages = FUNDING_MAX_PAGES,
   pageSize = FUNDING_PAGE_SIZE,
+  endTime?: number,
 ): Promise<{ entries: RawFunding[]; capped: boolean }> {
   const entries: RawFunding[] = []
   let pagesLeft = maxPages
   let span = NEWEST_FIRST_SPAN_DAYS
   let top = addDays(dayStart(now), 1) // exclusive upper day still to collect
-  let end: number | undefined // inclusive endTime of the window; undefined = now
+  let end = endTime // inclusive endTime of the window; undefined = now
   while (top > from) {
     const start = Math.max(from, addDays(top, -span))
     const r = await walkFunding((s) => fetchPage(s, end), start, pagesLeft, pageSize)
@@ -175,22 +183,77 @@ export async function collectFundingAll(
 
 const fillKey = (f: RawFill) => [f.time, f.coin, f.fee, f.tid, f.hash, f.px, f.sz].join("|")
 
-// userFillsByTime from the range start, forward until a short page: complete for 7D and 30D.
+type FillPage = (startTime: number, endTime?: number) => Promise<RawFill[]>
+
+// One window [start, end] of fills, complete unless maxPages runs out. Pages forward from the last time seen
+// when a page is oldest-first; when a page is newest-first (or a forward retry only repeats itself), pages
+// older with endTime = the oldest time seen - 1. Rows are deduped, so boundary milliseconds are not doubled.
+async function walkFills(fetchPage: FillPage, start: number, end: number | undefined, maxPages: number, pageSize: number) {
+  const seen = new Set<string>()
+  const rows: RawFill[] = []
+  let s = start
+  let e = end
+  let back = false
+  for (let pages = 1; ; pages++) {
+    const got = await fetchPage(s, e)
+    let fresh = 0
+    for (const r of got) {
+      const k = fillKey(r)
+      if (seen.has(k)) continue
+      seen.add(k)
+      rows.push(r)
+      fresh++
+    }
+    if (got.length < pageSize || (back && fresh === 0)) return { rows, capped: false, pages }
+    if (pages >= maxPages) return { rows, capped: true, pages }
+    if (!back && fresh > 0 && got[0].time <= got[got.length - 1].time) {
+      s = got[got.length - 1].time
+      continue
+    }
+    back = true
+    s = start
+    e = Math.min(...rows.map((r) => r.time)) - 1
+    if (e < start) return { rows, capped: false, pages }
+  }
+}
+
+// Fills from `from` to now. [mustFrom, now] is always collected completely (7D and 30D pass mustFrom = from).
+// Older windows of 30 days, newest first, follow until `from` or the page cap, so what is lost is always
+// the OLD end and the retained fills are contiguous.
 export async function collectFills(
-  fetchPage: (startTime: number) => Promise<RawFill[]>,
-  startTime: number,
+  fetchPage: FillPage,
+  from: number,
+  mustFrom = from,
+  maxPages = FILLS_MAX_PAGES,
   pageSize = FILLS_CAP,
-): Promise<RawFill[]> {
-  return (await pageForward(fetchPage, startTime, fillKey, Infinity, pageSize)).rows
+): Promise<{ fills: RawFill[]; capped: boolean; limit: string | null }> {
+  const fills = (await walkFills(fetchPage, mustFrom, undefined, Infinity, pageSize)).rows
+  let top = mustFrom
+  let pagesLeft = maxPages
+  while (top > from) {
+    const start = Math.max(from, addDays(top, -FILLS_WINDOW_DAYS))
+    const r = await walkFills(fetchPage, start, top - 1, pagesLeft, pageSize)
+    if (r.capped) return { fills, capped: true, limit: FILLS_LIMIT }
+    const have = new Set(fills.map(fillKey))
+    fills.push(...r.rows.filter((f) => !have.has(fillKey(f))))
+    pagesLeft -= r.pages
+    if (pagesLeft <= 0 && start > from) return { fills, capped: true, limit: FILLS_LIMIT }
+    top = start
+  }
+  return fills.length >= FILLS_SOURCE_MAX
+    ? { fills, capped: true, limit: FILLS_SOURCE_LIMIT }
+    : { fills, capped: false, limit: null }
 }
 
 export function buildHistory(
   raw: {
     funding: { time: number; coin: string; usdc: string }[]
     fills: RawFill[]
-    // True when the OLDEST days of that source are missing (the funding page cap, or userFills' 2000 cap).
+    // True when the OLDEST days of that source are missing (the funding or fills page cap).
     fundingCapped: boolean
     fillsCapped: boolean
+    // What clipped the fills, named in the note (see collectFills).
+    fillsLimit?: string | null
     spotBase: Record<string, string>
   },
   now: number,
@@ -241,6 +304,7 @@ export function buildHistory(
     lastDay,
     firstDay: times.length === 0 ? lastDay : dayStart(Math.min(...times)),
     truncated,
+    fillsLimit: truncated.fills ? (raw.fillsLimit ?? null) : null,
     fetchedAt: now,
   }
 }
@@ -248,7 +312,7 @@ export function buildHistory(
 // A cached History can serve a range when it reaches today and either starts at or before the range's first
 // day, or a second fetch could not reach further back. A complete 30D covers a later 7D; a complete All covers
 // 7D and 30D. A 7D/30D fetch comes from by-time endpoints, so when it starts late the source itself ran out and
-// any narrower range gets the same. An All clipped to Dec 1 (userFills' 2000 cap) is different: it does not
+// any narrower range gets the same. An All clipped by the fills page cap is different: it does not
 // cover a 30D that starts in November, which is fetched again from its own start. All itself is final.
 export const coversRange = (h: History, range: Range, now: number) =>
   h.lastDay >= dayStart(now) &&
@@ -280,7 +344,7 @@ export const limitedText = ({ from, to }: { from: number; to: number }) =>
 export function historyNotes(h: History, limited: boolean): string[] {
   const notes: string[] = []
   if (limited) {
-    if (h.truncated.fills) notes.push(`History starts ${dayLabel(h.windowStart)} (Hyperliquid returns the 2000 most recent fills)`)
+    if (h.truncated.fills) notes.push(`History starts ${dayLabel(h.windowStart)} (fills limit: ${h.fillsLimit ?? FILLS_LIMIT})`)
     if (h.truncated.funding) notes.push(`Oldest funding days are missing (page limit). Showing from ${dayLabel(h.windowStart)}.`)
     notes.push("The selected range is limited to the history available.")
   }
@@ -317,6 +381,7 @@ export function aggregateHistories(selected: (History | null)[]): History | null
     windowStart,
     lastDay,
     truncated: { fills: hs.some((h) => h.truncated.fills), funding: hs.some((h) => h.truncated.funding) },
+    fillsLimit: hs.find((h) => h.fillsLimit)?.fillsLimit ?? null,
     fetchedAt: Math.max(...hs.map((h) => h.fetchedAt)),
   }
 }
