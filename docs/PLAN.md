@@ -35,6 +35,8 @@ Same read, explain, and draft/approve flow via Telegram, with alerts for drift, 
 
 ### M6 Caps and allowlist
 Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool allowlist, freeze on unexpected permission requests, refusal of key/seed requests.
+- Status: implemented on branch `m6-caps` as a pure policy module (`src/lib/policy/`) only: no UI wiring and no execution; awaiting review and merge, not yet accepted.
+- Decisions: over a cap or off the allowlist is a deny whose message says explicit human approval is needed and no action was taken; there is no auto-approve path. A permission request, an off-allowlist tool call or a key/seed request freezes the agent; every later check denies with `frozen` until an explicit `resetFreeze`. Venue, market and tool names are compared exactly with no trimming, case folding or unicode normalisation (the key/seed screen does fold case and unicode, since that only widens refusals). A zero notional is invalid data. Defaults: $500 per order, $2,000 per UTC day, Hyperliquid only; the caller passes time in and owns the day-usage state.
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
 ### M7 Per-move one-time key execution

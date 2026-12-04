@@ -29,7 +29,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2 (later: badge tooltip test): Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
-| docs/PLAN.md | Claude Code | M1 status line; M2 status line. |
+| docs/PLAN.md | Claude Code | M1 status line; M2 status line; M6 status line and decisions. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 | src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
 | src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
@@ -63,6 +63,12 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844, including a visible “Demo data” label on the invented example. |
 | src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
 | README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M12 part 1: landing status and the placeholder wording. |
+| docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
+| src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
+| src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
+| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
+| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
+| src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
 | docs/SPEC.md | Claude Code | Model B docs update: security item 1 and permission tiers rewritten for per-move signed execution (decision by Jian). |
 | docs/PLAN.md | Claude Code | Model B docs update: M7 renamed to per-move signed execution; decision-log entry added. |
 | docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
@@ -82,6 +88,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
 | src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. Formatter fix: displayOf strings only to the model, template on shared formatters, %/$ figure reply guard. |
 | src/lib/format.ts, src/lib/format.test.ts | Claude Code | M3 formatter fix: the single pure number formatter (pct, signed, signedUsd, size, dash) shared by the console and the explain path; tests written first. |
+| src/lib/explain.ts, src/lib/explain.test.ts, server/explain.test.ts, src/lib/format.ts, src/lib/format.test.ts | Talos (by hand, no Claude) | M3 follow-up: the model's data block uses human labels (no camelCase keys), the reply guard rejects replies that echo a code-style key, and margin used % is formatted without a leading +. Tests added with the change. |
 | server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3 (formatter fix: tests updated to display strings, unprovided-figure and tiny-drift cases): framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
 | vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
 | src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3 (formatter fix: HedgeGroups uses src/lib/format.ts and badge threshold tooltips): Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
@@ -147,6 +154,11 @@ See `docs/prompts/m8.md` for the full prompt.
 
 See `docs/prompts/m12-landing.md` for the full prompt.
 
+### M6 caps and allowlist policy (Claude Code)
+
+See `docs/prompts/m6.md` for the full prompt.
+
+Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
 ### Model B docs update (Claude Code)
 
 See `docs/prompts/docs-model-b.md` for the full prompt.

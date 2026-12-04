@@ -13,6 +13,9 @@ export const pct = (v: number, digits = 2) => {
   return `${signed(r)}${r.toFixed(digits)}%`
 }
 
+// A share of something (margin used / account value) is never signed.
+export const unsignedPct = (v: number, digits = 2) => pct(v, digits).replace(/^\+/, "")
+
 export const signedUsd = (v: number) => signed(v) + formatUsd(v)
 
 const sizeFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
