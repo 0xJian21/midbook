@@ -164,6 +164,13 @@ describe("executeIntent: approval", () => {
     expect(exchangeCalls()).toHaveLength(0)
   })
 
+  it("never executes an intent a human rejected, even if an approval is posted after", async () => {
+    await audit.post({ ...approvedEvent(body), eventId: "SOL-1764928800000:rejected", kind: "rejected" } as AuditEvent)
+    await approve()
+    expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "not_approved" })
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+
   it("refuses an approved record that carries a deny decision", async () => {
     await approve(body, { decision: "deny", reason: "over_order_cap" })
     expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "not_approved" })

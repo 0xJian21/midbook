@@ -441,3 +441,4 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `docs/KEYS.md`, `.env.example` | Claude Code | M7: `HL_TESTNET_AGENT_KEY` and `HL_TESTNET_MASTER_ADDRESS` (names only), read server-side at call time, never leave the server; the standing testnet key as the demo's honest gap. |
 | `docs/DEMO_SCRIPT.md`, `CLAUDE.md` | Claude Code | M7: an optional Execute on testnet demo step; the new commands in the CLAUDE.md list. |
 | `e2e/execute.spec.ts` | Claude Code | M7: poll the 390 px overflow check after a viewport resize (it raced the layout once). |
+| `server/execute/execute.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: refuse an intent with a recorded rejection, even if an approval is posted after it. |

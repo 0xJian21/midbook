@@ -58,9 +58,10 @@ async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
   const { intentId, expected } = approvalFor(body)
   if (expected.type !== "draft_event") throw new Refusal("invalid_request")
 
-  // 1. This process recorded the approval, with identical fields, and never a denial.
+  // 1. This process recorded the approval, with identical fields, and never a denial or a rejection.
   if (deps.ledger.executed(intentId)) throw new Refusal("duplicate")
   if (await deps.audit.recorded(`${intentId}:denied`)) throw new Refusal("denied")
+  if (await deps.audit.recorded(`${intentId}:rejected`)) throw new Refusal("not_approved")
   const approved = await deps.audit.recorded(expected.eventId)
   if (approved === null) throw new Refusal("not_approved")
   if (JSON.stringify(approved) !== JSON.stringify(expected)) throw new Refusal("not_approved")
