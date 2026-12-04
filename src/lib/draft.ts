@@ -97,6 +97,14 @@ const M6_APPROVAL = "It needs explicit human approval."
 
 const usd0 = (x: number) => "$" + x.toLocaleString("en-US")
 
+// The one place that words an M6 reason code for people. The on-chain message stays as the code.
+export function reasonLabel(code: string, config: PolicyConfig = DEFAULT_POLICY_CONFIG): string {
+  if (code === "within_caps") return "within caps"
+  if (code === "over_order_cap") return `over the ${usd0(config.maxOrderUsd)} per-order cap`
+  if (code === "over_day_cap") return `over the ${usd0(config.maxDayUsd)} per-day cap`
+  return code.replaceAll("_", " ")
+}
+
 export function ruleLine(decision: Decision, config: PolicyConfig = DEFAULT_POLICY_CONFIG): string {
   if (decision.kind === "deny") {
     // M4 display text. decision.message stays M6's verdict; the card never promises an approval path.
@@ -109,7 +117,7 @@ export function ruleLine(decision: Decision, config: PolicyConfig = DEFAULT_POLI
     return decision.message.replace(` ${M6_APPROVAL}`, "")
   }
   if (decision.rule === "within_caps") {
-    return `Allowed by: within caps (${usd0(config.maxOrderUsd)} per order, ${usd0(config.maxDayUsd)} per day)`
+    return `Allowed by: ${reasonLabel(decision.rule, config)} (${usd0(config.maxOrderUsd)} per order, ${usd0(config.maxDayUsd)} per day)`
   }
   return `Allowed by: ${decision.rule}`
 }

@@ -10,24 +10,34 @@ test("draft events are posted once each and shown with their sequence numbers", 
 
   // Under-cap SOL: drafted, then approved.
   await page.getByTestId("draft-btn-SOL").click()
-  await expect(page.getByTestId("audit-event-101")).toContainText("SOL sell $300.00 drafted (within_caps)")
+  const panel = page.getByRole("region", { name: "Audit log" })
+  const row = (seq: number, badge: string, text: string) =>
+    expect(panel.getByTestId(`audit-event-${seq}`)).toHaveText(
+      new RegExp(`${badge}\\s*${text.replace(/[$()]/g, "\\$&")}\\s*#${seq}`),
+    )
+
+  await row(101, "Drafted", "SOL sell $300.00 (within caps)")
+  await expect(panel.getByTestId("audit-event-101").getByText("Drafted", { exact: true })).toBeVisible()
   expect(kinds(posts)).toEqual(["drafted"])
 
   await page.getByTestId("draft-approve-SOL").click()
-  await expect(page.getByTestId("audit-event-102")).toContainText("SOL sell $300.00 approved (within_caps)")
+  await row(102, "Approved", "SOL sell $300.00 (within caps)")
   expect(kinds(posts)).toEqual(["drafted", "approved"])
 
   // Over-cap ETH: exactly one denied, no drafted.
   await page.getByTestId("draft-btn-ETH").click()
-  await expect(page.getByTestId("audit-event-103")).toContainText("ETH sell $9,000.00 denied (over_order_cap)")
-  await expect(page.getByTestId("audit-event-103")).toContainText("#103")
+  await row(103, "Denied", "ETH sell $9,000.00 (over the $500 per-order cap)")
   expect(kinds(posts)).toEqual(["drafted", "approved", "denied"])
 
   // Rejecting the denied draft is its own event.
   await page.getByTestId("draft-reject-ETH").click()
-  await expect(page.getByTestId("audit-event-104")).toContainText("ETH sell $9,000.00 rejected (over_order_cap)")
+  await row(104, "Rejected", "ETH sell $9,000.00 (over the $500 per-order cap)")
   expect(kinds(posts)).toEqual(["drafted", "approved", "denied", "rejected"])
   await expect(page.getByTestId("audit-post-failed")).toHaveCount(0)
+
+  // The panel shows labels, not the on-chain codes, and no "Draft event" tag.
+  const text = (await panel.innerText()).replace(/\s+/g, " ")
+  expect(text).not.toMatch(/within_caps|over_order_cap|Draft event/)
 
   // Bodies are the closed draft_event shape: enums, numbers and short ids, no free text.
   const keys = ["type", "eventId", "kind", "underlying", "market", "side", "notionalUsd", "decision", "reason", "scope"]
@@ -48,7 +58,9 @@ test("drafting then rejecting an allowed draft posts drafted and rejected", asyn
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("audit-event-101")).toBeVisible()
   await page.getByTestId("draft-reject-SOL").click()
-  await expect(page.getByTestId("audit-event-102")).toContainText("SOL sell $300.00 rejected (within_caps)")
+  const rejected = page.getByTestId("audit-event-102")
+  await expect(rejected.getByText("Rejected", { exact: true })).toBeVisible()
+  await expect(rejected).toContainText("SOL sell $300.00 (within caps)")
   expect(kinds(posts)).toEqual(["drafted", "rejected"])
 })
 

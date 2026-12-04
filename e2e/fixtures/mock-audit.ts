@@ -65,6 +65,26 @@ export const liveAudit = {
         },
       },
     },
+    {
+      sequenceNumber: 10,
+      consensusTimestamp: "1764928600.000000001",
+      envelope: {
+        v: 1,
+        ts: "2026-12-05T09:55:00.000Z",
+        event: {
+          type: "draft_event",
+          eventId: "ETH-1764928500000:denied",
+          kind: "denied",
+          underlying: "ETH",
+          market: "ETH",
+          side: "sell",
+          notionalUsd: 9000,
+          decision: "deny",
+          reason: "over_order_cap",
+          scope: "live",
+        },
+      },
+    },
   ],
 }
 

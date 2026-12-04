@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import type { AuditEvent } from "@/lib/audit/audit"
+import type { AuditEvent, DraftEventKind } from "@/lib/audit/audit"
 import {
   hashscanTopicUrl,
   type AuditListItem,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/audit/client"
 import { DEMO_EVENTS } from "@/lib/audit/fixtures"
 import { getPosted, subscribePosted } from "@/lib/audit/postEvent"
+import { reasonLabel } from "@/lib/draft"
 import { formatUsd } from "@/lib/hedge"
 
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; data: AuditResponse }
@@ -21,6 +22,15 @@ const LABELS: Record<AuditEvent["type"], string> = {
   draft_event: "Draft event",
 }
 
+const KIND_LABELS: Record<DraftEventKind, string> = {
+  drafted: "Drafted",
+  approved: "Approved",
+  rejected: "Rejected",
+  denied: "Denied",
+}
+
+const label = (e: AuditEvent) => (e.type === "draft_event" ? KIND_LABELS[e.kind] : LABELS[e.type])
+
 function summary(e: AuditEvent): string {
   switch (e.type) {
     case "group_detected":
@@ -32,7 +42,8 @@ function summary(e: AuditEvent): string {
     case "policy_decision":
       return `${e.action}: ${e.decision} (${e.reason})`
     case "draft_event":
-      return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} ${e.kind} (${e.reason})`
+      // The badge names the kind; the on-chain reason is a code, shown here as its label.
+      return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} (${reasonLabel(e.reason)})`
   }
 }
 
@@ -128,12 +139,11 @@ function Events({ data, posted }: { data: AuditResponse; posted: readonly AuditL
               <time dateTime={item.envelope.ts} className="text-muted-foreground">
                 {time(item.envelope.ts)}
               </time>
-              <Badge variant="secondary">{LABELS[item.envelope.event.type]}</Badge>
+              <Badge variant="secondary">{label(item.envelope.event)}</Badge>
               <span>{summary(item.envelope.event)}</span>
-              <span className="text-muted-foreground">#{item.sequenceNumber}</span>
-              {item.consensusTimestamp && (
-                <span className="text-muted-foreground">consensus {item.consensusTimestamp}</span>
-              )}
+              <span className="text-muted-foreground" title={item.consensusTimestamp ?? undefined}>
+                #{item.sequenceNumber}
+              </span>
               {topicId && (
                 <a
                   href={hashscanTopicUrl(topicId)}
