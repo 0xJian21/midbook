@@ -427,3 +427,9 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `server/execute/http.ts`, `server/execute/http.test.ts` | Claude Code | M7: `POST /api/execute` handler: the `/api/audit` POST guards (same origin, JSON, 4 KB, fixed codes), offline never executes. |
 | `server/hcs/vite-plugin.ts` | Claude Code | M7: POST guards shared as `guardedJson`; mounts `/api/execute` on the same AuditService, ledger and demo signer (dev server only). |
 | `src/lib/policy/policy.ts` | Claude Code | M7: `.ts` extensions on two imports, since the dev server config now loads the policy for the server-side M6 re-check. |
+| `src/ExecutePanel.tsx` | Claude Code | M7: "Execute on testnet" with the demo-signer label, a Confirm/Cancel step, and the result or refusal in words. |
+| `src/DraftCard.tsx`, `src/HedgeGroups.tsx` | Claude Code | M7: the card shows the execute step for approved, allowed intents; dev-server-only notional input for new intents (still M6-checked). |
+| `src/lib/draft.ts`, `src/lib/draft.test.ts` | Claude Code | M7: optional fixed notional for a stated intent (dev only, for the live proof); M6 still decides. |
+| `src/lib/audit/postEvent.ts` | Claude Code | M7: `addPostedItem` so the executed audit row shows at once. |
+| `src/lib/execute.test.ts` | Claude Code | M7: request body, reply parsing, outcome words, exact demo-signer label. |
+| `e2e/execute.spec.ts` | Claude Code | M7: mocked `/api/execute` and `/api/audit`: Execute, Cancel, Confirm, fill, executed audit row at 1440 and 390 px, a refusal, no Execute on denied or rejected intents, the dev notional input. |

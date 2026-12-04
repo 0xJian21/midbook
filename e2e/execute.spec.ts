@@ -1,0 +1,138 @@
+import { expect, test, type Page } from "@playwright/test"
+import { mockAuditPosting } from "./fixtures/mock-audit"
+
+// /api/execute and /api/audit are mocked: nothing here reaches Hyperliquid or Hedera.
+const SIZES = [
+  { name: "1440", width: 1440, height: 900 },
+  { name: "390", width: 390, height: 844 },
+]
+
+const LABEL =
+  "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet."
+
+async function mockExecute(page: Page, reply: { status: number; json: unknown }) {
+  const bodies: Record<string, unknown>[] = []
+  await page.route("**/api/execute", (route) => {
+    bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+    return route.fulfill(reply)
+  })
+  const exchange: string[] = []
+  await page.route(/hyperliquid.*\/exchange/, (route) => {
+    exchange.push(route.request().url())
+    return route.abort()
+  })
+  return { bodies, exchange }
+}
+
+async function approveSol(page: Page) {
+  await page.goto("/app?demo=1")
+  await page.getByTestId("draft-btn-SOL").click()
+  await expect(page.getByTestId("exec-btn-SOL")).toHaveCount(0)
+  await page.getByTestId("draft-approve-SOL").click()
+  await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
+}
+
+async function noHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+}
+
+const executedRow = {
+  sequenceNumber: 200,
+  consensusTimestamp: null,
+  envelope: {
+    v: 1,
+    ts: "2026-12-05T10:01:00.000Z",
+    event: {
+      type: "executed",
+      intentId: "SOL-1",
+      underlying: "SOL",
+      market: "SOL",
+      side: "sell",
+      notionalUsd: 300,
+      orderId: 123,
+      fill: "filled",
+      scope: "testnet",
+    },
+  },
+}
+
+for (const s of SIZES) {
+  test(`approved intent: Execute, Cancel, Execute, Confirm shows the fill and the executed audit row (${s.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: s.width, height: s.height })
+    await mockAuditPosting(page)
+    const { bodies, exchange } = await mockExecute(page, {
+      status: 200,
+      json: { ok: true, status: "filled", orderId: 123, filledSize: "2.97", avgPrice: "99.81", audit: executedRow },
+    })
+    await approveSol(page)
+
+    await expect(page.getByTestId("exec-label-SOL")).toHaveText(LABEL)
+    await page.getByTestId("exec-btn-SOL").click()
+    await expect(page.getByTestId("exec-confirm-text-SOL")).toHaveText(
+      "Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $300.00?",
+    )
+    // Cancel sends nothing.
+    await page.getByTestId("exec-cancel-SOL").click()
+    await expect(page.getByTestId("exec-confirm-SOL")).toHaveCount(0)
+    expect(bodies).toHaveLength(0)
+
+    await page.getByTestId("exec-btn-SOL").click()
+    await page.getByTestId("exec-confirm-SOL").click()
+    await expect(page.getByTestId("exec-result-SOL")).toHaveText("Filled 2.97 SOL at 99.81 on testnet, order 123.")
+
+    expect(bodies).toHaveLength(1)
+    expect(Object.keys(bodies[0]).sort()).toEqual(["eventId", "market", "notionalUsd", "scope", "side", "underlying"])
+    expect(bodies[0]).toMatchObject({ underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 300, scope: "demo" })
+    expect(String(bodies[0].eventId)).toMatch(/^SOL-\d+:approved$/)
+    expect(exchange).toHaveLength(0)
+
+    const row = page.getByRole("region", { name: "Audit log" }).getByTestId("audit-event-200")
+    await expect(row).toHaveText(/Executed on testnet\s*SOL sell \$300\.00, order 123 filled\s*#200/)
+    await row.scrollIntoViewIfNeeded()
+    await expect(row).toBeVisible()
+    await noHorizontalOverflow(page)
+  })
+}
+
+test("a refusal is shown in words and nothing else happens", async ({ page }) => {
+  await mockAuditPosting(page)
+  const { bodies } = await mockExecute(page, { status: 409, json: { ok: false, error: "not_approved" } })
+  await approveSol(page)
+  await page.getByTestId("exec-btn-SOL").click()
+  await page.getByTestId("exec-confirm-SOL").click()
+  await expect(page.getByTestId("exec-result-SOL")).toHaveText(
+    "Refused: this server has no recorded approval for this intent. Approve a fresh intent and try again.",
+  )
+  expect(bodies).toHaveLength(1)
+  await expect(page.getByRole("region", { name: "Audit log" })).not.toContainText("Executed on testnet")
+  for (const s of SIZES) {
+    await page.setViewportSize({ width: s.width, height: s.height })
+    await noHorizontalOverflow(page)
+  }
+})
+
+test("a denied or rejected intent never shows Execute", async ({ page }) => {
+  await mockAuditPosting(page)
+  await mockExecute(page, { status: 500, json: {} })
+  await page.goto("/app?demo=1")
+  await page.getByTestId("draft-btn-ETH").click()
+  await expect(page.getByTestId("draft-status-ETH")).toHaveText("Intent stated")
+  await expect(page.getByTestId("exec-btn-ETH")).toHaveCount(0)
+  await page.getByTestId("draft-reject-ETH").click()
+  await expect(page.getByTestId("exec-btn-ETH")).toHaveCount(0)
+  await page.getByTestId("draft-btn-SOL").click()
+  await page.getByTestId("draft-reject-SOL").click()
+  await expect(page.getByTestId("exec-btn-SOL")).toHaveCount(0)
+})
+
+test("the dev notional input states a small intent that M6 still checks", async ({ page }) => {
+  await mockAuditPosting(page)
+  await page.goto("/app?demo=1")
+  await page.getByTestId("dev-intent-notional").fill("15")
+  await page.getByTestId("draft-btn-SOL").click()
+  await expect(page.getByTestId("draft-summary-SOL")).toContainText("Sell 0.15 SOL perp, about $15.00")
+  await page.getByTestId("dev-intent-notional").fill("900")
+  await page.getByTestId("draft-btn-ETH").click()
+  await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
+})

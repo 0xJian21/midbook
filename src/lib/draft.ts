@@ -40,6 +40,8 @@ export function draftHedgeFix(
   config: PolicyConfig = DEFAULT_POLICY_CONFIG,
   policyState: PolicyState = INITIAL_POLICY_STATE,
   now: number,
+  // Dev only (the M7 live proof): state the fix at this notional instead of the full gap. Still M6-checked.
+  fixedNotionalUsd?: number,
 ): Draft | null {
   if (!group.hedged || group.drift === null || !group.spot || !group.perp || group.mark === null) return null
   const spotTotal = Number(group.spot.total)
@@ -49,7 +51,7 @@ export function draftHedgeFix(
 
   // Positive gap: under-hedged, sell more perp. Negative: over-hedged, buy back.
   const gap = spotTotal - perpShort
-  const sizeCoins = round(Math.abs(gap), group.szDecimals ?? FALLBACK_SZ_DECIMALS)
+  const sizeCoins = round(fixedNotionalUsd === undefined ? Math.abs(gap) : fixedNotionalUsd / mark, group.szDecimals ?? FALLBACK_SZ_DECIMALS)
   if (sizeCoins === 0) return null
 
   const side = gap > 0 ? "sell" : "buy"
