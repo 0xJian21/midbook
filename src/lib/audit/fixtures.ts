@@ -11,7 +11,7 @@ export const DEMO_EVENTS: AuditListItem[] = [
     envelope: {
       v: 1,
       ts: "2026-12-05T09:30:00.000Z",
-      event: { type: "policy_decision", action: "open_hedge", decision: "deny", reason: "over_cap" },
+      event: { type: "policy_decision", action: "open_hedge", decision: "deny", reason: "over_order_cap" },
     },
   },
   {

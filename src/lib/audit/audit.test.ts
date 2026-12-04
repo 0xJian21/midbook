@@ -25,7 +25,7 @@ const group: AuditEvent = {
 }
 const drift: AuditEvent = { type: "drift_alert", address: ADDRESS, underlying: "ETH", driftPct: -2.345 }
 const explain: AuditEvent = { type: "explain_generated", address: ADDRESS, underlying: "ETH", source: "rules" }
-const policy: AuditEvent = { type: "policy_decision", action: "open_hedge", decision: "deny", reason: "over_cap" }
+const policy: AuditEvent = { type: "policy_decision", action: "open_hedge", decision: "deny", reason: "over_order_cap" }
 const draftEv: AuditEvent = {
   type: "draft_event",
   eventId: "ETH-1764928800000:denied",
