@@ -325,6 +325,30 @@ describe("approval token", () => {
     expect((await send(post({ body: JSON.stringify(draft) }))).json).not.toHaveProperty("approvalToken")
   })
 
+  // Interrogate finding 4: an expired token stranded the intent, since a repeated drafted post never
+  // issued another. It now renews for the holder of the intent's current token, and only for them.
+  it("a repeated drafted post with the intent's current token, even expired, renews it", async () => {
+    const { send, draftToken, advance, submitMessage } = setup()
+    const renew = async (token: string | undefined, body: unknown = draft) =>
+      ((await send(withToken(token, body))).json as { approvalToken?: string }).approvalToken
+    const first = (await draftToken())!
+    advance(10 * 60_000 + 1)
+    expect((await send(withToken(first))).json).toEqual({ ok: false, error: "approval_token_invalid" })
+    // Knowing the event id is not enough: no token, a wrong one or other fields renew nothing.
+    expect(await renew(undefined)).toBeUndefined()
+    expect(await renew("0".repeat(64))).toBeUndefined()
+    expect(await renew(first, { ...draft, notionalUsd: 80 })).toBeUndefined()
+    const fresh = await renew(first)
+    expect(fresh).toMatch(/^[0-9a-f]{64}$/)
+    expect(fresh).not.toBe(first)
+    // Renewing posts nothing new to HCS, and the old token is replaced.
+    expect(submitMessage).toHaveBeenCalledTimes(1)
+    expect((await send(withToken(first))).json).toEqual({ ok: false, error: "approval_token_invalid" })
+    expect((await send(withToken(fresh))).status).toBe(200)
+    // Once approved (or rejected) the intent is over: nothing left to renew.
+    expect(await renew(fresh)).toBeUndefined()
+  })
+
   it("never puts the token in the HCS message, GET responses or logs", async () => {
     const { send, draftToken, submitMessage, real } = setup()
     const log = vi.spyOn(console, "log").mockImplementation(() => {})

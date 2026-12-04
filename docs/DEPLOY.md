@@ -111,6 +111,7 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
     sudo -u midbook pnpm build
     sudo systemctl restart midbook-api midbook-bot
     ```
+    Run `pnpm install --frozen-lockfile` after every update (any pull, checkout or rollback that moves `HEAD`), before restarting either service. A checkout on a newer `HEAD` than its `node_modules` fails to start: on Dec 4 the bot crashed five times with `ERR_MODULE_NOT_FOUND: Cannot find package '@noble/hashes'` until dependencies were installed. The bot unit also runs `pnpm install --frozen-lockfile` before each start (`ExecStartPre` in `deploy/midbook-bot.service`; a no-op when nothing changed), so a restart on a moved `HEAD` repairs itself. The API unit does not, so the two never install into the same `node_modules` at once; the API also needs `pnpm build`, so always run this whole step.
 11. Rollback: see "Rollback" below. In short: `git log --oneline -5`, `sudo -u midbook git checkout <previous-commit>`, rerun step 10 from `pnpm install`, and re-run the smoke tests.
 
 ## Env and secret handling (names only)
@@ -154,7 +155,7 @@ The limiter is per process and in memory: a restart resets it, and two processes
 ### `/api/audit` (`server/api/audit-route.ts`)
 
 - `GET`: the public mirror list of audit events (topic, network, events). Offline or not configured returns a fixed empty or 503 reply.
-- `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A recorded `drafted` event M6 allows returns a single-use `approvalToken` in that reply (server memory, 10 minutes, 500 cap, bound to the intent's fields); an `approved` event needs it in the `x-midbook-approval` header, else 403 `approval_token_required` or `approval_token_invalid` and nothing is posted. A restart forgets tokens, so the intent must be stated again. The token stops blind forged approvals, not a script in the same page; it does not prove a human. The Telegram bot is unaffected (it posts in its own process, gated by the owner chat id). A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` if not configured or offline (without the Hedera operator env, POST returns 503). Errors are fixed codes; error text is never echoed.
+- `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A recorded `drafted` event M6 allows returns a single-use `approvalToken` in that reply (server memory, 10 minutes, 500 cap, bound to the intent's fields); an `approved` event needs it in the `x-midbook-approval` header, else 403 `approval_token_required` or `approval_token_invalid` and nothing is posted. Intent ids end in a random suffix, so a drafted post cannot be claimed first by someone else. A repeated drafted post that sends the intent's current token (live or expired) in `x-midbook-approval` gets a fresh one; without it, nothing. A restart forgets tokens, so the intent must be stated again. The token stops blind forged approvals, not a script in the same page; it does not prove a human. The Telegram bot is unaffected (it posts in its own process, gated by the owner chat id). A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` if not configured or offline (without the Hedera operator env, POST returns 503). Errors are fixed codes; error text is never echoed.
 
 The cap resets on a process restart. It is a runaway guard on testnet, not a quota.
 
@@ -205,7 +206,7 @@ The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller m
 Keep the previous built `dist/` (for example as a dated directory with a symlink the server points at) and know the previous git commit.
 
 1. Static site: repoint the symlink at the previous `dist/`, or check out the previous commit and rebuild. Reload the proxy.
-2. Bot and API: check out the previous commit, `pnpm install`, `pnpm build`, then `systemctl restart midbook-bot midbook-api`.
+2. Bot and API: check out the previous commit, `pnpm install --frozen-lockfile`, `pnpm build`, then `systemctl restart midbook-bot midbook-api`.
 3. Confirm: `/api` health; the bot is `active`; exactly one bot process holds the lock (pid in the lock file matches the running process; no stray poller); no 409s in the log.
 4. Rolling back never involves funds: Phase 1 is read-only, the audit log is testnet-only, M7 execute is Hyperliquid testnet only (and off without `HL_TESTNET_AGENT_KEY`), and no mainnet trade or fund movement is part of any deploy step.
 

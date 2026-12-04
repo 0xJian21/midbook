@@ -1,5 +1,5 @@
 // Pure hedge-fix drafts. A draft is a proposal plus the M6 policy verdict on it.
-// Nothing here executes, reads the clock or does I/O. Approving only records a decision.
+// Nothing here executes, reads the clock or does I/O; only the intent id is random. Approving only records a decision.
 import { size as formatSize, pct } from "./format"
 import { driftPct, formatUsd, type HedgeGroup } from "./hedge"
 import { DEFAULT_POLICY_CONFIG, type PolicyConfig } from "./policy/config"
@@ -35,12 +35,19 @@ const FALLBACK_SZ_DECIMALS = 4
 
 const round = (x: number, decimals: number) => Number(x.toFixed(decimals))
 
+// The intent id is `<underlying>-<53 random bits>`, not the clock: whoever posts an id's drafted
+// event first gets its approval token, so a guessable id could be claimed first by someone else.
+function intentId(underlying: string): string {
+  const [hi, lo] = crypto.getRandomValues(new Uint32Array(2))
+  return `${underlying}-${(hi & 0x1fffff) * 2 ** 32 + lo}`
+}
+
 export function draftHedgeFix(
   group: HedgeGroup,
   config: PolicyConfig = DEFAULT_POLICY_CONFIG,
   policyState: PolicyState = INITIAL_POLICY_STATE,
   now: number,
-  // Dev only (the M7 live proof): state the fix at this notional instead of the full gap. Still M6-checked.
+  // Optional (the console's testnet order size): state the fix at this notional instead of the full gap. Still M6-checked.
   fixedNotionalUsd?: number,
 ): Draft | null {
   if (!group.hedged || group.drift === null || !group.spot || !group.perp || group.mark === null) return null
@@ -68,7 +75,7 @@ export function draftHedgeFix(
     now,
   })
   return {
-    id: `${group.underlying}-${now}`,
+    id: intentId(group.underlying),
     underlying: group.underlying,
     side,
     size: sizeCoins,

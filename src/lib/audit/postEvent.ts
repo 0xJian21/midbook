@@ -3,7 +3,7 @@
 import type { DraftEvent } from "../draft"
 import { SHORT_RE, validateEvent } from "./audit"
 import type { AuditListItem } from "./client"
-import { toDraftAuditEvent } from "./draftEvents"
+import { toDraftAuditEvent, type DraftAuditEvent } from "./draftEvents"
 
 export const POSTED_KEY = "midbook.audit.posted.v1"
 export const MAX_POSTED_IDS = 200
@@ -76,6 +76,13 @@ function toItem(body: unknown): AuditListItem | null {
   }
 }
 
+const send = (event: DraftAuditEvent, token: string | undefined) =>
+  fetch("/api/audit", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(token ? { "x-midbook-approval": token } : {}) },
+    body: JSON.stringify(event),
+  })
+
 export async function postDraftEvent(e: DraftEvent, scope: "demo" | "live"): Promise<void> {
   const event = toDraftAuditEvent(e, scope)
   const id = event.eventId
@@ -85,11 +92,17 @@ export async function postDraftEvent(e: DraftEvent, scope: "demo" | "live"): Pro
   try {
     // The token goes in a header on the approve click only, never in the event body.
     const token = event.kind === "approved" ? approvalTokens.get(base) : undefined
-    const res = await fetch("/api/audit", {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(token ? { "x-midbook-approval": token } : {}) },
-      body: JSON.stringify(event),
-    })
+    let res = await send(event, token)
+    // Refused with a token held: it may be past its 10-minute TTL. Re-posting the drafted event with
+    // it renews it (nothing new reaches HCS), then the approval is tried once more.
+    if (res.status === 403 && token) {
+      const renewal = await send(toDraftAuditEvent({ type: "drafted", draft: e.draft }, scope), token)
+      const fresh = renewal.ok ? ((await renewal.json()) as { approvalToken?: unknown }).approvalToken : undefined
+      if (typeof fresh === "string") {
+        approvalTokens.set(base, fresh)
+        res = await send(event, fresh)
+      }
+    }
     const reply: unknown = res.ok ? await res.json() : null
     const item = toItem(reply)
     if (!item) return setState({ ...state, failed: true })

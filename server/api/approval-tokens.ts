@@ -3,6 +3,7 @@
 // intent's base id and exact fields. It stops a blind forged approval and the approval of an intent
 // never stated through this server. It does not prove a human: a script running in the same page
 // can still read it and click through. Held in memory only, never logged, posted or put in an error.
+// A token past its TTL is not lost: the holder renews it by re-posting the drafted event with it.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import type { DraftAuditEvent } from "../../src/lib/audit/draftEvents.ts"
 
@@ -23,18 +24,18 @@ export function createApprovalTokens(now: () => number = Date.now) {
   // Intents rejected here: no token is issued for them afterwards. Bounded like the token map.
   const rejected = new Set<string>()
 
-  function sweep() {
-    // Insertion order is issue order and the TTL is fixed, so expired entries are at the front.
-    for (const [id, e] of entries) {
-      if (e.expires > now()) break
-      entries.delete(id)
-    }
+  // The entry this token was issued for, expired or not. Expired entries stay (until the cap evicts
+  // them) so that their holder can renew them.
+  function held(e: DraftAuditEvent, token: string): Entry | undefined {
+    const entry = entries.get(baseId(e))
+    // Always compare a digest, so the check takes the same time whether or not an intent is held.
+    const same = timingSafeEqual(digest(token), entry?.digest ?? Buffer.alloc(32))
+    return entry && same && entry.fields === fieldsOf(e) ? entry : undefined
   }
 
   return {
     // Returns the token, to be sent in that one response and nowhere else.
     issue(e: DraftAuditEvent): string | undefined {
-      sweep()
       const id = baseId(e)
       if (rejected.has(id)) return undefined
       entries.delete(id)
@@ -46,11 +47,14 @@ export function createApprovalTokens(now: () => number = Date.now) {
 
     check(e: DraftAuditEvent, token: string | undefined): TokenCheck {
       if (!token) return "approval_token_required"
-      sweep()
-      const entry = entries.get(baseId(e))
-      // Always compare a digest, so the check takes the same time whether or not an intent is held.
-      const same = timingSafeEqual(digest(token), entry?.digest ?? Buffer.alloc(32))
-      return entry && same && entry.fields === fieldsOf(e) ? "ok" : "approval_token_invalid"
+      const entry = held(e, token)
+      return entry && entry.expires > now() ? "ok" : "approval_token_invalid"
+    },
+
+    // A fresh token for an intent whose current token (live or expired) the caller presents, so an
+    // expired token does not strand the intent. The old token stops working.
+    renew(e: DraftAuditEvent, token: string): string | undefined {
+      return held(e, token) ? this.issue(e) : undefined
     },
 
     // Used by an approval that was recorded, and by any rejection.

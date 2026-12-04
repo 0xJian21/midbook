@@ -30,7 +30,7 @@ describe("toDraftAuditEvent", () => {
   it("maps an allowed draft to drafted with the rule id", () => {
     expect(toDraftAuditEvent({ type: "drafted", draft: allowed }, "demo")).toEqual({
       type: "draft_event",
-      eventId: `ETH-${NOW}:drafted`,
+      eventId: `${allowed.id}:drafted`,
       kind: "drafted",
       underlying: "ETH",
       market: "ETH",
@@ -45,14 +45,14 @@ describe("toDraftAuditEvent", () => {
   it("maps a drafted event with a deny decision to one denied event with the M6 reason code", () => {
     const e = toDraftAuditEvent({ type: "drafted", draft: denied }, "live")
     expect(e).toMatchObject({ kind: "denied", decision: "deny", reason: "over_order_cap", scope: "live" })
-    expect(e.eventId).toBe(`ETH-${NOW}:denied`)
+    expect(e.eventId).toBe(`${denied.id}:denied`)
   })
 
   it("maps approved and rejected through unchanged, with distinct ids per kind", () => {
     const approved = toDraftAuditEvent({ type: "approved", draft: decide(allowed, "approved", NOW + 1) }, "demo")
     const rejected = toDraftAuditEvent({ type: "rejected", draft: decide(allowed, "rejected", NOW + 1) }, "demo")
-    expect(approved).toMatchObject({ kind: "approved", eventId: `ETH-${NOW}:approved` })
-    expect(rejected).toMatchObject({ kind: "rejected", eventId: `ETH-${NOW}:rejected` })
+    expect(approved).toMatchObject({ kind: "approved", eventId: `${allowed.id}:approved` })
+    expect(rejected).toMatchObject({ kind: "rejected", eventId: `${allowed.id}:rejected` })
   })
 
   it("keeps the deny verdict when a denied draft is rejected", () => {

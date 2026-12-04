@@ -81,8 +81,9 @@ export function HedgeGroups({
   // Re-render when a drafted intent's approval token arrives.
   useSyncExternalStore(subscribePosted, getPosted)
   const [drafts, setDrafts] = useState(() => loadDrafts(scope))
-  // Dev server only: a fixed notional for new intents, so the M7 live proof can state a ~$15 one.
-  const [devNotional, setDevNotional] = useState("")
+  // Optional fixed notional for new intents, so a deploy with the testnet signer can state a ~$15 one
+  // instead of the full drift gap (usually over the $500 cap). M6 still checks it.
+  const [orderSize, setOrderSize] = useState("")
   const controller = useRef<AbortController | null>(null)
 
   function explainGroup(g: HedgeGroup) {
@@ -111,7 +112,7 @@ export function HedgeGroups({
   }
 
   function draftGroup(g: HedgeGroup) {
-    const fixed = import.meta.env.DEV && Number(devNotional) > 0 ? Number(devNotional) : undefined
+    const fixed = Number(orderSize) > 0 ? Number(orderSize) : undefined
     const draft = draftHedgeFix(g, undefined, undefined, Date.now(), fixed)
     if (!draft) return
     commit({ ...drafts, [g.underlying]: draft })
@@ -168,18 +169,18 @@ export function HedgeGroups({
           {LIQ_ABSURD_NOTE}
         </p>
       )}
-      {import.meta.env.DEV && hedged.length > 0 && (
+      {hedged.length > 0 && (
         <label className="flex max-w-xl flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          Dev only: state new intents at a fixed notional (USD), still checked by M6
+          Testnet order size (USD, optional): state new intents at this notional instead of the full drift gap, still checked by M6
           <Input
             type="number"
             min="0"
             step="any"
             inputMode="decimal"
             className="w-28"
-            value={devNotional}
-            onChange={(e) => setDevNotional(e.target.value)}
-            data-testid="dev-intent-notional"
+            value={orderSize}
+            onChange={(e) => setOrderSize(e.target.value)}
+            data-testid="intent-notional"
           />
         </label>
       )}

@@ -43,4 +43,36 @@ describe("ledger", () => {
       expect(() => createLedger(file).usedToday(NOW)).toThrow(LedgerUnreadable)
     }
   })
+
+  it("a failed write throws before anything is reserved, so nothing is signed (#40 item 5)", () => {
+    const file = tmpFile()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    // The temp file name is taken by a directory, so the write fails.
+    fs.mkdirSync(`${file}.${process.pid}.tmp`)
+    const l = createLedger(file)
+    expect(() => l.reserve("SOL-1", 100, NOW)).toThrow()
+    expect(fs.existsSync(file)).toBe(false)
+    expect(l.executed("SOL-1")).toBe(false)
+  })
+
+  it("ignores a .tmp file left by a crashed process (#40 item 5)", () => {
+    const file = tmpFile()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(`${file}.99999.tmp`, "{")
+    const l = createLedger(file)
+    expect(l.reserve("SOL-1", 100, NOW)).toBeNull()
+    expect(createLedger(file).usedToday(NOW)).toBe(100)
+  })
+
+  it("a release after the UTC day rolled over frees the intent and leaves the new day at zero (#40 item 5)", () => {
+    const file = tmpFile()
+    const l = createLedger(file)
+    l.reserve("SOL-1", 100, NOW)
+    const nextDay = NOW + 120_000
+    l.release("SOL-1", 100, nextDay)
+    expect(l.executed("SOL-1")).toBe(false)
+    expect(l.usedToday(nextDay)).toBe(0)
+    expect(l.reserve("SOL-1", 500, nextDay)).toBeNull()
+    expect(l.usedToday(nextDay)).toBe(500)
+  })
 })

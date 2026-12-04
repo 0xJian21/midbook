@@ -35,7 +35,7 @@ const okReply = (seq: number) =>
       ts: "2026-12-05T10:00:00.000Z",
       event: {
         type: "draft_event",
-        eventId: `ETH-${NOW}:drafted`,
+        eventId: `${draft.id}:drafted`,
         kind: "drafted",
         underlying: "ETH",
         market: "ETH",
@@ -70,7 +70,7 @@ describe("postDraftEvent", () => {
     expect(init.method).toBe("POST")
     expect(init.headers).toEqual({ "content-type": "application/json" })
     expect(JSON.parse(init.body)).toMatchObject({ type: "draft_event", kind: "drafted", scope: "demo" })
-    expect(JSON.parse(storage.get(mod.POSTED_KEY)!)).toEqual([`ETH-${NOW}:drafted`])
+    expect(JSON.parse(storage.get(mod.POSTED_KEY)!)).toEqual([`${draft.id}:drafted`])
     expect(mod.getPosted().items.map((i) => i.sequenceNumber)).toEqual([5])
   })
 
@@ -129,7 +129,7 @@ describe("approval token", () => {
     ts: "2026-12-05T10:00:00.000Z",
     event: {
       type: "draft_event",
-      eventId: `ETH-${NOW}:drafted`,
+      eventId: `${draft.id}:drafted`,
       kind: "drafted",
       underlying: "ETH",
       market: "ETH",
@@ -163,6 +163,21 @@ describe("approval token", () => {
     await mod.postDraftEvent(drafted, "demo")
     vi.resetModules()
     expect((await import("./postEvent")).approvalLost(draft.id)).toBe(true)
+  })
+
+  it("renews a refused (expired) token through the drafted post, then approves once more", async () => {
+    const FRESH = "e".repeat(64)
+    fetchMock.mockResolvedValueOnce(withToken())
+    await mod.postDraftEvent(drafted, "demo")
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: "approval_token_invalid" }), { status: 403 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...okBody(5), approvalToken: FRESH })))
+      .mockResolvedValueOnce(okReply(6))
+    await mod.postDraftEvent(approvedEvent, "demo")
+    const calls = fetchMock.mock.calls.slice(1).map(([, init]) => [JSON.parse(init.body).kind, init.headers["x-midbook-approval"]])
+    expect(calls).toEqual([["approved", TOKEN], ["drafted", TOKEN], ["approved", FRESH]])
+    expect(mod.approvalRecorded(draft.id)).toBe(true)
+    expect(mod.getPosted().failed).toBe(false)
   })
 
   it("is dropped by a rejection", async () => {

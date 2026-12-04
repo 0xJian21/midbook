@@ -15,6 +15,9 @@ Environment=PATH=/usr/local/bin:/usr/bin:/bin
 # TELEGRAM_LOCK_FILE and TELEGRAM_OFFSET_FILE in the env file point into them.
 RuntimeDirectory=midbook
 StateDirectory=midbook
+# Dependencies must match HEAD: a checkout newer than node_modules fails with ERR_MODULE_NOT_FOUND.
+# A no-op when nothing changed. Only this unit installs, so two units never write node_modules at once.
+ExecStartPre=/usr/bin/env pnpm install --frozen-lockfile
 ExecStart=/usr/bin/env pnpm bot
 Restart=on-failure
 RestartSec=5
