@@ -20,6 +20,8 @@ export type BotDeps = {
   log: (line: string) => void
   // Hook for the audit log (M8): called on drafted, approved and rejected.
   onEvent?: OnDraftEvent
+  // Same hook for drafts from sendDemoAlert, so demo drafts are never audited as live.
+  onDemoEvent?: OnDraftEvent
 }
 
 // Drafts live in memory only. The oldest are dropped past this many.
@@ -41,7 +43,9 @@ function parseOwner(raw: string): number | null {
 }
 
 export function createBot(deps: BotDeps) {
-  const { api, loadPortfolio, now, log, onEvent } = deps
+  const { api, loadPortfolio, now, log } = deps
+  const demoIds = new Set<string>()
+  const onEvent: OnDraftEvent = (e) => (demoIds.has(e.draft.id) ? deps.onDemoEvent : deps.onEvent)?.(e)
   const owner = parseOwner(deps.ownerChatId)
   const waitingLogged = new Set<number>()
   const drafts = new Map<string, Draft>()
@@ -129,10 +133,13 @@ export function createBot(deps: BotDeps) {
     logIgnored(update)
   }
 
-  async function postDraft(chatId: number, alertText: string, draft: Draft): Promise<number> {
+  async function postDraft(chatId: number, alertText: string, draft: Draft, demo = false): Promise<number> {
+    // `id` is the short callback key. The draft keeps its own `<underlying>-<ms>` id, which the audit
+    // schema requires for the eventId.
     const id = `${now().toString(36)}${(seq++).toString(36)}`
-    const stored = { ...draft, id }
+    const stored = draft
     drafts.set(id, stored)
+    if (demo) demoIds.add(stored.id)
     if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
     // A denied draft can only be dismissed, never approved.
     const buttons = stored.decision.kind === "allow"
@@ -146,6 +153,7 @@ export function createBot(deps: BotDeps) {
     } catch (e) {
       // Never delivered: no buttons exist, so the draft must not linger or reach the audit log.
       drafts.delete(id)
+      demoIds.delete(stored.id)
       throw e
     }
     onEvent?.({ type: "drafted", draft: stored })
@@ -180,7 +188,7 @@ export function createBot(deps: BotDeps) {
     const group = groupLegs(DEMO_PORTFOLIO.positions, DEMO_PORTFOLIO.balances, DEMO_PORTFOLIO.markets).find((g) => g.underlying === "SOL")
     const draft = group && draftHedgeFix(group, DEFAULT_POLICY_CONFIG, INITIAL_POLICY_STATE, now())
     if (!group || group.drift === null || !draft) throw new Error("Demo SOL fixture no longer yields a draft")
-    return await postDraft(owner, `${DATA_SOURCE_LABEL.demo}: SOL hedge drift is ${pct(group.drift)}, over the ${DRIFT_ALERT_PCT}% alert threshold.`, draft)
+    return await postDraft(owner, `${DATA_SOURCE_LABEL.demo}: SOL hedge drift is ${pct(group.drift)}, over the ${DRIFT_ALERT_PCT}% alert threshold.`, draft, true)
   }
 
   return { handleUpdate, pollOnce, sendDemoAlert }
