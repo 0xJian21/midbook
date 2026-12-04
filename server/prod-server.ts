@@ -71,7 +71,7 @@ export function createProdServer(opts: {
       }
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
-      if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline })
+      if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline, env, now: () => now().getTime() })
       if (pathname === "/api/mcp") return await handleMcpHttp(req, res, { env })
       if (pathname === "/api/x402/summary") return handleX402Http(req, res)
       if (isApiPath(pathname)) {

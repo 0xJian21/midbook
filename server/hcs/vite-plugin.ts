@@ -31,7 +31,7 @@ export function auditPlugin(): Plugin {
       server.middlewares.use("/api/execute", (req, res) =>
         handleExecuteHttp(deps, req, res, { offline, env, configured: () => demoSignerConfigured() }),
       )
-      server.middlewares.use("/api/execute-preview", (req, res) => handleExecutePreviewHttp(req, res, { fetch, offline }))
+      server.middlewares.use("/api/execute-preview", (req, res) => handleExecutePreviewHttp(req, res, { fetch, offline, env }))
     },
   }
 }
