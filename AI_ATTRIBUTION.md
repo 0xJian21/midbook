@@ -195,6 +195,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
 | src/lib/quote.ts, src/lib/quote.test.ts, e2e/quote.spec.ts | Claude Code | M9 client fetch/mapping for the quote, unit tests, and Playwright spec with a mocked /api/quote. |
 | src/DraftCard.tsx, docs/screenshots/m4-*.png | Claude Code | M9: small labelled quote block on the intent card; M4 card shots refreshed because the card copy changed. |
+| docs/prompts/m10-ens.md | Claude Code | M10 ENS identity prompt, verbatim (read-only names/avatars, reuse M9 RPC, console and Telegram, MCP deferred). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -407,6 +408,10 @@ See `docs/prompts/rename-intents.md` for the full prompt.
 ### M9 Uniswap quotes (Claude Code)
 
 See `docs/prompts/m9-uniswap.md` for the full prompt.
+
+### M10 ENS identity (Claude Code)
+
+See `docs/prompts/m10-ens.md` for the full prompt.
 ### Telegram audit hook (Claude Code)
 
 See `docs/prompts/tg-audit-hcs.md` for the full prompt.
