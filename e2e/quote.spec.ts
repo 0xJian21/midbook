@@ -32,6 +32,7 @@ test("intent card shows a labelled quote block when the quote succeeds", async (
   await expect(meta).toContainText("Uniswap v3 QuoterV2")
   await expect(meta).toContainText("Ethereum")
   await expect(meta).toContainText("not an offer to swap")
+  await expect(meta).toContainText("Live Ethereum price, not from the demo marks")
   await expect(meta).toContainText(/\d{1,2}:\d{2}:\d{2}/)
   expect(urls[0]).toContain("underlying=ETH&amount=3")
   // The rest of the card still works.

@@ -52,7 +52,7 @@ export function DraftCard({
       <p className={`break-words text-sm ${denied ? "text-destructive" : ""}`} data-testid={`draft-rule-${u}`}>
         {ruleLine(d.decision)}
       </p>
-      <QuoteBlock key={`${u}-${d.size}`} underlying={u} size={d.size} />
+      <QuoteBlock key={`${u}-${d.size}`} underlying={u} size={d.size} source={source} />
       {d.decidedAt !== undefined && (
         <p className="text-sm text-muted-foreground" data-testid={`draft-decided-at-${u}`}>
           {new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
@@ -89,7 +89,7 @@ function Item({ label, value, testid }: { label: string; value: string; testid?:
 }
 
 // Read-only Uniswap price check for the spot side. A failure only affects this block.
-function QuoteBlock({ underlying: u, size: amount }: { underlying: string; size: number }) {
+function QuoteBlock({ underlying: u, size: amount, source }: { underlying: string; size: number; source: DataSource }) {
   const [state, setState] = useState<QuoteState>({ status: "loading" })
   useEffect(() => {
     let live = true
@@ -115,7 +115,7 @@ function QuoteBlock({ underlying: u, size: amount }: { underlying: string; size:
       </p>
       {state.status === "ok" && (
         <p className="break-words text-muted-foreground" data-testid={`draft-quote-meta-${u}`}>
-          {state.quote.source}, {state.quote.chain}, {state.quote.pool}, {new Date(state.quote.quotedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" })}. A price check only, not an offer to swap.
+          {state.quote.source}, {state.quote.chain}, {state.quote.pool}, {new Date(state.quote.quotedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" })}. A price check only, not an offer to swap.{source === "demo" ? " Live Ethereum price, not from the demo marks." : ""}
         </p>
       )}
     </div>
