@@ -7,12 +7,13 @@ import { auditPlugin } from './server/hcs/vite-plugin.ts'
 import { explainPlugin } from './server/vite-plugin.ts'
 import { quotePlugin } from './server/quote/vite-plugin.ts'
 import { ensPlugin } from './server/ens/vite-plugin.ts'
+import { mcpPlugin } from './server/mcp/vite-plugin.ts'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), explainPlugin(), auditPlugin(), quotePlugin(), ensPlugin()],
+  plugins: [react(), tailwindcss(), explainPlugin(), auditPlugin(), quotePlugin(), ensPlugin(), mcpPlugin()],
   test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.ts'] },
   resolve: {
     alias: {
