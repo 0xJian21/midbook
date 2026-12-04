@@ -141,7 +141,7 @@ export function createBot(deps: BotDeps) {
   }
 
   async function postDraft(chatId: number, alertText: string, draft: Draft, demo = false): Promise<number> {
-    // `id` is the short callback key. The draft keeps its own `<underlying>-<ms>` id, which the audit
+    // `id` is the short callback key. The draft keeps its own `<underlying>-<random>` id, which the audit
     // schema requires for the eventId.
     const id = `${now().toString(36)}${(seq++).toString(36)}`
     const stored = draft

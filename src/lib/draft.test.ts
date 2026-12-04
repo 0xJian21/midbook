@@ -8,6 +8,7 @@ import {
   ruleLine,
   type DraftEvent,
 } from "./draft"
+import { INTENT_ID_RE } from "./audit/audit"
 import { groupLegs, type HedgeGroup } from "./hedge"
 import { DEFAULT_POLICY_CONFIG } from "./policy/config"
 import { INITIAL_POLICY_STATE, type PolicyState } from "./policy/policy"
@@ -49,6 +50,20 @@ const under = () => group({ spot: "10", short: "7", mark: 3000, szDecimals: 4 })
 const small = () => group({ spot: "0.1", short: "0.07", mark: 3000, szDecimals: 4 })
 
 const T2 = Date.UTC(2026, 11, 4, 13)
+
+describe("draftHedgeFix intent id", () => {
+  // Interrogate finding 3: a clock id (`ETH-<ms>`) could be guessed and its drafted event posted
+  // first by someone else, who would then hold the approval token.
+  it("is the underlying plus a random suffix, not the clock, and valid for the audit schema", () => {
+    const ids = new Set(Array.from({ length: 50 }, () => draftOf(small()).id))
+    expect(ids.size).toBe(50)
+    for (const id of ids) {
+      expect(id).toMatch(INTENT_ID_RE)
+      expect(id).toMatch(/^ETH-/)
+      expect(id).not.toContain(String(NOW))
+    }
+  })
+})
 
 describe("draftHedgeFix size and side", () => {
   it("sells the missing perp size when under-hedged, and drift after is about 0", () => {
