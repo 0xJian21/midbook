@@ -60,7 +60,7 @@ export function createProdServer(opts: {
     fetch: fetchFn,
     now: () => now().getTime(),
   }
-  const executeOpts = { offline, configured: () => demoSignerConfigured(env) }
+  const executeOpts = { offline, env, now: () => now().getTime(), configured: () => demoSignerConfigured(env) }
   const serveStatic = createStaticHandler(distDir)
 
   return createServer(async (req, res) => {

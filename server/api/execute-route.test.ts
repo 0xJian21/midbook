@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ExecuteReply } from "../../src/lib/execute.ts"
 import type { AuditRequest } from "./audit-route.ts"
 import { marketableOrder } from "../hl/exchange.ts"
-import { handleExecute, handleExecutePreview } from "./execute-route.ts"
+import type { IncomingMessage, ServerResponse } from "node:http"
+import { Readable } from "node:stream"
+import type { ExecuteDeps } from "../execute/execute.ts"
+import { handleExecute, handleExecuteHttp, handleExecutePreview, resetExecuteGuardForTests } from "./execute-route.ts"
 
 const ok = { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" }
 const req = (over: Partial<AuditRequest> = {}, body: string | null = '{"a":1}'): AuditRequest => ({
@@ -97,5 +100,57 @@ describe("handleExecutePreview", () => {
     expect(await handleExecutePreview({ method: "POST", url: "/" }, { fetch: f })).toMatchObject({ status: 405 })
     expect(await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: f, offline: true })).toMatchObject({ status: 503 })
     expect(f).not.toHaveBeenCalled()
+  })
+})
+
+// The guard in front of handleExecute, as the dev plugin and the prod server both mount it.
+describe("handleExecuteHttp guard", () => {
+  beforeEach(resetExecuteGuardForTests)
+  // Deps are empty: a refused request must never reach the signer, the ledger or Hyperliquid.
+  const deps = {} as ExecuteDeps
+  async function call(headers: Record<string, string>, env: Record<string, string> = {}, ip = "10.0.0.1") {
+    const req = Object.assign(Readable.from(['{"a":1}']), { method: "POST", headers, socket: { remoteAddress: ip } }) as unknown as IncomingMessage
+    const out = { status: 0, headers: {} as Record<string, string>, body: "" }
+    const res = {
+      setHeader: (k: string, v: string) => void (out.headers[k.toLowerCase()] = v),
+      end: (b: string) => void (out.body = b),
+      set statusCode(c: number) {
+        out.status = c
+      },
+    } as unknown as ServerResponse
+    await handleExecuteHttp(deps, req, res, { offline: true, env, configured: () => true, now: () => 1000 })
+    return out
+  }
+
+  it("403s a disallowed origin", async () => {
+    const r = await call({ ...ok, origin: "http://evil.example" })
+    expect(r.status).toBe(403)
+    expect(JSON.parse(r.body)).toEqual({ ok: false, error: "forbidden" })
+    expect((await call({ host: ok.host, "content-type": ok["content-type"] })).status).toBe(403)
+  })
+
+  it("uses MIDBOOK_EXPLAIN_ALLOWED_ORIGINS", async () => {
+    const env = { MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://app.example" }
+    expect((await call(ok, env)).status).toBe(403)
+    // An allowed origin passes the guard; offline then answers 503.
+    const r = await call({ host: "app.example", origin: "https://app.example", "content-type": "application/json" }, env)
+    expect(r.status).toBe(503)
+  })
+
+  it("429s with Retry-After over 5 per window, and keys on the socket address unless trust-proxy", async () => {
+    for (let i = 0; i < 5; i++) expect((await call({ ...ok, "x-forwarded-for": `1.1.1.${i}` })).status).toBe(503)
+    const r = await call({ ...ok, "x-forwarded-for": "1.1.1.99" })
+    expect(r.status).toBe(429)
+    expect(r.headers["retry-after"]).toBe("60")
+    expect(JSON.parse(r.body)).toEqual({ ok: false, error: "rate_limited" })
+    // Another socket address has its own budget.
+    expect((await call(ok, {}, "10.0.0.2")).status).toBe(503)
+  })
+
+  it("keys on the rightmost X-Forwarded-For hop with MIDBOOK_TRUST_PROXY=1 and honours MIDBOOK_EXECUTE_RATE_LIMIT", async () => {
+    const env = { MIDBOOK_TRUST_PROXY: "1", MIDBOOK_EXECUTE_RATE_LIMIT: "1" }
+    expect((await call({ ...ok, "x-forwarded-for": "1.1.1.1, 5.5.5.5" }, env)).status).toBe(503)
+    expect((await call({ ...ok, "x-forwarded-for": "2.2.2.2, 5.5.5.5" }, env)).status).toBe(429)
+    expect((await call({ ...ok, "x-forwarded-for": "2.2.2.2, 6.6.6.6" }, env)).status).toBe(503)
   })
 })

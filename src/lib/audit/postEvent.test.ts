@@ -116,6 +116,64 @@ describe("postDraftEvent", () => {
   })
 })
 
+describe("approval token", () => {
+  const TOKEN = "f".repeat(64)
+  const approvedEvent: DraftEvent = { type: "approved", draft: { ...draft, status: "approved", decidedAt: NOW } }
+  const withToken = () =>
+    new Response(JSON.stringify({ ...(okBody(5)), approvalToken: TOKEN }))
+  const okBody = (seq: number) => ({
+    ok: true,
+    topicId: "0.0.5",
+    sequenceNumber: seq,
+    consensusTimestamp: null,
+    ts: "2026-12-05T10:00:00.000Z",
+    event: {
+      type: "draft_event",
+      eventId: `ETH-${NOW}:drafted`,
+      kind: "drafted",
+      underlying: "ETH",
+      market: "ETH",
+      side: "sell",
+      notionalUsd: 90,
+      decision: "allow",
+      reason: "within_caps",
+      scope: "demo",
+    },
+  })
+
+  it("keeps the token in memory only and sends it as a header on approve, never in the body", async () => {
+    fetchMock.mockResolvedValueOnce(withToken())
+    await mod.postDraftEvent(drafted, "demo")
+    expect(mod.approvalLost(draft.id)).toBe(false)
+    expect([...storage.values()].join()).not.toContain(TOKEN)
+    fetchMock.mockResolvedValueOnce(okReply(6))
+    await mod.postDraftEvent(approvedEvent, "demo")
+    const [, init] = fetchMock.mock.calls[1]
+    expect(init.headers).toEqual({ "content-type": "application/json", "x-midbook-approval": TOKEN })
+    expect(init.body).not.toContain(TOKEN)
+    // Used: the token is gone.
+    expect(mod.approvalLost(draft.id)).toBe(true)
+  })
+
+  it("is lost when the drafted post failed or the page reloaded", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 503 }))
+    await mod.postDraftEvent(drafted, "demo")
+    expect(mod.approvalLost(draft.id)).toBe(true)
+    fetchMock.mockResolvedValueOnce(withToken())
+    await mod.postDraftEvent(drafted, "demo")
+    vi.resetModules()
+    expect((await import("./postEvent")).approvalLost(draft.id)).toBe(true)
+  })
+
+  it("is dropped by a rejection", async () => {
+    fetchMock.mockResolvedValueOnce(withToken())
+    await mod.postDraftEvent(drafted, "demo")
+    fetchMock.mockResolvedValueOnce(okReply(6))
+    await mod.postDraftEvent({ type: "rejected", draft: { ...draft, status: "rejected", decidedAt: NOW } }, "demo")
+    expect(mod.approvalLost(draft.id)).toBe(true)
+  })
+})
+
 describe("loadPostedIds", () => {
   it("treats corrupt storage as empty and keeps only valid, bounded ids", () => {
     for (const bad of ["not json", "{}", "42", "null"]) {
