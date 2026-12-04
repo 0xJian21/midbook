@@ -14,6 +14,7 @@
     "hcs:create-topic": "node --env-file-if-exists=.env scripts/hcs-create-topic.ts",
     "hcs:post": "node --env-file-if-exists=.env scripts/hcs-post.ts",
     "bot": "tsx server/telegram/run.ts",
+    "test:live:m7": "playwright test -c playwright.live.config.ts",
     "hl:close": "node --env-file-if-exists=.env --import tsx scripts/hl-testnet-close.ts"
   },
   "dependencies": {
