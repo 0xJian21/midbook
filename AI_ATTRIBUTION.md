@@ -183,6 +183,9 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/history.test.ts | Claude Code | Chart polish: tests that All starts on the earliest first event day, for a young account and across aggregated addresses. |
 | src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Grok Bot (by hand, review) | Chart polish review: drop a cadence x-tick that is the day before the last label so they do not overlap, and widen the right chart margin so the final date is not clipped. |
 | docs/prompts/polish-labels-scroll.md | Claude Code | Console polish prompt, verbatim (shared audit human labels for demo and live, hedge-groups table scrolls at 390 with a sticky Underlying column). |
+| src/lib/audit/summary.ts, src/lib/audit/summary.test.ts, src/AuditLog.tsx, src/lib/audit/fixtures.ts, src/lib/audit/audit.test.ts | Claude Code | Console polish: the audit row body is one shared `summary` helper; policy decisions read as a sentence via `reasonLabel`; demo fixture and test use `over_order_cap`. |
+| src/HedgeGroups.tsx, e2e/layout.spec.ts | Claude Code | Console polish: hedge groups table sits in one horizontal scroll wrapper with a sticky Underlying column; 390px Playwright test. |
+| e2e/audit.spec.ts, e2e/fixtures/mock-audit.ts | Claude Code | Console polish: demo and live audit tests assert the human policy sentence and no raw codes; live fixture gains a policy decision. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
