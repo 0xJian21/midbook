@@ -101,6 +101,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5: alert polling, drift drafts posted with Approve/Reject (Dismiss only when denied), in-memory bounded draft map, callbacks through M4 `decideAndEmit`, `onEvent` hook; tests for the button flows, forged approve, expiry, callback_data size and token hygiene. |
 | server/telegram/run.ts, package.json, pnpm-lock.yaml | Claude Code | M5: `pnpm bot` entry (env, long polling, backoff, per-update error catch, watched-address alert timer; the only untested file) and the `tsx` devDependency. |
 | server/telegram/guards.test.ts | Claude Code | M5: source guards (no TELEGRAM or `server/` import under `src/`, no exchange URL or signing/Hedera import in the bot); checked by temporarily adding a violation. |
+| .env.example, README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M5: Telegram env names only (server-side, never `VITE_`), README "Telegram bot" section, `pnpm bot` command and the token rule in CLAUDE.md, M5 status line in PLAN. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -188,3 +189,7 @@ See `docs/prompts/m3c.md` for the full prompt.
 Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet, Dec 4): attack `src/lib/policy/` (caps, venue/market/tool allowlists, fail-closed on bad state or config, freeze/reset, key/seed screen evasion, "No action taken" denies), smallest panel, one round. Two findings accepted and fixed with tests first: `evaluateOrder` denies with `invalid_data` instead of throwing when request fields can't be read (cc56598), and the key screen covers common English synonyms such as signing/wallet/agent key (58b6301). Non-English phrasing is out of scope for regex; the real defence is that no key is in the agent's reach (M7).
 
 Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.
+
+### M5 Telegram bot (Claude Code)
+
+See `docs/prompts/m5.md` for the full prompt.

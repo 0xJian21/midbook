@@ -12,6 +12,14 @@ Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uni
 ## Status
 Phase 0: M0 scaffold, M1 console, M2 hedge groups, and the M12 landing page at `/` (part 1). Phase 1 is read-only (public Hyperliquid data, no keys). See [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md).
 
+## Telegram bot
+`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts drafts with Approve and Reject buttons. Approving only records the decision; nothing is sent to the exchange.
+
+1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN` (server-side env only, never committed).
+2. Run `pnpm bot` with no `TELEGRAM_OWNER_CHAT_ID`, message the bot, and read your chat id from the "Waiting for owner" log line.
+3. Set `TELEGRAM_OWNER_CHAT_ID` to it and restart. Only that chat is accepted; every other chat is ignored.
+4. Optional: `TELEGRAM_WATCH_ADDRESSES` (comma-separated) and `TELEGRAM_POLL_SECONDS` (default 60, minimum 15) turn on alerts.
+
 ## AI attribution
 See [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) for which files were AI-written and the prompts used.
 
