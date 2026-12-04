@@ -43,36 +43,36 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --background: #0b0f14;
+  --foreground: #e8eef6;
+  --card: #111b2b;
+  --card-foreground: #e8eef6;
+  --popover: #111b2b;
+  --popover-foreground: #e8eef6;
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --surface-accent: oklch(0.269 0 0);
-  --surface-accent-foreground: oklch(0.985 0 0);
+  --secondary: #18253a;
+  --secondary-foreground: #e8eef6;
+  --muted: #18253a;
+  --muted-foreground: #8b99ae;
+  --surface-accent: #18253a;
+  --surface-accent-foreground: #e8eef6;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: #18253a;
+  --input: #18253a;
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar: #111b2b;
+  --sidebar-foreground: #e8eef6;
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent: #18253a;
   --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-border: #18253a;
   --sidebar-ring: oklch(0.556 0 0);
 }
 
@@ -102,8 +102,8 @@
   --color-accent: #6e8bff;
   --color-accent-foreground: #0b1020;
   /* Snapshot card (dark surface). */
-  --color-snapshot-surface: #0f1624;
-  --color-snapshot-border: #1f2a3d;
+  --color-snapshot-surface: #111b2b;
+  --color-snapshot-border: #18253a;
   --color-snapshot-text: #e8eef6;
   --color-snapshot-label: #8b99ae;
   --color-snapshot-leg: #b4c0d4;
