@@ -121,7 +121,7 @@ Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed)
 
 1. Method must be POST, else 405.
 2. Origin allowlist: the `Origin` header (or `Referer`, if there is no `Origin`) must be in `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`. Missing, unparsable or unlisted gives 403. Empty list means localhost and 127.0.0.1 only.
-3. In-memory per-IP limit: default 30 requests per 60 s window (`MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`; invalid or 0 uses the default). Over the limit gives 429 with `Retry-After`.
+3. In-memory per-IP limit: default 30 requests per 60 s window (`MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`; invalid or 0 uses the default). Over the limit gives 429 with `Retry-After`. `POST /api/mcp` uses the same limiter and settings with its own per-IP counter.
 4. Body capped at 16 KB. Without `OPENROUTER_API_KEY`, or on any upstream failure, Explain returns the rule-based text.
 
 The limiter is per process and in memory: a restart resets it, and two processes would each have their own.
