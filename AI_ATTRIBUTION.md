@@ -100,6 +100,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5: bot core with injected API, loader, clock and log. Fail-closed owner auth (chat id and sender id), `/start`, `/status`, ignored-chat logging (chat id and update type only); tests written alongside. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5: alert polling, drift drafts posted with Approve/Reject (Dismiss only when denied), in-memory bounded draft map, callbacks through M4 `decideAndEmit`, `onEvent` hook; tests for the button flows, forged approve, expiry, callback_data size and token hygiene. |
 | server/telegram/run.ts, package.json, pnpm-lock.yaml | Claude Code | M5: `pnpm bot` entry (env, long polling, backoff, per-update error catch, watched-address alert timer; the only untested file) and the `tsx` devDependency. |
+| server/telegram/guards.test.ts | Claude Code | M5: source guards (no TELEGRAM or `server/` import under `src/`, no exchange URL or signing/Hedera import in the bot); checked by temporarily adding a violation. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

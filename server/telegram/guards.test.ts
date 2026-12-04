@@ -1,0 +1,55 @@
+// Cheap source guards: the Telegram token never reaches the browser bundle, and the bot has no
+// way to execute anything.
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f)
+    return statSync(p).isDirectory() ? walk(p) : [p]
+  })
+
+const read = (p: string) => readFileSync(p, "utf8")
+const src = walk("src").filter((p) => /\.(ts|tsx|css)$/.test(p))
+// Source files only: the tests mention the exchange and HL hosts on purpose, to check they are never reached.
+const bot = walk("server/telegram").filter((p) => p.endsWith(".ts") && !p.endsWith(".test.ts"))
+
+describe("source guards", () => {
+  it("finds the files it guards", () => {
+    expect(src.length).toBeGreaterThan(10)
+    expect(bot.length).toBeGreaterThan(5)
+  })
+
+  it("nothing under src/ mentions TELEGRAM or imports server/", () => {
+    for (const p of src) {
+      const text = read(p)
+      expect(text, p).not.toMatch(/TELEGRAM/)
+      expect(text, p).not.toMatch(/from\s+["'][^"']*\bserver\//)
+    }
+  })
+
+  it("vite config does not define or expose the token", () => {
+    expect(read("vite.config.ts")).not.toMatch(/telegram|define\s*:/i)
+  })
+
+  it("the bot has no exchange URL, no /exchange path and no signing or Hedera import", () => {
+    for (const p of bot) {
+      const text = read(p)
+      expect(text, p).not.toMatch(/api\.hyperliquid/)
+      expect(text, p).not.toMatch(/\/exchange/)
+      expect(text, p).not.toMatch(/\bexchange\b.*(fetch|post|url)/i)
+      expect(text, p).not.toMatch(/from\s+["'][^"']*(hedera|ethers|viem|wallet|sign|secp|noble|crypto)[^"']*["']/i)
+    }
+  })
+
+  it("the bot only imports the pure src/lib modules plus its own files", () => {
+    const allowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|hedge|format|demo|hyperliquid|policy\/(config|policy))\.ts$)/
+    for (const p of bot) {
+      for (const m of read(p).matchAll(/from\s+["']([^"']+)["']/g)) {
+        const spec = m[1]
+        if (spec.startsWith(".")) expect(spec, `${p}`).toMatch(allowed)
+      }
+    }
+  })
+})
