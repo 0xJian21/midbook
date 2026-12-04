@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 const ENV_NAME = /\b(?:env|process\.env)\.((?:MIDBOOK|HEDERA|TELEGRAM|HL|OPENROUTER)_[A-Z_]+)/g
+// Rate-limit names built from a prefix in server/api/execute-route.ts (`${prefix}_RATE_LIMIT`).
+const RATE_PREFIX = /\bprefix: "(MIDBOOK_[A-Z_]+)"/g
 
 // Every env name read by non-test code under server/ must be in the production env template.
 describe("deploy/midbook.env.example", () => {
@@ -12,7 +14,9 @@ describe("deploy/midbook.env.example", () => {
     const read = new Set<string>()
     for (const f of readdirSync("server", { recursive: true, encoding: "utf8" })) {
       if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue
-      for (const m of readFileSync(`server/${f}`, "utf8").matchAll(ENV_NAME)) read.add(m[1])
+      const src = readFileSync(`server/${f}`, "utf8")
+      for (const m of src.matchAll(ENV_NAME)) read.add(m[1])
+      for (const m of src.matchAll(RATE_PREFIX)) read.add(`${m[1]}_RATE_LIMIT`).add(`${m[1]}_RATE_WINDOW_MS`)
     }
     expect(read.size).toBeGreaterThan(10)
     expect([...read].filter((n) => !template.has(n))).toEqual([])

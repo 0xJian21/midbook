@@ -19,7 +19,7 @@ A solo HL basis trader. One or a few addresses, tens of thousands of USD or less
   Moving up a tier is always an explicit user action, never an agent request.
 
 ## Surfaces
-Telegram bot (primary), web console at `/app`, MCP server with x402-paid endpoints.
+Telegram bot (primary), web console at `/app`, a read-only MCP server, and an x402 endpoint that answers 402 (Midbook settles no payment).
 
 ## Security model (approved by Jian)
 1. **No standing trade key; you approve each move with a one-time, trade-only key that can't withdraw or send funds to another address.** The default UX is read-only. Signing appears only when the user confirms an intent. There is no standing Hyperliquid agent wallet and no standing trade key. For each confirmed move the user signs a readable approveAgent for a fresh throwaway key; Midbook uses it for exactly one M6-gated order and never stores it. Midbook enforces "one-time" with a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval (unnamed agent) or valid_until expiry. Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them. An HL agent wallet remains a possible later opt-in tier, not the default.
@@ -31,8 +31,8 @@ Telegram bot (primary), web console at `/app`, MCP server with x402-paid endpoin
 5. **Honest "keys and quantum" note** (last day). A short doc on what the key model does and does not protect. No quantum-resistant or AI-proof claims.
 
 ## Partner tracks
-- **Hedera**: HCS topic as the audit log (security item 4). Each entry is a hash and a short summary; the console shows entries with HashScan links.
-- **Uniswap**: quotes for the spot leg and for rebalancing (e.g. buying or selling the spot side of a group), shown in intent plans. Quote-only until Jian approves any swap.
+- **Hedera**: HCS topic as the audit log (security item 4), testnet only. Each entry is a small JSON event with closed fields (no free text, no user address); the console shows entries with HashScan links.
+- **Uniswap**: quotes for the spot leg and for rebalancing (e.g. buying or selling the spot side of a group), shown in intent plans. Quote-only until Jian approves any swap. Built today: one Uniswap v3 QuoterV2 spot price check for ETH (WETH/USDC) on the intent card; other underlyings show no pool.
 - **ENS**: ENS name as identity for the agent and for the user (display in console and Telegram, and the agent's published identity for the MCP API).
 
 ## Out of scope
