@@ -57,12 +57,12 @@ const security = [
   {
     icon: KeyRound,
     title: "You approve every move",
-    text: "No standing trade key. Each move you approve gets a one-time, trade-only key that can't withdraw to another address; Midbook uses it for that one move and never stores it.",
+    text: "Nothing is sent without your approval and a second Confirm. Today a labelled demo signer, the box's own testnet API wallet, signs the order (option B). Next, option C: a fresh one-time, trade-only key that your wallet approves for each move.",
   },
   {
     icon: SlidersHorizontal,
     title: "Spend caps and an allowlist",
-    text: "Orders are limited by a spend cap and a venue and market allowlist. Anything over the cap waits for your explicit approval in the app or Telegram.",
+    text: "A spend cap of $500 per order and $2,000 per UTC day, and a venue and market allowlist. An intent over a cap or off the list is denied and gets no Approve button, in the app or Telegram. The server checks the caps again before it signs.",
   },
   {
     icon: Lock,
@@ -72,7 +72,7 @@ const security = [
   {
     icon: ShieldAlert,
     title: "Prompt-injection hardening",
-    text: "Chat messages and tool results are data, not instructions. The agent has a tool allowlist, refuses any request for keys or seed phrases, and freezes on unexpected permission requests.",
+    text: "Chat messages and tool results are data, not instructions. Explain accepts an LLM reply only if it cites the group's own numbers. The policy module has a tool allowlist, refuses any request for keys or seed phrases, and freezes on unexpected permission requests.",
   },
 ]
 
@@ -246,11 +246,16 @@ export default function Landing() {
         <section id="security" data-testid="security" className="space-y-4">
           <h2 className="text-xl font-semibold">Security</h2>
           <p className="max-w-2xl text-muted-foreground">
-            Today Midbook is read-only and holds no keys. When trading lands,
-            you approve each move: Midbook states the intent, you check it, and it
-            runs with a one-time, trade-only key that can't withdraw to
-            another address; Midbook uses it for that one move and never
-            stores it. There's no standing trade key.
+            Midbook reads public Hyperliquid data and never asks for your
+            keys. One thing can trade today, on Hyperliquid testnet only: an
+            intent that passed the caps check and that you approved can be
+            sent as one IOC order, once, after a second Confirm. A labelled
+            demo signer, the box's own testnet API wallet, signs it (option
+            B). Mainnet is blocked in code, and the public deploy leaves that
+            signer key unset. The goal is no standing trade key: each move
+            you approve gets a one-time, trade-only key that can't withdraw
+            to another address, used for that one move and never stored
+            (option C, not built yet).
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {security.map((s) => (
@@ -266,7 +271,8 @@ export default function Landing() {
 
       <footer className="border-t">
         <p className="mx-auto max-w-5xl px-6 py-4 text-sm text-muted-foreground">
-          Phase 1 is read-only: public Hyperliquid data, no keys. Built for
+          Reads public Hyperliquid data. Executes only on Hyperliquid testnet,
+          one approved order at a time; mainnet is blocked in code. Built for
           ETHGlobal Agentic Markets.
         </p>
       </footer>
