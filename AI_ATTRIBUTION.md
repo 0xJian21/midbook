@@ -574,6 +574,13 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `server/static.test.ts` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Regression test: the static handler must not leave an unhandled realpath rejection when dist is gone. |
 | `docs/OPTION_C.md`, `docs/prompts/option-c-note.md` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Option C design note (testnet, per-intent one-time key), the ranked list of other pending features from #39, and the prompt, summarised. |
 
+## Console polish (branch `console-polish`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/console-polish.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the console polish pass, summarised. |
+| `src/Console.tsx`, `e2e/smoke.spec.ts`, `e2e/snapshot.spec.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The placeholder "Sidebar" becomes a sticky sidebar with the Midbook logo (link home) and a two-item nav (Portfolio, Overview); tests look for the logo link instead of the placeholder text. |
+| `src/HedgeGroups.tsx`, `e2e/execute.spec.ts`, `server/execute/bundle.test.ts`, `docs/DEMO_SCRIPT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Order size field on one row ("Testnet order size (USD)", placeholder "full drift", muted helper text); "Near liquidation" badge under the value so the Liq. distance column aligns; the sticky Underlying cell follows the row hover tint and gets a hairline edge when the table scrolls sideways. |
 ## Production quote and ENS routes (branch `prod-routes`)
 
 | Path | Author | Notes |

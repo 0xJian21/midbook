@@ -39,7 +39,10 @@ const LIQ_ABSURD_NOTE =
 // The wrapper is the one horizontal scroller (the Table's own container stops clipping), so the page
 // never grows with the table. The name column stays pinned on a solid surface.
 const SCROLL = "min-w-0 max-w-full overflow-x-auto [&_[data-slot=table-container]]:overflow-visible"
-const STICKY = "sticky left-0 z-10 bg-background"
+// The sticky cell is opaque, so it takes the row's hover tint as a solid mix. Below lg the table can scroll
+// sideways, so a hairline separates the pinned column from the cells sliding under it.
+const STICKY =
+  "sticky left-0 z-10 bg-background [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] max-lg:shadow-[inset_-1px_0_0_var(--border)]"
 
 const orDash = <T,>(v: number | null, f: (v: number) => T) => (v === null ? dash : f(v))
 
@@ -170,19 +173,27 @@ export function HedgeGroups({
         </p>
       )}
       {hedged.length > 0 && (
-        <label className="flex max-w-xl flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          Testnet order size (USD, optional): state new intents at this notional instead of the full drift gap, still checked by M6
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <label htmlFor="intent-notional" className="font-medium">
+            Testnet order size (USD)
+          </label>
           <Input
+            id="intent-notional"
             type="number"
             min="0"
             step="any"
             inputMode="decimal"
-            className="w-28"
+            placeholder="full drift"
+            aria-describedby="intent-notional-help"
+            className="h-8 w-28"
             value={orderSize}
             onChange={(e) => setOrderSize(e.target.value)}
             data-testid="intent-notional"
           />
-        </label>
+          <span id="intent-notional-help" className="text-muted-foreground">
+            Optional. New intents use this notional instead of the full drift gap, still checked by M6.
+          </span>
+        </div>
       )}
       {explain && <ExplainPanel state={explain} source={source} />}
       {Object.values(drafts)
@@ -309,9 +320,11 @@ function GroupRow({
           </span>
         )}
         {liqAlert && (
-          <Badge variant="destructive" data-testid={`liq-badge-${u}`} title={`Liq. distance under ${LIQ_DISTANCE_ALERT_PCT}%`}>
-            Near liquidation
-          </Badge>
+          <div>
+            <Badge variant="destructive" data-testid={`liq-badge-${u}`} title={`Liq. distance under ${LIQ_DISTANCE_ALERT_PCT}%`}>
+              Near liquidation
+            </Badge>
+          </div>
         )}
       </TableCell>
       <TableCell className="w-[5.5rem]">

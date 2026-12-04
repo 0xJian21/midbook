@@ -8,7 +8,7 @@ test("landing and console load", async ({ page }) => {
   ).toBeVisible()
   await page.getByRole("link", { name: "Open console" }).click()
   await expect(page).toHaveURL(/\/app$/)
-  await expect(page.getByText("Sidebar")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Midbook home" })).toBeVisible()
   await expect(page.getByLabel("Wallet address")).toBeVisible()
 
   await page.goto("/app")
