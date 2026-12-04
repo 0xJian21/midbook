@@ -1,5 +1,5 @@
-import { useRef, useState } from "react"
-import { Info } from "lucide-react"
+import { useRef, useState, type ReactNode } from "react"
+import { Info, Sparkles } from "lucide-react"
 import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -87,7 +87,7 @@ export function HedgeGroups({
       {hedged.length === 0 ? (
         <p className="text-muted-foreground">No spot + perp short pairs.</p>
       ) : (
-        <Table>
+        <Table className="[&_td]:px-1 [&_th]:px-1">
           <TableHeader>
             <TableRow>
               <TableHead>Underlying</TableHead>
@@ -100,7 +100,7 @@ export function HedgeGroups({
               <TableHead className="text-right">Mark</TableHead>
               <TableHead className="text-right">Liq. price</TableHead>
               <TableHead className="text-right">Liq. distance</TableHead>
-              <TableHead />
+              <TableHead className="w-[5.5rem]" aria-label="Actions" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -213,13 +213,31 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
           </Badge>
         )}
       </TableCell>
-      <TableCell>
-        <Button variant="outline" size="sm" disabled={busy} onClick={onExplain} data-testid={`explain-${u}`}>
-          {busy ? "Explaining…" : "Explain"}
-        </Button>
+      <TableCell className="w-[5.5rem]">
+        <RowActions>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            disabled={busy}
+            onClick={onExplain}
+            data-testid={`explain-${u}`}
+            aria-label={busy ? "Explaining…" : "Explain"}
+            title={busy ? "Explaining…" : "Explain"}
+          >
+            <Sparkles />
+          </Button>
+        </RowActions>
       </TableCell>
     </TableRow>
   )
+}
+
+/**
+ * Fixed-width actions column: sized for two icon buttons, never wraps or grows.
+ * Slot: add another icon-only `<Button size="icon-sm">` (e.g. Draft) as a sibling child.
+ */
+function RowActions({ children }: { children: ReactNode }) {
+  return <div className="flex w-[4.5rem] flex-nowrap justify-end gap-1">{children}</div>
 }
 
 function UngroupedRows({ g }: { g: HedgeGroup }) {

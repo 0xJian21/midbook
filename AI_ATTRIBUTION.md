@@ -175,3 +175,4 @@ See `docs/prompts/m1c.md` for the full prompt (Iris's spec verbatim plus enginee
 ### M1c layout follow-up: hedge-groups actions column (Claude Code)
 
 See `docs/prompts/m1c-layout.md` for the full prompt.
+| e2e/layout.spec.ts, src/HedgeGroups.tsx | Claude Code | M1c layout follow-up: hedge-groups table fits at 1440 with the sidebar open; icon-only fixed-width RowActions column, tighter cell padding, Playwright layout test (confirmed failing on the previous HedgeGroups.tsx first). |
