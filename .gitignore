@@ -37,3 +37,6 @@ playwright/.cache/
 .midbook-telegram-offset
 .midbook-telegram-offset.*.tmp
 .midbook-telegram.lock
+
+# M7 execution ledger (day usage and executed intent ids)
+.midbook/
