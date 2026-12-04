@@ -99,8 +99,8 @@ describe("rate limit", () => {
 
   it("shares a budget between ::ffff:127.0.0.1 and 127.0.0.1", () => {
     const e = { MIDBOOK_EXPLAIN_RATE_LIMIT: "1" }
-    expect(call({ origin, env: e, ip: clientIp(undefined, "::ffff:127.0.0.1") })).toBeNull()
-    expect(call({ origin, env: e, ip: clientIp(undefined, "127.0.0.1") })?.status).toBe(429)
+    expect(call({ origin, env: e, ip: clientIp({}, undefined, "::ffff:127.0.0.1") })).toBeNull()
+    expect(call({ origin, env: e, ip: clientIp({}, undefined, "127.0.0.1") })?.status).toBe(429)
   })
 
   it("bounds the tracked ips and keeps the per-request sweep cheap under unique-ip floods", () => {
@@ -121,15 +121,38 @@ describe("rate limit", () => {
 
   it("puts requests without an ip in one limited bucket", () => {
     const e = { MIDBOOK_EXPLAIN_RATE_LIMIT: "1" }
-    expect(call({ origin, env: e, ip: clientIp(undefined, undefined) })).toBeNull()
-    expect(call({ origin, env: e, ip: clientIp("", undefined) })?.status).toBe(429)
+    expect(call({ origin, env: e, ip: clientIp({}, undefined, undefined) })).toBeNull()
+    expect(call({ origin, env: e, ip: clientIp({}, "", undefined) })?.status).toBe(429)
   })
 })
 
 describe("clientIp", () => {
-  it("takes the first trimmed X-Forwarded-For hop, else the socket address", () => {
-    expect(clientIp(" 9.9.9.9 , 10.0.0.1", "127.0.0.1")).toBe("9.9.9.9")
-    expect(clientIp(undefined, "::ffff:10.1.2.3")).toBe("10.1.2.3")
-    expect(clientIp(undefined, undefined)).toBe("unknown")
+  const on = { MIDBOOK_TRUST_PROXY: "1" }
+
+  it("ignores X-Forwarded-For unless MIDBOOK_TRUST_PROXY is exactly 1", () => {
+    for (const env of [{}, { MIDBOOK_TRUST_PROXY: "true" }, { MIDBOOK_TRUST_PROXY: "0" }, { MIDBOOK_TRUST_PROXY: " 1" }]) {
+      expect(clientIp(env, "1.2.3.4, 9.9.9.9", "127.0.0.1")).toBe("127.0.0.1")
+    }
+    expect(clientIp({}, "1.2.3.4", undefined)).toBe("unknown")
+  })
+
+  it("shares one bucket across spoofed headers from one socket when off", () => {
+    const e = { MIDBOOK_EXPLAIN_RATE_LIMIT: "1" }
+    const origin = "http://localhost:5173"
+    expect(call({ origin, env: e, ip: clientIp(e, "1.1.1.1", "127.0.0.1") })).toBeNull()
+    expect(call({ origin, env: e, ip: clientIp(e, "2.2.2.2", "127.0.0.1") })?.status).toBe(429)
+  })
+
+  it("uses only the rightmost hop when on, ignoring the leftmost spoof", () => {
+    expect(clientIp(on, "1.2.3.4, 9.9.9.9", "127.0.0.1")).toBe("9.9.9.9")
+    expect(clientIp(on, " 9.9.9.9 ", "127.0.0.1")).toBe("9.9.9.9")
+    expect(clientIp(on, "1.2.3.4, ::ffff:9.9.9.9", "127.0.0.1")).toBe("9.9.9.9")
+  })
+
+  it("falls back to the socket address when on but the header is missing or its last hop is empty", () => {
+    expect(clientIp(on, undefined, "::ffff:10.1.2.3")).toBe("10.1.2.3")
+    expect(clientIp(on, "", "10.1.2.3")).toBe("10.1.2.3")
+    expect(clientIp(on, "1.2.3.4,", "10.1.2.3")).toBe("10.1.2.3")
+    expect(clientIp(on, undefined, undefined)).toBe("unknown")
   })
 })

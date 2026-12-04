@@ -42,7 +42,7 @@ export async function handleExplainHttp(req: IncomingMessage, res: ServerRespons
   const rejected = checkExplainRequest({
     origin: header("origin"),
     referer: header("referer"),
-    ip: clientIp(header("x-forwarded-for"), req.socket.remoteAddress),
+    ip: clientIp(env, header("x-forwarded-for"), req.socket.remoteAddress),
     env,
     now: ctx.now(),
   })

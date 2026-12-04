@@ -232,6 +232,20 @@ describe("/api/explain", () => {
     expect(Number(r.headers["retry-after"])).toBeGreaterThanOrEqual(1)
   })
 
+  it("keys the limiter on the socket address when MIDBOOK_TRUST_PROXY is off, ignoring a spoofed X-Forwarded-For", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example", MIDBOOK_EXPLAIN_RATE_LIMIT: "1" } })
+    expect((await post({ origin: "https://site.example", "x-forwarded-for": "1.1.1.1" })).status).toBe(200)
+    expect((await post({ origin: "https://site.example", "x-forwarded-for": "2.2.2.2" })).status).toBe(429)
+  })
+
+  it("keys on the rightmost X-Forwarded-For hop when MIDBOOK_TRUST_PROXY=1", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://site.example", MIDBOOK_EXPLAIN_RATE_LIMIT: "1", MIDBOOK_TRUST_PROXY: "1" } })
+    const h = (xff: string) => ({ origin: "https://site.example", "x-forwarded-for": xff })
+    expect((await post(h("1.2.3.4, 9.9.9.9"))).status).toBe(200)
+    expect((await post(h("5.6.7.8, 9.9.9.9"))).status).toBe(429)
+    expect((await post(h("1.2.3.4, 8.8.8.8"))).status).toBe(200)
+  })
+
   it("405s GET", async () => {
     await start()
     expect((await call("GET", "/api/explain")).status).toBe(405)

@@ -94,7 +94,7 @@ Run `pnpm build` before (re)starting: the server serves whatever is in `dist/` a
 - Server-side only. Never a `VITE_` name, never committed, never printed in logs. `.env` stays in `.gitignore`; `.env.example` has names only.
 - Put the values in one root-owned file outside the checkout, read via `EnvironmentFile=` (for example `/etc/midbook/midbook.env`), mode 0600 or 0640 with the service group, readable only by the service user. Create and fill it by hand on the VPS. Never paste values into chat, tickets, shell history on shared machines or this repo.
 - Names used by the services:
-  - Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`
+  - Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`, `MIDBOOK_TRUST_PROXY` (set to `1` in the EnvironmentFile when behind nginx)
   - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
   - Server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`
   - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
@@ -111,7 +111,7 @@ Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed)
 
 - Certificates: Let's Encrypt via certbot (nginx) is a typical path; Caddy obtains and renews certificates itself. This is general practice, not a claim about Hostinger tooling. The domain and its DNS must point at the VPS first; the domain is not known to this document.
 - Do not expose the Node process directly: bind it to `127.0.0.1` and open only 80 and 443 in the firewall. Confirm the firewall tooling on the box.
-- **`X-Forwarded-For`.** The explain limiter keys on the first `X-Forwarded-For` entry, falling back to the socket address (`clientIp` in `server/explain-guard.ts`). That is safe only if the proxy overwrites the header with the real client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`; not `$proxy_add_x_forwarded_for`, which appends to a client-supplied value). If the proxy appends or passes it through, a client can send a different value per request and get a fresh bucket each time. Verify with a test request once deployed.
+- **`X-Forwarded-For`.** With `MIDBOOK_TRUST_PROXY=1` (set it in the EnvironmentFile behind nginx) the explain limiter keys on only the rightmost `X-Forwarded-For` hop, falling back to the socket address if the header is missing or its last hop is empty (`clientIp` in `server/explain-guard.ts`). Earlier hops are client-supplied and ignored. Use `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in nginx: it appends the client address, which is the hop the limiter reads. Without the flag (or with any value other than `1`) the header is ignored and the limiter sees only the proxy's loopback address, so all users share one bucket. Do not set the flag if the Node port is reachable without the proxy. Verify with a test request once deployed.
 - The origin check does not depend on that header. It uses `Origin` (or `Referer` when `Origin` is absent).
 - The audit POST same-origin check compares `Origin`'s host with the `Host` header, so the proxy must pass the original `Host` through (nginx: `proxy_set_header Host $host;`, which drops a non-default port, so confirm it matches the browser's `Origin`).
 
@@ -163,7 +163,7 @@ The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller m
 
 - `systemctl status midbook-bot` and `midbook-api` active; exactly one `tsx server/telegram/run.ts` process (`pgrep -af` for it); the lock file exists at the configured absolute path and holds that process's pid.
 - Site loads over HTTPS; the HTTP side redirects.
-- `/api` health (a `GET /api/audit` returning JSON; there is no dedicated health route today, so do not invent one); `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed `X-Forwarded-For` does not give a new bucket.
+- `/api` health (a `GET /api/audit` returning JSON; there is no dedicated health route today, so do not invent one); `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed leading `X-Forwarded-For` entry does not give a new bucket.
 - No secret value appears in `journalctl` output or the nginx and Caddy logs.
 
 ## Rollback
@@ -182,4 +182,4 @@ Keep the previous built `dist/` (for example as a dated directory with a symlink
 - The domain, DNS and the exact public origin to put in `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`.
 - Firewall tooling and what the Hostinger panel exposes. This document makes no claim about hPanel.
 - Service user name and checkout path (placeholders above).
-- The API unit and the proxy rules are untested sketches: nothing has run on the VPS. Confirm the proxy passes `Host` and overwrites `X-Forwarded-For` as described above.
+- The API unit and the proxy rules are untested sketches: nothing has run on the VPS. Confirm the proxy passes `Host` and appends to `X-Forwarded-For` (`$proxy_add_x_forwarded_for`) and that `MIDBOOK_TRUST_PROXY=1` is set, as described above.
