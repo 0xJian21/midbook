@@ -179,6 +179,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | README.md | Grok Bot (by hand, review) | M12 docs review: `/api/audit` is Vite dev-server middleware only, not preview; `/api/explain` is mounted on both. |
 | docs/prompts/m12-docs.md | Claude Code | M12 docs prompt, verbatim (README, keys note, demo script, attribution completeness). |
 | docs/prompts/chart-polish.md | Claude Code | Chart-polish prompt, verbatim (y-tick clearance from $0, final x-axis day, All starts at the earliest event). |
+| src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Claude Code | Chart polish: y-ticks skip a non-zero tick within 15% of the span of $0 (or reading the same as the zero label) with the domain taken from the data, and the x-axis always labels the final day; unit and Playwright tests updated. |
+| src/lib/history.test.ts | Claude Code | Chart polish: tests that All starts on the earliest first event day, for a young account and across aggregated addresses. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -379,8 +381,6 @@ See `docs/prompts/m12-docs.md` for the full prompt.
 ### Chart polish (Claude Code)
 
 See `docs/prompts/chart-polish.md` for the full prompt.
-| src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Claude Code | Chart polish: y-ticks skip a non-zero tick within 15% of the span of $0 (or reading the same as the zero label) with the domain taken from the data, and the x-axis always labels the final day; unit and Playwright tests updated. |
-| src/lib/history.test.ts | Claude Code | Chart polish: tests that All starts on the earliest first event day, for a young account and across aggregated addresses. |
 ### Telegram audit hook (Claude Code)
 
 See `docs/prompts/tg-audit-hcs.md` for the full prompt.
