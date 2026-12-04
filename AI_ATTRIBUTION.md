@@ -103,6 +103,13 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/demo.ts | Claude Code | M3 scope update: invented demo portfolio and the Demo data / Live labels. |
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
+| src/lib/watchlist.ts, src/lib/watchlist.test.ts | Claude Code | M1b: pure watchlist add/remove/tick/parse functions; tests written first (red before green). |
+| src/lib/aggregate.ts, src/lib/aggregate.test.ts | Claude Code | M1b: pure `aggregatePortfolios` (exact decimal sums, null totals unless every ticked address loaded); tests written first (red before green). |
+| src/lib/hyperliquid.ts, src/lib/explain.ts | Claude Code | M1b: `PerpPosition.leverage` may be null (aggregated legs that disagree); explain handles it. |
+| src/components/ui/checkbox.tsx | Claude Code | M1b: added with `shadcn add checkbox`. |
+| src/Console.tsx, e2e/portfolio.spec.ts | Claude Code | M1b: watchlist console (localStorage list, tick boxes, per-address fetch and error, aggregated view); the Load button is now Add. |
+| e2e/watchlist.spec.ts, e2e/fixtures/watchlist.ts, e2e/fixtures/mock-info.ts | Claude Code | M1b: watchlist Playwright tests; mock-info gains an optional per-user override (type-keyed use unchanged); invented fixture numbers. |
+| docs/PLAN.md | Claude Code | M1b status line. |
 | docs/prompts/explain-guard.md | Claude Code | Pre-deploy /api/explain rate limit and origin check prompt, verbatim. |
 | server/explain-guard.ts, server/explain-guard.test.ts | Claude Code | Pre-deploy guard: Origin/Referer allowlist (403) and in-memory per-IP rate limit (429); tests written first. |
 | server/vite-plugin.ts | Claude Code | Pre-deploy guard: runs the guard before handleExplain. |
@@ -119,6 +126,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/screenshots/m4-{approved,rejected,deny}-{1440,390}.png | Claude Code | M4: draft card screenshots at 1440 and 390px, taken by the Playwright spec. |
 | docs/screenshots/m4-allowed-{1440,390}.png | Claude Code | M4 follow-up: allowed (pre-approve) SOL demo card; m4-approved-* now come from the approved SOL demo card. |
 | docs/PLAN.md | Claude Code | M4 status line. |
+| src/Console.tsx | Claude Code | Merge of origin/main into m1b-watchlist: resolved the conflict between the watchlist view and M4/M8 (`scope`, `onDraftEvent`, `<AuditLog />`). Live scope is the ticked addresses, lowercased, sorted, comma-joined; demo scope is `demo`. |
 | src/lib/audit/audit.ts, src/lib/audit/audit.test.ts, src/AuditLog.tsx | Claude Code | M8 wire: new closed `draft_event` audit type (kind, side, decision, scope enums; short ids only), tests, panel label and one-line summary. |
 | server/hcs/service.ts, server/hcs/service.test.ts | Claude Code | M8 wire: per-process eventId dedupe for `draft_event` (duplicates return the first result, use no cap); post result carries `ts` and `event`. |
 | src/lib/audit/draftEvents.ts, src/lib/audit/draftEvents.test.ts | Claude Code | M8 wire: pure mapper from M4 draft events to `draft_event` audit events (drafted with a deny verdict becomes one `denied`); tests. |
@@ -132,6 +140,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
 | .env.example, CLAUDE.md | Grok Bot (by hand, Claude Code capped) | Merge of origin/main into explain-guard: mechanical both-sides conflict resolution only (kept the explain-guard env names and the Hedera env names and rule). |
 | docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
+| src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -219,6 +228,13 @@ See `docs/prompts/m4b.md` for the full prompt.
 
 See `docs/prompts/m3c.md` for the full prompt.
 
+### M1b multi-address watchlist (Claude Code)
+
+See `docs/prompts/m1b.md` for the full prompt.
+
+### M1b review (Claude Code)
+
+See `docs/prompts/m1b-review.md` for the full prompt.
 Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet, Dec 4): attack `src/lib/policy/` (caps, venue/market/tool allowlists, fail-closed on bad state or config, freeze/reset, key/seed screen evasion, "No action taken" denies), smallest panel, one round. Two findings accepted and fixed with tests first: `evaluateOrder` denies with `invalid_data` instead of throwing when request fields can't be read (cc56598), and the key screen covers common English synonyms such as signing/wallet/agent key (58b6301). Non-English phrasing is out of scope for regex; the real defence is that no key is in the agent's reach (M7).
 
 Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.

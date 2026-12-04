@@ -11,7 +11,8 @@ export type PerpPosition = {
   entryPx: string | null
   positionValue: string
   unrealizedPnl: string
-  leverage: { type: string; value: number }
+  // null on an aggregated position whose legs disagree.
+  leverage: { type: string; value: number } | null
   liquidationPx: string | null
   // HL sign convention: positive = paid by the user, negative = received.
   cumFunding?: { sinceOpen: string }
