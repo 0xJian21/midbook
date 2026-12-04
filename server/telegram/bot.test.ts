@@ -359,16 +359,18 @@ describe("/status chunking", () => {
   })
 
   it("a short status is still one message", async () => {
-    const { tg, bot } = setup()
+    const { tg, logs, bot } = setup()
     await bot.handleUpdate(msg("/status " + ADDRESS))
     expect(tg.of("sendMessage")).toHaveLength(1)
+    expect(logs).toEqual(["Answered /status"])
   })
 })
 
 describe("demo alert", () => {
   it("sends one labelled demo draft with Approve and Reject, under the cap, to the owner", async () => {
     const { tg, bot } = setup()
-    await bot.sendDemoAlert()
+    const messageId = await bot.sendDemoAlert()
+    expect(messageId).toBe(100)
     const calls = tg.of("sendMessage")
     expect(calls).toHaveLength(1)
     const { text, chat_id, reply_markup } = calls[0].body

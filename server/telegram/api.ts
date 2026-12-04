@@ -20,7 +20,7 @@ export type Update = {
 
 export type TelegramApi = {
   getUpdates(offset: number, timeoutSec: number): Promise<Update[]>
-  sendMessage(chatId: number, text: string, keyboard?: InlineKeyboard): Promise<void>
+  sendMessage(chatId: number, text: string, keyboard?: InlineKeyboard): Promise<number>
   editMessageText(chatId: number, messageId: number, text: string): Promise<void>
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>
 }
@@ -61,7 +61,8 @@ export function createTelegramApi(
     getUpdates: (offset, timeoutSec) =>
       call<Update[]>("getUpdates", { offset, timeout: timeoutSec }, (timeoutSec + 10) * 1000),
     sendMessage: async (chatId, text, keyboard) => {
-      await call("sendMessage", { chat_id: chatId, text, ...(keyboard && { reply_markup: { inline_keyboard: keyboard } }) }, SHORT)
+      const result = await call<{ message_id: number }>("sendMessage", { chat_id: chatId, text, ...(keyboard && { reply_markup: { inline_keyboard: keyboard } }) }, SHORT)
+      return result.message_id
     },
     editMessageText: async (chatId, messageId, text) => {
       await call("editMessageText", { chat_id: chatId, message_id: messageId, text }, SHORT)

@@ -81,6 +81,7 @@ export function createBot(deps: BotDeps) {
       for (const chunk of chunkText(formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets)))) {
         await api.sendMessage(chatId, chunk)
       }
+      log("Answered /status")
       return
     }
     // /start and anything else: message text is data, never instructions.
@@ -112,13 +113,19 @@ export function createBot(deps: BotDeps) {
 
   async function handleUpdate(update: Update): Promise<void> {
     const m = update.message
-    if (m && fromOwner(m.chat.id, m.from?.id)) return onMessage(m.chat.id, m.text ?? "")
+    if (m && fromOwner(m.chat.id, m.from?.id)) {
+      await onMessage(m.chat.id, m.text ?? "")
+      return
+    }
     const q = update.callback_query
-    if (q && fromOwner(q.message?.chat.id, q.from.id)) return onCallback(q)
+    if (q && fromOwner(q.message?.chat.id, q.from.id)) {
+      await onCallback(q)
+      return
+    }
     logIgnored(update)
   }
 
-  async function postDraft(chatId: number, alertText: string, draft: Draft) {
+  async function postDraft(chatId: number, alertText: string, draft: Draft): Promise<number> {
     const id = `${now().toString(36)}${(seq++).toString(36)}`
     const stored = { ...draft, id }
     drafts.set(id, stored)
@@ -129,14 +136,16 @@ export function createBot(deps: BotDeps) {
       : [{ text: "Dismiss", callback_data: `r:${id}` }]
     const keyboard: InlineKeyboard = [buttons]
     const note = stored.decision.kind === "allow" ? "\nApproving only records your decision. Nothing is sent to the exchange." : ""
+    let messageId: number
     try {
-      await api.sendMessage(chatId, `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
+      messageId = await api.sendMessage(chatId, `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
     } catch (e) {
       // Never delivered: no buttons exist, so the draft must not linger or reach the audit log.
       drafts.delete(id)
       throw e
     }
     onEvent?.({ type: "drafted", draft: stored })
+    return messageId
   }
 
   // One alert poll for one address. A failed read is logged and nothing is sent.
@@ -162,12 +171,12 @@ export function createBot(deps: BotDeps) {
 
   // Test hook for `pnpm bot`: one demo-fixture drift draft to the owner, so Approve and Reject work
   // against this process's in-memory drafts. Labelled as demo data; never read from the exchange.
-  async function sendDemoAlert(): Promise<void> {
+  async function sendDemoAlert(): Promise<number | undefined> {
     if (owner === null) return
     const group = groupLegs(DEMO_PORTFOLIO.positions, DEMO_PORTFOLIO.balances, DEMO_PORTFOLIO.markets).find((g) => g.underlying === "SOL")
     const draft = group && draftHedgeFix(group, DEFAULT_POLICY_CONFIG, INITIAL_POLICY_STATE, now())
     if (!group || group.drift === null || !draft) throw new Error("Demo SOL fixture no longer yields a draft")
-    await postDraft(owner, `${DATA_SOURCE_LABEL.demo}: SOL hedge drift is ${pct(group.drift)}, over the ${DRIFT_ALERT_PCT}% alert threshold.`, draft)
+    return await postDraft(owner, `${DATA_SOURCE_LABEL.demo}: SOL hedge drift is ${pct(group.drift)}, over the ${DRIFT_ALERT_PCT}% alert threshold.`, draft)
   }
 
   return { handleUpdate, pollOnce, sendDemoAlert }
