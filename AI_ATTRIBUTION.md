@@ -366,3 +366,12 @@ Follow-up (Dec 4, Talos, after the Claude Code reliability pass): `runPollLoop` 
 ### M12 docs (Claude Code)
 
 See `docs/prompts/m12-docs.md` for the full prompt.
+
+### Telegram audit hook (Claude Code)
+
+See `docs/prompts/tg-audit-hcs.md` for the full prompt.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `server/telegram/auditHook.ts` | Claude Code | Posts Telegram draft events through the shared `AuditService` and `toDraftAuditEvent`. |
+| `server/telegram/auditHook.test.ts` | Claude Code | Mocked-service tests: approve, reject, denied, non-owner, post failure. |

@@ -52,7 +52,7 @@ They are Vite middleware only, for now, not a production server. `/api/explain` 
 4. Optional: `TELEGRAM_WATCH_ADDRESSES` and `TELEGRAM_POLL_SECONDS` turn on alerts; `TELEGRAM_DEMO_ALERT` (exactly `1`) sends one demo drift draft on startup.
 
 ### Hedera audit topic (testnet only)
-`pnpm hcs:create-topic` creates the topic once (it skips if a topic id is set). `pnpm hcs:post` posts one audit event. The topic id is in `hcs.config.json`. Only topic create and audit messages are ever sent; no HBAR is transferred.
+`pnpm hcs:create-topic` creates the topic once (it skips if a topic id is set). `pnpm hcs:post` posts one audit event. The topic id is in `hcs.config.json`. Only topic create and audit messages are ever sent; no HBAR is transferred. Telegram approvals and rejections post to the same HCS audit path as `/api/audit` (the bot calls the same `AuditService`); without Hedera config the bot logs `Audit not configured` and keeps running.
 
 ## More
 - [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md): which files were AI-written, the merged PRs, and the prompts used.
