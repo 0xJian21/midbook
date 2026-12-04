@@ -573,6 +573,14 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `README.md`, `docs/DEPLOY.md`, `docs/PLAN.md`, `docs/SPEC.md` | Claude Code (Opus) | Docs for random intent ids and token renewal; PLAN M7 open-finding line replaced; the remaining accepted limit stated. |
 | `server/static.test.ts` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Regression test: the static handler must not leave an unhandled realpath rejection when dist is gone. |
 | `docs/OPTION_C.md`, `docs/prompts/option-c-note.md` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Option C design note (testnet, per-intent one-time key), the ranked list of other pending features from #39, and the prompt, summarised. |
+
+## Production quote and ENS routes (branch `prod-routes`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/prod-routes.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt, recorded. |
+| `server/api/eth-read-route.ts`, `server/api/eth-read-route.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | One route module for GET `/api/quote` and `/api/ens`, shared by the dev plugins and `pnpm start`: explain origin allowlist (same-origin GETs pass), per-IP limit per route, fixed error codes, short success-only cache; unit tests with mocked fetch. |
+| `e2e/prod-eth-read.spec.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Both routes on the production server through their real guards, Ethereum RPC mocked. |
 | `docs/prompts/tg-explain.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for Telegram Explain, recorded. |
 | `server/telegram/explain.ts`, `server/telegram/explain.test.ts`, `server/telegram/bot.ts`, `server/telegram/run.ts`, `server/telegram/status.ts`, `server/telegram/guards.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain <address> [UNDERLYING]`: the console's three-part explanation through the same `handleExplain` path (LLM with its reply guard only when a key is set, else rule-based); tests with mocked Telegram, portfolio loader and OpenRouter. |
 | `docs/PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/OPTION_C.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain` documented; M5 status and the #39 ranked list updated (Explain done, state-intent from a command still pending). |

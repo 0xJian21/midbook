@@ -1,4 +1,4 @@
-// Client side of the read-only Uniswap price check. Talks only to the dev-server /api/quote route.
+// Client side of the read-only Uniswap price check. Talks only to the server's /api/quote route (dev server and `pnpm start`).
 export type SpotQuote = {
   underlying: string
   amountIn: string
