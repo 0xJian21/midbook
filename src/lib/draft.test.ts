@@ -154,7 +154,7 @@ describe("draftHedgeFix policy", () => {
     if (d.decision.kind === "deny") {
       expect(d.decision.reason).toBe("over_order_cap")
       expect(d.decision.message).toMatch(/^No action taken: /)
-      expect(ruleLine(d.decision)).toBe("Over the per-order cap of $500.00, so Midbook won't draft this for approval.")
+      expect(ruleLine(d.decision)).toBe("Over the per-order cap of $500.00, so Midbook won't put this intent up for approval.")
     }
   })
   it("denies over the day cap when the state already holds $1,800", () => {
@@ -181,7 +181,7 @@ describe("ruleLine for other denies", () => {
   it("frames the day cap with the config value and no approval promise", () => {
     const state: PolicyState = { day: "2026-12-04", dayNotionalUsd: 1800, frozen: false }
     const d = draftOf(group({ spot: "0.2", short: "0.1", mark: 3000, szDecimals: 4 }), state)
-    expect(ruleLine(d.decision)).toBe("Over the per-day cap of $2,000.00, so Midbook won't draft this for approval.")
+    expect(ruleLine(d.decision)).toBe("Over the per-day cap of $2,000.00, so Midbook won't put this intent up for approval.")
   })
   it("strips the approval sentence from other denies", () => {
     const d = draftOf(group({ coin: "DOGE", spot: "100", short: "50", mark: 0.2 }))

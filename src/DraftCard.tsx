@@ -5,7 +5,7 @@ import { describeDraft, ruleLine, type Draft, type DraftStatus } from "@/lib/dra
 import { pct, size } from "@/lib/format"
 import { formatUsd } from "@/lib/hedge"
 
-const STATUS_LABEL: Record<DraftStatus, string> = { drafted: "Drafted", approved: "Approved", rejected: "Rejected" }
+const STATUS_LABEL: Record<DraftStatus, string> = { drafted: "Intent stated", approved: "Approved", rejected: "Rejected" }
 const STATUS_CLASS: Record<DraftStatus, string> = {
   drafted: "bg-amber-100 text-amber-900",
   approved: "bg-green-600 text-white",
@@ -29,7 +29,7 @@ export function DraftCard({
   return (
     <div className="min-w-0 space-y-3 rounded-md border p-4" data-testid={`draft-card-${u}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-medium">Draft: {u}</h3>
+        <h3 className="font-medium">Intent: {u}</h3>
         <Badge className={STATUS_CLASS[d.status]} data-testid={`draft-status-${u}`}>
           {STATUS_LABEL[d.status]}
         </Badge>

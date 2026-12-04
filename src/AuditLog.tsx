@@ -18,11 +18,11 @@ const LABELS: Record<AuditEvent["type"], string> = {
   drift_alert: "Drift alert",
   explain_generated: "Explain generated",
   policy_decision: "Policy decision",
-  draft_event: "Draft event",
+  draft_event: "Intent",
 }
 
 const KIND_LABELS: Record<DraftEventKind, string> = {
-  drafted: "Drafted",
+  drafted: "Intent stated",
   approved: "Approved",
   rejected: "Rejected",
   denied: "Denied",
