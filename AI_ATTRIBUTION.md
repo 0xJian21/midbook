@@ -446,3 +446,9 @@ See `docs/prompts/prod-server.md` for the full prompt.
 | `server/prod.test.ts` | Claude Code | Real-HTTP tests of the production server with fake fetch, env and HCS client (no network). |
 | `e2e/prod-server.spec.ts` | Claude Code | Playwright smoke of `pnpm start` on its own port: landing, `/app?demo=1` via SPA fallback, offline `GET /api/audit`. |
 | `README.md`, `CLAUDE.md`, `.env.example`, `docs/DEPLOY.md`, `docs/PLAN.md` | Claude Code | Production server run command, env names and deploy plan updates. |
+| `server/explain-guard.ts`, `server/api/explain-route.ts`, `server/prod-server.ts`, `server/explain-guard.test.ts`, `server/prod.test.ts`, `README.md`, `CLAUDE.md`, `.env.example`, `docs/DEPLOY.md` | Claude Code | `MIDBOOK_TRUST_PROXY` (default off): `clientIp` ignores `X-Forwarded-For` unless the flag is `1`, then uses only the rightmost hop. Tests and docs updated. |
+
+### MIDBOOK_TRUST_PROXY (Claude Code)
+
+See `docs/prompts/trust-proxy.md` for the full prompt.
+
