@@ -173,10 +173,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/KEYS.md | Claude Code | M12 docs: how keys and secrets are handled today, the M7 plan (not built), and what the key model does and does not protect. |
 | docs/prompts/m5-review.md | Claude Code | M5 fresh-session review prompt (`git diff origin/m4-draft..HEAD`, server/telegram/, run.ts, docs), saved verbatim; added to the repo in `cd956e7`. The fixes it led to are the "M5 review" rows above. |
 | docs/DEMO_SCRIPT.md | Claude Code | M12 docs: 2-3 minute demo outline for `/app?demo=1`, checked against the running dev server; flags the audit posting and Telegram steps that were not live-checked. |
-| docs/DEMO_SCRIPT.md, docs/KEYS.md | Grok Bot (by hand, review) |
+| docs/DEMO_SCRIPT.md, docs/KEYS.md | Grok Bot (by hand, review) | M12 docs review: default 30D snapshot figures; audit posting 503 without operator env vs GET from the mirror; Explain icon and rule-based footer copy; over-cap wording in KEYS matches the deny path (no Approve). |
 | README.md | Grok Bot (by hand, review) | M12 docs review: `/api/audit` is Vite dev-server middleware only, not preview; `/api/explain` is mounted on both. |
-| README.md | Grok Bot (by hand, review) | M12 docs review: `/api/audit` is Vite dev-server middleware only, not preview; `/api/explain` is mounted on both. |
- M12 docs review: default 30D snapshot figures; audit posting 503 without operator env vs GET from the mirror; Explain icon and rule-based footer copy; over-cap wording in KEYS matches the deny path (no Approve). |
 | docs/prompts/m12-docs.md | Claude Code | M12 docs prompt, verbatim (README, keys note, demo script, attribution completeness). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
