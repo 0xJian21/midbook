@@ -9,11 +9,13 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 export type AddResult = { ok: true; list: WatchEntry[] } | { ok: false; error: string }
 
-// A duplicate (any hex case) is a no-op: the already-saved form and tick state stay.
+export const DUPLICATE_ADDRESS = "Already in your watchlist"
+
+// A duplicate (any hex case) is refused with a message: the already-saved form and tick state stay.
 export function addAddress(list: WatchEntry[], input: string): AddResult {
   const address = input.trim()
   if (!ADDRESS_RE.test(address)) return { ok: false, error: INVALID_ADDRESS }
-  if (list.some((e) => same(e.address, address))) return { ok: true, list }
+  if (list.some((e) => same(e.address, address))) return { ok: false, error: DUPLICATE_ADDRESS }
   return { ok: true, list: [...list, { address, included: true }] }
 }
 
@@ -37,7 +39,7 @@ export function parseWatchlist(raw: string | null): WatchEntry[] {
   for (const e of data) {
     if (typeof e?.address !== "string" || typeof e?.included !== "boolean") continue
     const r = addAddress(list, e.address)
-    if (r.ok && r.list.length > list.length) list = [...list, { address: e.address.trim(), included: e.included }]
+    if (r.ok) list = [...list, { address: e.address.trim(), included: e.included }]
   }
   return list
 }

@@ -31,14 +31,18 @@ test("add an address, then remove it back to the empty state", async ({ page }) 
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
 })
 
-test("duplicate address with different hex case is a no-op", async ({ page }) => {
+test("a duplicate in a different hex case is refused with a message and keeps the typed text", async ({ page }) => {
   const lower = "0x" + "ab".repeat(20)
+  const upper = "0x" + "AB".repeat(20)
   await mockInfo(page, defaults, { [lower]: perUser[ONE] })
   await page.goto("/app")
   await add(page, lower)
-  await add(page, "0x" + "AB".repeat(20))
+  await page.getByRole("checkbox", { name: `Include ${lower}` }).uncheck()
+  await add(page, upper)
+  await expect(page.getByRole("alert")).toContainText("Already in your watchlist")
+  await expect(page.getByLabel("Wallet address")).toHaveValue(upper)
   await expect(page.getByRole("checkbox")).toHaveCount(1)
-  await expect(page.getByText(lower, { exact: true })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: `Include ${lower}` })).not.toBeChecked()
 })
 
 test("invalid address shows the error and makes no request", async ({ page }) => {
@@ -58,16 +62,16 @@ test("ticking and unticking changes the totals and rows", async ({ page }) => {
   await expect(accountValue(page)).toHaveText(totals.both.accountValue)
   await expect(page.getByTestId("stat-margin-used")).toHaveText(totals.both.margin)
   // Same coin on both addresses merges into one row.
-  await expect(page.getByRole("row", { name: /^ETH -3 / })).toBeVisible()
+  await expect(page.getByTestId("position-ETH")).toContainText("3 ETH")
 
   await page.getByRole("checkbox", { name: `Include ${ONE}` }).uncheck()
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
-  await expect(page.getByRole("row", { name: /^ETH -2 / })).toBeVisible()
+  await expect(page.getByTestId("position-ETH")).toContainText("2 ETH")
 
   await page.getByRole("checkbox", { name: `Include ${ONE}` }).check()
   await page.getByRole("checkbox", { name: `Include ${TWO}` }).uncheck()
   await expect(accountValue(page)).toHaveText(totals.one.accountValue)
-  await expect(page.getByRole("row", { name: /^ETH -1 / })).toBeVisible()
+  await expect(page.getByTestId("position-ETH")).toContainText("1 ETH")
 })
 
 test("a failed address stays listed and the totals show a dash, not a partial sum", async ({ page }) => {
@@ -124,3 +128,17 @@ test("demo view ignores the watchlist and never calls the info API", async ({ pa
   await page.goto("/app?demo=1")
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
 })
+
+for (const width of [390, 1440]) {
+  test(`address rows are middle-truncated at ${width}px with the full address in the title`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await mockInfo(page, defaults, perUser)
+    await page.goto("/app")
+    await add(page, ONE)
+    const row = page.getByTestId("address-row")
+    await expect(row).toHaveText("0x1111…1111")
+    await expect(row).toHaveAttribute("title", ONE)
+    await expect(page.getByRole("checkbox", { name: `Include ${ONE}` })).toBeVisible()
+    await expect(page.getByRole("button", { name: `Remove ${ONE}` })).toBeVisible()
+  })
+}

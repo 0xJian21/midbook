@@ -1,5 +1,5 @@
-import { useRef, useState } from "react"
-import { Info } from "lucide-react"
+import { useRef, useState, type ReactNode } from "react"
+import { FileText, Info, Sparkles } from "lucide-react"
 import { DraftCard } from "@/DraftCard"
 import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { isSmallBalance, isSmallPerp } from "@/lib/dust"
 import type { DataSource } from "@/lib/demo"
 import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
 import { loadDrafts, saveDrafts } from "@/lib/draftStore"
@@ -26,6 +27,7 @@ import {
   isLiqAlert,
   isLiqDistanceAbsurd,
   type HedgeGroup,
+  type Market,
 } from "@/lib/hedge"
 
 const LIQ_ABSURD_NOTE =
@@ -53,12 +55,16 @@ export function HedgeGroups({
   groups,
   account,
   source,
+  showSmall,
+  markets,
   scope,
   onDraftEvent = () => {},
 }: {
   groups: HedgeGroup[]
   account: Account
   source: DataSource
+  showSmall: boolean
+  markets: Record<string, Market>
   // Address (or "demo") that decided drafts are stored under.
   scope: string
   onDraftEvent?: OnDraftEvent
@@ -112,7 +118,7 @@ export function HedgeGroups({
       {hedged.length === 0 ? (
         <p className="text-muted-foreground">No spot + perp short pairs.</p>
       ) : (
-        <Table>
+        <Table className="[&_td]:px-1 [&_th]:px-1">
           <TableHeader>
             <TableRow>
               <TableHead>Underlying</TableHead>
@@ -125,7 +131,7 @@ export function HedgeGroups({
               <TableHead className="text-right">Mark</TableHead>
               <TableHead className="text-right">Liq. price</TableHead>
               <TableHead className="text-right">Liq. distance</TableHead>
-              <TableHead />
+              <TableHead className="w-[5.5rem]" aria-label="Actions" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -177,7 +183,7 @@ export function HedgeGroups({
             </TableHeader>
             <TableBody>
               {ungrouped.map((g) => (
-                <UngroupedRows key={g.underlying} g={g} />
+                <UngroupedRows key={g.underlying} g={g} showSmall={showSmall} markets={markets} />
               ))}
             </TableBody>
           </Table>
@@ -263,42 +269,68 @@ function GroupRow({
           </Badge>
         )}
       </TableCell>
-      <TableCell>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={busy} onClick={onExplain} data-testid={`explain-${u}`}>
-            {busy ? "Explaining…" : "Explain"}
+      <TableCell className="w-[5.5rem]">
+        <RowActions>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            disabled={busy}
+            onClick={onExplain}
+            data-testid={`explain-${u}`}
+            aria-label={busy ? "Explaining…" : "Explain"}
+            title={busy ? "Explaining…" : "Explain"}
+          >
+            <Sparkles />
           </Button>
           {alert && (
-            <Button variant="outline" size="sm" disabled={drafting} onClick={onDraft} data-testid={`draft-btn-${u}`}>
-              Draft
+            <Button
+              variant="outline"
+              size="icon-sm"
+              disabled={drafting}
+              onClick={onDraft}
+              data-testid={`draft-btn-${u}`}
+              aria-label="Draft"
+              title="Draft"
+            >
+              <FileText />
             </Button>
           )}
-        </div>
+        </RowActions>
       </TableCell>
     </TableRow>
   )
 }
 
-function UngroupedRows({ g }: { g: HedgeGroup }) {
+/**
+ * Fixed-width actions column: sized for two icon buttons, never wraps or grows.
+ * Each child is an icon-only `<Button size="icon-sm">` with an `aria-label` and a `title`.
+ */
+function RowActions({ children }: { children: ReactNode }) {
+  return <div className="flex w-[4.5rem] flex-nowrap justify-end gap-1">{children}</div>
+}
+
+function UngroupedRows({ g, showSmall, markets }: { g: HedgeGroup; showSmall: boolean; markets: Record<string, Market> }) {
   const u = g.underlying
-  const perpSide = g.perp && Number(g.perp.szi) < 0 ? "Perp short" : "Perp long"
+  const spot = g.spot && (showSmall || !isSmallBalance(g.spot, markets)) ? g.spot : undefined
+  const perp = g.perp && (showSmall || !isSmallPerp(g.perp)) ? g.perp : undefined
+  const perpSide = perp && Number(perp.szi) < 0 ? "Perp short" : "Perp long"
   return (
     <>
-      {g.spot && (
+      {spot && (
         <TableRow data-testid={`ungrouped-${u}`}>
           <TableCell>{u}</TableCell>
           <TableCell>Spot</TableCell>
-          <TableCell className="text-right">{size(Number(g.spot.total))}</TableCell>
+          <TableCell className="text-right">{size(Number(spot.total))}</TableCell>
           <TableCell className="text-right">{orDash(g.spotNotional, formatUsd)}</TableCell>
         </TableRow>
       )}
-      {g.perp && (
+      {perp && (
         <TableRow data-testid={`ungrouped-${u}`}>
           <TableCell>{u}</TableCell>
           <TableCell>{perpSide}</TableCell>
-          <TableCell className="text-right">{size(Math.abs(Number(g.perp.szi)))}</TableCell>
+          <TableCell className="text-right">{size(Math.abs(Number(perp.szi)))}</TableCell>
           <TableCell className="text-right">
-            {formatUsd(Math.abs(Number(g.perp.positionValue)))}
+            {formatUsd(Math.abs(Number(perp.positionValue)))}
           </TableCell>
         </TableRow>
       )}

@@ -17,20 +17,30 @@ test("filled portfolio", async ({ page }) => {
   await expect(page.getByText("$1,500.00")).toBeVisible()
   await expect(page.getByText("$8,000.50")).toBeVisible()
 
-  const hype = page.getByRole("row", { name: /^HYPE -100.5/ })
-  await expect(hype).toContainText("$30.00")
-  await expect(hype).toContainText("$3,015.00")
-  await expect(hype).toContainText("-$25.25")
-  await expect(hype).toContainText("3x cross")
-  await expect(hype).toContainText("—")
+  // The old Perp positions / Spot balances tables are now the expandable Positions rows.
+  const hype = page.getByTestId("position-HYPE")
+  await expect(hype).toContainText("long spot + short perp")
+  await expect(hype).toContainText("100.5 HYPE")
+  await page.getByTestId("position-toggle-HYPE").click()
+  const hypeDetail = page.getByTestId("position-detail-HYPE")
+  await expect(hypeDetail).toContainText("-100.5")
+  await expect(hypeDetail).toContainText("$30.00")
+  await expect(hypeDetail).toContainText("$3,015.00")
+  await expect(hypeDetail).toContainText("-$25.25")
+  await expect(hypeDetail).toContainText("3x cross")
+  await expect(hypeDetail).toContainText("—")
+  // The spot leg of the same strategy: total 100.5, hold 10.
+  await expect(hypeDetail).toContainText("total 100.5 · hold 10")
 
-  const eth = page.getByRole("row", { name: /^ETH -1.5/ })
-  await expect(eth).toContainText("+$40.10")
-  await expect(eth).toContainText("$3,600.50")
+  const eth = page.getByTestId("position-ETH")
+  await expect(eth).toContainText("short perp")
+  await page.getByTestId("position-toggle-ETH").click()
+  await expect(page.getByTestId("position-detail-ETH")).toContainText("+$40.10")
+  await expect(page.getByTestId("position-detail-ETH")).toContainText("$3,600.50")
 
-  await expect(page.getByRole("row", { name: /^USDC 5,000/ })).toBeVisible()
-  await expect(page.getByRole("row", { name: /^HYPE 100.5 10/ })).toBeVisible()
-  await expect(page.getByRole("cell", { name: "DUST" })).toHaveCount(0)
+  await expect(page.getByTestId("position-USDC")).toContainText("5,000 USDC")
+  await expect(page.getByTestId("position-DUST")).toHaveCount(0)
+  await expect(page.getByText("DUST")).toHaveCount(0)
 })
 
 test("submitting an address updates the URL and loads", async ({ page }) => {
