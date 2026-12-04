@@ -334,3 +334,5 @@ Follow-up (Dec 4, Talos, after the Claude Code reliability pass): `runPollLoop` 
 ### Deploy plan (Claude Code)
 
 See `docs/prompts/deploy-plan.md` for the full prompt.
+
+Deploy plan document (Dec 4): `docs/DEPLOY.md`. Author: Claude Code. Prompt: `docs/prompts/deploy-plan.md`.
