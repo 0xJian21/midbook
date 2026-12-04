@@ -27,6 +27,8 @@ import {
   strategyComponents,
   sumPoints,
   tickLabel,
+  xTickLabels,
+  yDomain,
   yTicks,
   type History,
   type Range,
@@ -524,6 +526,42 @@ describe("yTicks", () => {
   })
   it("handles all zeros", () => {
     expect(yTicks([0, 0])).toEqual([0])
+  })
+  it("skips a non-zero tick closer to 0 than 15% of the span, and keeps far ones", () => {
+    // ONE 30D Daily: +2.00 is 2/17.4 = 11.5% of the span from 0.
+    expect(yTicks([-15.4, 2])).toEqual([-15.4, 0])
+    expect(yTicks([-8, 2])).toEqual([-8, 0, 2])
+    expect(yTicks([0, 8])).toEqual([0, 4, 8])
+    expect(yTicks([-8, -1])).toEqual([-8, -4, 0])
+  })
+  it("skips a non-zero tick that reads the same as the zero label", () => {
+    expect(yTicks([-0.001, 100])).toEqual([0, 100])
+    expect(yTicks([-100, 0.001], "apr")).toEqual([-100, 0])
+    expect(yTicks([-100, 0.001, 0.002], "usd")).toEqual([-100, 0])
+  })
+  it("keeps the domain on the data min and max (and 0) when a tick is skipped", () => {
+    expect(yDomain([-15.4, 2])).toEqual([-15.4, 2])
+    expect(yDomain([3, 8])).toEqual([0, 8])
+    expect(yDomain([-8, -3])).toEqual([-8, 0])
+    expect(yDomain([0, 0])).toEqual([-1, 1])
+    // The skipped +2 tick is still inside the domain.
+    expect(yTicks([-15.4, 2]).includes(2)).toBe(false)
+    expect(yDomain([-15.4, 2])[1]).toBe(2)
+  })
+})
+
+describe("xTickLabels", () => {
+  const labels = Array.from({ length: 30 }, (_, i) => `Dec ${i + 1}`)
+  it("keeps the cadence and always includes the last label", () => {
+    const three = xTickLabels(labels, 3)
+    expect(three.slice(0, 3)).toEqual(["Dec 1", "Dec 4", "Dec 7"])
+    expect(three[three.length - 1]).toBe("Dec 30")
+    const seven = xTickLabels(labels, 7)
+    expect(seven).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29", "Dec 30"])
+  })
+  it("does not repeat the last label when the cadence already lands on it", () => {
+    expect(xTickLabels(labels.slice(0, 29), 7)).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29"])
+    expect(xTickLabels([], 3)).toEqual([])
   })
 })
 

@@ -379,3 +379,4 @@ See `docs/prompts/m12-docs.md` for the full prompt.
 ### Chart polish (Claude Code)
 
 See `docs/prompts/chart-polish.md` for the full prompt.
+| src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Claude Code | Chart polish: y-ticks skip a non-zero tick within 15% of the span of $0 (or reading the same as the zero label) with the domain taken from the data, and the x-axis always labels the final day; unit and Playwright tests updated. |

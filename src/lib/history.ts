@@ -494,14 +494,33 @@ export function apr(net: number | null, days: number, capital: number | null): n
   return (net / capital) * (365 / days) * 100
 }
 
-// Exactly 3 y-ticks including 0 (or one tick when everything is 0).
-export function yTicks(values: number[]): number[] {
+// A non-zero y-tick closer to $0 than this fraction of the domain span would overlap the $0 label.
+export const MIN_TICK_GAP = 0.15
+
+// The plotted y-domain: the data min and max, always including 0. Independent of which ticks are drawn.
+export function yDomain(values: number[]): [number, number] {
+  const min = Math.min(0, ...values)
+  const max = Math.max(0, ...values)
+  return min === 0 && max === 0 ? [-1, 1] : [min, max]
+}
+
+// Up to 3 y-ticks including 0 (or one tick when everything is 0). A non-zero tick that is too close to 0
+// or that reads the same as the zero label is skipped; the domain still comes from yDomain.
+export function yTicks(values: number[], unit: Unit = "usd"): number[] {
   const min = Math.min(0, ...values)
   const max = Math.max(0, ...values)
   if (min === 0 && max === 0) return [0]
-  if (min < 0 && max > 0) return [min, 0, max]
-  if (min === 0) return [0, max / 2, max]
-  return [min, min / 2, 0]
+  const all = min < 0 && max > 0 ? [min, 0, max] : min === 0 ? [0, max / 2, max] : [min, min / 2, 0]
+  const span = max - min
+  const zero = tickLabel(0, unit)
+  return all.filter((t) => t === 0 || (Math.abs(t) / span >= MIN_TICK_GAP && tickLabel(t, unit) !== zero))
+}
+
+// Keeps the cadence of `interval = every - 1` (every `every`th label from the first) and always ends on the last label.
+export function xTickLabels(labels: string[], every: number): string[] {
+  const out = labels.filter((_, i) => i % every === 0)
+  const last = labels[labels.length - 1]
+  return last === undefined || out[out.length - 1] === last ? out : [...out, last]
 }
 
 // ---- Chart data ----

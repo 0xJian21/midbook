@@ -199,8 +199,9 @@ test("390px: one column, no sidebar, toggles on one row, 120px chart, labels eve
   const chart = await page.getByTestId("chart-cumulative").boundingBox()
   expect(chart!.height).toBe(120)
   await button(page, "Daily").click()
-  // Every day is plotted; labels sit on every 7th day: 5 labels for 30 days.
-  await expect(page.locator('[data-testid="chart-daily"] .recharts-xAxis .recharts-cartesian-axis-tick')).toHaveCount(5)
+  // Every day is plotted; labels sit on every 7th day (5 for 30 days) and the final day is labelled too.
+  const dates = page.locator('[data-testid="chart-daily"] text').filter({ hasText: /^[A-Z][a-z]{2} \d+$/ })
+  await expect(dates).toHaveText(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29", "Dec 30"])
   await expect(bars(page)).toHaveCount(28)
 })
 
@@ -317,6 +318,6 @@ test("the Daily chart labels the $0 baseline as $0", async ({ page }) => {
   await button(page, "Daily").click()
   const labels = page.locator('[data-testid="chart-daily"] text')
   await expect(labels.filter({ hasText: /^\$0$/ })).toHaveCount(1)
-  // The other ticks are the min and max, 3 in all, and no label reads $0.00.
-  await expect(labels.filter({ hasText: /^[−$\d.]+$/ }).filter({ hasText: "$" })).toHaveText(["−$15.40", "$0", "$2.00"])
+  // +$2.00 is too close to $0 to label (it would overlap), so the ticks are the min and $0, and none reads $0.00.
+  await expect(labels.filter({ hasText: /^[−$\d.]+$/ }).filter({ hasText: "$" })).toHaveText(["−$15.40", "$0"])
 })
