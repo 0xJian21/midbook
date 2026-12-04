@@ -31,8 +31,9 @@ test("live topic: badges, topic link and per-message links", async ({ page }) =>
   const denied = panel.getByTestId("audit-event-10")
   await expect(denied.getByText("Denied", { exact: true })).toBeVisible()
   await expect(denied).toContainText("ETH sell $9,000.00 (over the $500 per-order cap)")
+  await expect(panel.getByTestId("audit-event-9")).toContainText("Open hedge denied: over the $500 per-order cap")
   const text = await panel.innerText()
-  expect(text).not.toMatch(/over_order_cap|within_caps|Draft event|consensus|\d{10}\.\d{9}/)
+  expect(text).not.toMatch(/open_hedge|over_cap|over_order_cap|within_caps|Draft event|consensus|\d{10}\.\d{9}/)
   const hrefs = await panel.getByRole("link").evaluateAll((els) => els.map((a) => a.getAttribute("href")))
   expect(hrefs.length).toBeGreaterThan(0)
   for (const href of hrefs) {
@@ -52,6 +53,17 @@ test("unconfigured: demo data and no HashScan message links", async ({ page }) =
   await expect(panel.getByText("Live", { exact: true })).toHaveCount(0)
   await expect(panel.getByTestId(/^audit-event-/).first()).toBeVisible()
   await expect(panel.getByRole("link")).toHaveCount(0)
+  await expect(panel.getByTestId("audit-event-3")).toContainText("Open hedge denied: over the $500 per-order cap")
+  expect(await panel.innerText()).not.toMatch(/open_hedge|over_cap|over_order_cap/)
+})
+
+test("/app?demo=1: demo audit rows use the same human policy sentence", async ({ page }) => {
+  await mockAudit(page, unconfiguredAudit)
+  await page.goto("/app?demo=1")
+  const panel = page.getByRole("region", { name: "Audit log" })
+  await expect(panel.getByTestId("audit-event-3")).toContainText("Open hedge denied: over the $500 per-order cap")
+  await expect(panel.getByText("Policy decision", { exact: true })).toBeVisible()
+  expect(await panel.innerText()).not.toMatch(/open_hedge|over_cap|over_order_cap/)
 })
 
 for (const failure of ["fail", "abort"] as const) {

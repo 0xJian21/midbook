@@ -9,8 +9,7 @@ import {
 } from "@/lib/audit/client"
 import { DEMO_EVENTS } from "@/lib/audit/fixtures"
 import { getPosted, subscribePosted } from "@/lib/audit/postEvent"
-import { reasonLabel } from "@/lib/draft"
-import { formatUsd } from "@/lib/hedge"
+import { summary } from "@/lib/audit/summary"
 
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; data: AuditResponse }
 
@@ -30,22 +29,6 @@ const KIND_LABELS: Record<DraftEventKind, string> = {
 }
 
 const label = (e: AuditEvent) => (e.type === "draft_event" ? KIND_LABELS[e.kind] : LABELS[e.type])
-
-function summary(e: AuditEvent): string {
-  switch (e.type) {
-    case "group_detected":
-      return `${e.underlying}: spot ${formatUsd(e.spotNotionalUsd)}, perp short ${formatUsd(e.perpShortNotionalUsd)}`
-    case "drift_alert":
-      return `${e.underlying} drift ${e.driftPct.toFixed(2)}%`
-    case "explain_generated":
-      return `${e.underlying} explained (${e.source})`
-    case "policy_decision":
-      return `${e.action}: ${e.decision} (${e.reason})`
-    case "draft_event":
-      // The badge names the kind; the on-chain reason is a code, shown here as its label.
-      return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} (${reasonLabel(e.reason)})`
-  }
-}
 
 const time = (ts: string) => ts.slice(0, 19).replace("T", " ") + " UTC"
 

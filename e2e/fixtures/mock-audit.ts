@@ -85,6 +85,15 @@ export const liveAudit = {
         },
       },
     },
+    {
+      sequenceNumber: 9,
+      consensusTimestamp: "1764928500.000000001",
+      envelope: {
+        v: 1,
+        ts: "2026-12-05T09:50:00.000Z",
+        event: { type: "policy_decision", action: "open_hedge", decision: "deny", reason: "over_order_cap" },
+      },
+    },
   ],
 }
 

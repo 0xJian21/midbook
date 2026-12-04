@@ -64,3 +64,32 @@ test("draft icon button sits in the actions column at 1440 (demo)", async ({ pag
   expect(m.btnRight).toBeLessThanOrEqual(m.containerRight)
   expect(m.btnWidth).toBeLessThan(48)
 })
+
+test.describe("390px viewport (demo)", () => {
+  test.use({ viewport: { width: 390, height: 800 } })
+
+  test("hedge groups table scrolls inside its wrapper, the page does not", async ({ page }) => {
+    await page.goto("/app?demo=1")
+    const wrap = page.getByTestId("hedge-groups-table")
+    await expect(wrap).toBeVisible()
+    const doc = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }))
+    expect(doc.scroll).toBeLessThanOrEqual(doc.client)
+    const m = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+    expect(m.client).toBeLessThan(m.scroll)
+
+    await wrap.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
+    const pos = await wrap.evaluate((el) => ({
+      scrolled: el.scrollLeft,
+      wrapLeft: el.getBoundingClientRect().left,
+      thLeft: el.querySelector("thead th")!.getBoundingClientRect().left,
+      tdLeft: el.querySelector("tbody tr td")!.getBoundingClientRect().left,
+    }))
+    expect(pos.scrolled).toBeGreaterThan(0)
+    expect(Math.abs(pos.thLeft - pos.wrapLeft)).toBeLessThanOrEqual(1)
+    expect(Math.abs(pos.tdLeft - pos.wrapLeft)).toBeLessThanOrEqual(1)
+    await expect(page.getByTestId("group-ETH").locator("td").first()).toBeVisible()
+  })
+})

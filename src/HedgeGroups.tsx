@@ -33,6 +33,11 @@ import {
 const LIQ_ABSURD_NOTE =
   "Liq. distance above 1,000% usually means a portfolio-margin account, where the liquidation price is computed for the whole account, not this one leg."
 
+// The wrapper is the one horizontal scroller (the Table's own container stops clipping), so the page
+// never grows with the table. The name column stays pinned on a solid surface.
+const SCROLL = "min-w-0 max-w-full overflow-x-auto [&_[data-slot=table-container]]:overflow-visible"
+const STICKY = "sticky left-0 z-10 bg-background"
+
 const orDash = <T,>(v: number | null, f: (v: number) => T) => (v === null ? dash : f(v))
 
 async function requestExplanation(
@@ -118,10 +123,11 @@ export function HedgeGroups({
       {hedged.length === 0 ? (
         <p className="text-muted-foreground">No spot + perp short pairs.</p>
       ) : (
+        <div className={SCROLL} data-testid="hedge-groups-table">
         <Table className="[&_td]:px-1 [&_th]:px-1">
           <TableHeader>
             <TableRow>
-              <TableHead>Underlying</TableHead>
+              <TableHead className={STICKY}>Underlying</TableHead>
               <TableHead className="text-right">Spot</TableHead>
               <TableHead className="text-right">Perp short</TableHead>
               <TableHead className="text-right">Drift</TableHead>
@@ -147,6 +153,7 @@ export function HedgeGroups({
             ))}
           </TableBody>
         </Table>
+        </div>
       )}
       {hedged.some((g) => isLiqDistanceAbsurd(g.liqDistance)) && (
         <p className="text-sm text-muted-foreground" data-testid="liq-footnote">
@@ -212,7 +219,7 @@ function GroupRow({
   const liqPx = g.perp?.liquidationPx ?? null
   return (
     <TableRow data-testid={`group-${u}`}>
-      <TableCell>{u}</TableCell>
+      <TableCell className={STICKY}>{u}</TableCell>
       <TableCell className="text-right">
         {size(Number(g.spot?.total))}
         <div className="text-muted-foreground">{orDash(g.spotNotional, formatUsd)}</div>
