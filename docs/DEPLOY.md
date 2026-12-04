@@ -4,33 +4,28 @@ A plan for running `/api/explain`, `/api/audit` and the Telegram bot on a Linux 
 
 Env vars are named here, never valued. The names and their meaning are in `.env.example`.
 
-## Critical constraint: the APIs are not deployable yet
+## What runs where
 
-`/api/explain` and `/api/audit` exist only as Vite middleware: `explainPlugin` and `auditPlugin` in `vite.config.ts`, mounted in `configureServer` and (for explain) `configurePreviewServer`. Consequences:
+`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (SPA fallback to `index.html`, JSON 404 for unknown `/api/*`) and mounts `/api/explain` and `/api/audit`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`), so the origin check, rate limit, body caps, same-origin POST rule and audit post cap are identical in dev and prod.
 
-- `pnpm build` produces a static `dist/`. Serving it with nginx or Caddy gives you the landing page and the console, but **no `/api/*` routes**. Explain falls back to nothing server-side, and the audit mirror and posts do not work.
-- `vite preview` is not a production server, and Vite's own docs say so. `auditPlugin` mounts only in `configureServer` (the dev server), so it is not even served by `preview`.
-- The only way to run the APIs today is the Vite dev server (`pnpm dev`). That is not recommended as a public production deployment.
+It does not terminate TLS and has no proxy features: put nginx or Caddy in front (see below). `vite preview` is not a production server; use `pnpm start`.
 
-**Follow-up (not part of this PR, and not built here):** extract the existing handlers (`handleExplain` and `checkExplainRequest` from `server/explain.ts` and `server/explain-guard.ts`; `handleAudit` and the HCS service from `server/hcs/`) into a small Node HTTP server that runs behind the proxy. It must keep the same origin check, rate limit, same-origin POST rules, body caps and audit post cap, and add no new behaviour. Until it exists, deploy only the static site and the bot.
+Settings (names only, see `.env.example`): `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server exits at startup if `dist/index.html` is missing. It logs one startup line (host and port) and error types only. SIGINT and SIGTERM close it cleanly.
 
-The Telegram bot (`pnpm bot`) is already a standalone Node process. It can be deployed now, independent of the API follow-up.
-
-## What can be deployed now
+## What can be deployed
 
 | Piece | Now | How |
 | --- | --- | --- |
-| Static site (`/`, `/app`) | yes | `pnpm build`, serve `dist/` from nginx or Caddy |
+| Site and API (`/`, `/app`, `/api/explain`, `/api/audit`) | yes, untested on the VPS | `pnpm build`, systemd service running `pnpm start` on loopback, behind nginx or Caddy |
 | Telegram bot | yes | systemd service running `pnpm bot` |
-| `/api/explain`, `/api/audit` | no | needs the follow-up server above |
 
-The sections below describe the target setup, including the API unit, so the follow-up has a place to land. Treat the API unit as a template that stays disabled until that server exists.
+Nothing here has been deployed or tested on the VPS.
 
 ## Process manager: systemd
 
-Use system units (not Docker). Two services, each `Restart=on-failure`. Create a dedicated unprivileged user (name is your choice; `midbook` below is a placeholder) that owns the checkout and has no login shell.
+Use system units (not Docker). Two services (API and bot), each `Restart=on-failure`. Create a dedicated unprivileged user (name is your choice; `midbook` below is a placeholder) that owns the checkout and has no login shell.
 
-Prerequisites to confirm on the box, not assumed: a Node version that satisfies the repo and runs `tsx`, and pnpm. `tsx` and `vite` are devDependencies, so install with a full `pnpm install` (not `--prod`), or the bot will not start.
+Prerequisites to confirm on the box, not assumed: a Node version that satisfies the repo and runs `tsx`, and pnpm. `tsx` and `vite` are devDependencies, so install with a full `pnpm install` (not `--prod`), or neither `pnpm start` nor the bot will start.
 
 ### Bot unit (deployable now)
 
@@ -67,9 +62,32 @@ Notes:
 - The `Environment=` lines for the lock and offset paths are absolute on purpose; see the next section.
 - On a signal the bot exits at once and its exit hook frees the lock, so `systemctl restart` is safe. An update cut short by the exit is replayed (at-least-once).
 
-### API unit (template, enable only after the follow-up server exists)
+### API unit
 
-A second unit, `midbook-api.service`, with the same user, `EnvironmentFile=` and `Restart=on-failure`, whose `ExecStart` is the future Node server listening on a loopback port (for example `127.0.0.1:<port>`, port chosen then). Do not point it at `pnpm dev` or `vite preview` for a public site. If you must run the dev server briefly for a private demo, bind it to loopback and put it behind the proxy with the origin list set; this is a stopgap, not a deployment.
+Sketch, with placeholder paths and port. Same user, `EnvironmentFile=` and `Restart=on-failure` as the bot. Check the real node, pnpm and checkout locations first.
+
+```ini
+# /etc/systemd/system/midbook-api.service
+[Unit]
+Description=Midbook site and API (node:http)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=midbook
+WorkingDirectory=/srv/midbook
+EnvironmentFile=/etc/midbook/midbook.env
+Environment=MIDBOOK_SERVER_HOST=127.0.0.1
+Environment=MIDBOOK_SERVER_PORT=3000
+ExecStart=/usr/bin/env pnpm start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Run `pnpm build` before (re)starting: the server serves whatever is in `dist/` and refuses to start without `dist/index.html`. Keep it on a loopback host. Do not use `pnpm dev` or `vite preview` for a public site.
 
 ## Env and secret handling (names only)
 
@@ -78,17 +96,18 @@ A second unit, `midbook-api.service`, with the same user, `EnvironmentFile=` and
 - Names used by the services:
   - Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`
   - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
+  - Server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`
   - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
 - **`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` must be set on any public deploy.** It is a comma-separated list of exact origins with no trailing slash (for example `https://your-site.example`). Empty means `localhost` and `127.0.0.1` only (any port), so public traffic gets 403.
 - **`TELEGRAM_DEMO_ALERT` must not be `1` on a standing production process.** `1` sends a demo intent to the owner on every start, so every restart would re-send it. Leave it unset.
 - `TELEGRAM_OWNER_CHAT_ID` empty means the bot ignores everyone and logs each chat id it sees. That is the way to find your id on first run, then set it and restart.
-- `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` are needed only to post audit messages, and Hedera is testnet only: the only transactions are one topic create and audit messages, never HBAR transfers. The bot does not need them. Do not put them in the bot's environment if you split the env files (recommended once the API server exists: one file per service, each with only the names it uses).
+- `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` are needed only to post audit messages, and Hedera is testnet only: the only transactions are one topic create and audit messages, never HBAR transfers. The bot does not need them. Do not put them in the bot's environment if you split the env files (recommended: one file per service, each with only the names it uses).
 - `MIDBOOK_AUDIT_OFFLINE=1` makes the audit API never touch the network (GET returns an empty mirror, POST returns 503).
 - No mainnet keys, seed phrases or trade keys belong on this box. Phase 1 is read-only.
 
 ## Reverse proxy and TLS
 
-Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed). Serve `dist/` for `/` and `/app` (with a fallback to `index.html` for the client router), and proxy `/api/*` to the Node process on loopback once it exists. Redirect HTTP to HTTPS.
+Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed). Either proxy everything (static and `/api/*`) to the Node server on loopback, or serve `dist/` from the proxy (with a fallback to `index.html` for the client router) and proxy only `/api/*`. Redirect HTTP to HTTPS.
 
 - Certificates: Let's Encrypt via certbot (nginx) is a typical path; Caddy obtains and renews certificates itself. This is general practice, not a claim about Hostinger tooling. The domain and its DNS must point at the VPS first; the domain is not known to this document.
 - Do not expose the Node process directly: bind it to `127.0.0.1` and open only 80 and 443 in the firewall. Confirm the firewall tooling on the box.
@@ -98,7 +117,7 @@ Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed)
 
 ## The guards that already exist
 
-### `POST /api/explain` (`server/explain-guard.ts`)
+### `POST /api/explain` (`server/api/explain-route.ts`, `server/explain-guard.ts`)
 
 1. Method must be POST, else 405.
 2. Origin allowlist: the `Origin` header (or `Referer`, if there is no `Origin`) must be in `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`. Missing, unparsable or unlisted gives 403. Empty list means localhost and 127.0.0.1 only.
@@ -107,16 +126,16 @@ Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed)
 
 The limiter is per process and in memory: a restart resets it, and two processes would each have their own.
 
-### `/api/audit` (`server/hcs/vite-plugin.ts`)
+### `/api/audit` (`server/api/audit-route.ts`)
 
 - `GET`: the public mirror list of audit events (topic, network, events). Offline or not configured returns a fixed empty or 503 reply.
-- `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` if not configured or offline. Errors are fixed codes; error text is never echoed.
+- `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` if not configured or offline (without the Hedera operator env, POST returns 503). Errors are fixed codes; error text is never echoed.
 
 The cap resets on a process restart. It is a runaway guard on testnet, not a quota.
 
 ## Logs
 
-- Use journald (`journalctl -u midbook-bot`), or a file under a fixed absolute path with logrotate. Pick one; do not leave logs to wander in the checkout.
+- Use journald (`journalctl -u midbook-bot`, `journalctl -u midbook-api`), or a file under a fixed absolute path with logrotate. Pick one; do not leave logs to wander in the checkout.
 - Log lines must not include tokens, private keys, or raw message text. The bot's existing logs are type-only for accepted updates and callbacks (no chat text, no chat id for delivered demo alerts). The one exception to know about: with `TELEGRAM_OWNER_CHAT_ID` empty, the bot logs the chat ids it sees. Set the owner id and restart once you have it.
 - Do not enable verbose request-body logging in nginx, Caddy or any wrapper. Do not put values on a command line (`ps` shows them); use `EnvironmentFile=`.
 - Restrict journal and log access to the people who administer the box.
@@ -137,14 +156,14 @@ The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller m
 1. Confirm what the box already has (OS, Node, pnpm, web server, firewall, domain). Write the findings down; do not assume.
 2. Create the service user, checkout, `pnpm install`, `pnpm build`, and the root-owned env file (by hand).
 3. Start the bot unit, check `journalctl`, confirm "Midbook Telegram bot started", and `/status` from the owner chat.
-4. Put nginx or Caddy and TLS in front of `dist/`. Do not add `/api` routes until the API server exists.
-5. When the API follow-up lands: add its unit, set `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, proxy `/api/*`, and run the checks below.
+4. Put nginx or Caddy and TLS in front. Proxy to the API unit as described above.
+5. Start the API unit (`pnpm build` first), set `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, proxy as described above, and run the checks below.
 
 ## Checks after a deploy
 
-- `systemctl status midbook-bot` active; exactly one `tsx server/telegram/run.ts` process (`pgrep -af` for it); the lock file exists at the configured absolute path and holds that process's pid.
+- `systemctl status midbook-bot` and `midbook-api` active; exactly one `tsx server/telegram/run.ts` process (`pgrep -af` for it); the lock file exists at the configured absolute path and holds that process's pid.
 - Site loads over HTTPS; the HTTP side redirects.
-- Once the API exists: `/api` health (a `GET /api/audit` returning JSON; there is no dedicated health route today, so do not invent one); `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed `X-Forwarded-For` does not give a new bucket.
+- `/api` health (a `GET /api/audit` returning JSON; there is no dedicated health route today, so do not invent one); `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed `X-Forwarded-For` does not give a new bucket.
 - No secret value appears in `journalctl` output or the nginx and Caddy logs.
 
 ## Rollback
@@ -152,8 +171,8 @@ The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller m
 Keep the previous built `dist/` (for example as a dated directory with a symlink the server points at) and know the previous git commit.
 
 1. Static site: repoint the symlink at the previous `dist/`, or check out the previous commit and rebuild. Reload the proxy.
-2. Bot (and API once it exists): check out the previous commit, `pnpm install`, then `systemctl restart midbook-bot` (and the API unit).
-3. Confirm: `/api` health once the API exists; the bot is `active`; exactly one bot process holds the lock (pid in the lock file matches the running process; no stray poller); no 409s in the log.
+2. Bot and API: check out the previous commit, `pnpm install`, `pnpm build`, then `systemctl restart midbook-bot midbook-api`.
+3. Confirm: `/api` health; the bot is `active`; exactly one bot process holds the lock (pid in the lock file matches the running process; no stray poller); no 409s in the log.
 4. Rolling back never involves funds: Phase 1 is read-only, the audit log is testnet-only, and no mainnet trade or fund movement is part of any deploy step.
 
 ## Open items (unverified, to resolve on the box)
@@ -163,4 +182,4 @@ Keep the previous built `dist/` (for example as a dated directory with a symlink
 - The domain, DNS and the exact public origin to put in `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`.
 - Firewall tooling and what the Hostinger panel exposes. This document makes no claim about hPanel.
 - Service user name and checkout path (placeholders above).
-- The API follow-up server: not built, so the API unit and the `/api/*` proxy rules are untested sketches.
+- The API unit and the proxy rules are untested sketches: nothing has run on the VPS. Confirm the proxy passes `Host` and overwrites `X-Forwarded-For` as described above.

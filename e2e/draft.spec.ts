@@ -38,7 +38,7 @@ async function shot(page: Page, card: Locator, name: string) {
   }
 }
 
-test("demo ETH is over the cap: shows the deny text and no Approve", async ({ page }) => {
+test("demo ETH is over the cap: shows the deny text and no decision buttons", async ({ page }) => {
   await page.goto("/app?demo=1")
   await page.getByTestId("draft-btn-ETH").click()
   const card = page.getByTestId("draft-card-ETH")
@@ -49,12 +49,11 @@ test("demo ETH is over the cap: shows the deny text and no Approve", async ({ pa
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Intent stated")
   await expect(page.getByTestId("draft-rule-ETH")).toHaveText("Over the per-order cap of $500.00, so Midbook won't put this intent up for approval.")
   await expect(page.getByTestId("draft-rule-ETH")).not.toContainText("explicit human approval")
+  // M6 already decided: neither Approve nor Reject.
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
-  await shot(page, card, "deny")
-
-  await page.getByTestId("draft-reject-ETH").click()
-  await expect(page.getByTestId("draft-status-ETH")).toHaveText("Rejected")
   await expect(page.getByTestId("draft-reject-ETH")).toHaveCount(0)
+  await expect(card.getByRole("button")).toHaveCount(0)
+  await shot(page, card, "deny")
 })
 
 test("demo SOL is inside the caps: approve records the decision with a time", async ({ page }) => {

@@ -254,23 +254,24 @@ describe("alerts and drafts", () => {
     expect(tg.of("editMessageText")[0].body.text).toContain("Rejected at 2026-12-04 09:30 UTC. Nothing was sent to the exchange.")
   })
 
-  it("an over-cap draft has no Approve button and a forged approve does nothing", async () => {
-    const { bot, draftFor, tg, events } = alertSetup()
+  it("an over-cap draft has no buttons and a forged approve or reject does nothing", async () => {
+    const { bot, draftFor, sent, tg, events } = alertSetup()
     await bot.pollOnce(ADDRESS)
     const m = draftFor("ETH hedge")
     expect(m.text).toContain("Over the per-order cap of $500.00, so Midbook won't put this intent up for approval.")
     expect(m.text).not.toContain("Approving only records")
     expect(m.text).not.toContain("Nothing is sent to the exchange")
-    const buttons = m.reply_markup!.inline_keyboard.flat()
-    expect(buttons.map((b) => b.text)).toEqual(["Dismiss"])
-    const forged = buttons[0].callback_data.replace("r:", "a:")
-    await bot.handleUpdate(cb(forged))
+    // M6 already decided: no keyboard at all.
+    expect(m.reply_markup).toBeUndefined()
+    // Forged callbacks for its id (neighbour of the allowed drafts' ids) are refused for both actions.
+    const sibling = draftFor("SOL hedge").reply_markup!.inline_keyboard[0][0].callback_data
+    const offset = sent().indexOf(m) - sent().indexOf(draftFor("SOL hedge"))
+    const deniedId = sibling.slice(2, -1) + (Number.parseInt(sibling.slice(-1), 36) + offset).toString(36)
+    for (const action of ["a", "r"]) await bot.handleUpdate(cb(`${action}:${deniedId}`, { id: `q-${action}` }))
     expect(events.map((e) => e.type)).not.toContain("approved")
+    expect(events.map((e) => e.type)).not.toContain("rejected")
     expect(tg.of("editMessageText")).toHaveLength(0)
-    expect(tg.of("answerCallbackQuery")[0].body.text).toBe("Not allowed")
-    // It can still be dismissed.
-    await bot.handleUpdate(cb(buttons[0].callback_data))
-    expect(events.map((e) => e.type)).toContain("rejected")
+    expect(tg.of("answerCallbackQuery").map((c) => c.body.text)).toEqual(["Not allowed", "Not allowed"])
   })
 
   it("an unknown or malformed callback answers Draft expired and changes nothing", async () => {
@@ -303,7 +304,7 @@ describe("alerts and drafts", () => {
     expect(logs).toEqual(["Ignored callback_query from chat id 555", `Ignored callback_query from chat id ${OWNER}`])
   })
 
-  it("keeps callback_data under 64 bytes even for a very long underlying name", async () => {
+  it("a very long, off-allowlist underlying is denied: no keyboard, and any callback_data stays under 64 bytes", async () => {
     const p = demoPortfolio()
     const long = "L".repeat(60)
     p.positions[2].coin = long
@@ -312,7 +313,8 @@ describe("alerts and drafts", () => {
     const { bot, sent } = alertSetup(async () => p)
     await bot.pollOnce(ADDRESS)
     const data = sent().flatMap((m) => m.reply_markup?.inline_keyboard.flat() ?? []).map((b) => b.callback_data)
-    expect(data.length).toBeGreaterThan(0)
+    // The long name is off the market allowlist, so M6 denies it and it gets no keyboard at all.
+    expect(sent().find((m) => m.text.startsWith(long))!.reply_markup).toBeUndefined()
     for (const d of data) expect(Buffer.byteLength(d)).toBeLessThan(64)
   })
 
@@ -320,7 +322,7 @@ describe("alerts and drafts", () => {
     const { bot, sent, tg } = alertSetup()
     const addr = (i: number) => "0x" + i.toString(16).padStart(40, "0")
     for (let i = 0; i < 30; i++) await bot.pollOnce(addr(i))
-    const first = sent()[0].reply_markup!.inline_keyboard[0][0].callback_data
+    const first = sent().find((m) => m.reply_markup)!.reply_markup!.inline_keyboard[0][0].callback_data
     await bot.handleUpdate(cb(first))
     expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Intent expired")
   })
