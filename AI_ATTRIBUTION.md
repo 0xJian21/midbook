@@ -169,7 +169,39 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
 | src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
+| README.md | Claude Code | M12 docs: rewritten to cover status (Phase 1 read-only default, M7 not built, MCP/x402, Uniswap and ENS planned), the security model in SPEC's wording, how to run, and the dev-server-only `/api/explain` and `/api/audit`. |
+| docs/KEYS.md | Claude Code | M12 docs: how keys and secrets are handled today, the M7 plan (not built), and what the key model does and does not protect. |
+| docs/prompts/m5-review.md | Claude Code | M5 fresh-session review prompt (`git diff origin/m4-draft..HEAD`, server/telegram/, run.ts, docs), saved verbatim; added to the repo in `cd956e7`. The fixes it led to are the "M5 review" rows above. |
+| docs/DEMO_SCRIPT.md | Claude Code | M12 docs: 2-3 minute demo outline for `/app?demo=1`, checked against the running dev server; flags the audit posting and Telegram steps that were not live-checked. |
+| docs/DEMO_SCRIPT.md, docs/KEYS.md | Grok Bot (by hand, review) | M12 docs review: default 30D snapshot figures; audit posting 503 without operator env vs GET from the mirror; Explain icon and rule-based footer copy; over-cap wording in KEYS matches the deny path (no Approve). |
+| README.md | Grok Bot (by hand, review) | M12 docs review: `/api/audit` is Vite dev-server middleware only, not preview; `/api/explain` is mounted on both. |
+| docs/prompts/m12-docs.md | Claude Code | M12 docs prompt, verbatim (README, keys note, demo script, attribution completeness). |
+
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
+
+## Merged PRs
+
+Merge commits on main through b6b2acc (`git log --first-parent`). The work in each PR is recorded in the Files table and the Prompts used section under the milestone named here.
+
+| PR | Branch | Merge commit | Where it is recorded |
+|----|--------|--------------|----------------------|
+| #2 | ci | cfe647d | CI workflow; `docs/prompts/ci.md` |
+| #3 | m1-portfolio | 0dfec93 | M1 console; `docs/prompts/m1.md` |
+| #4 | m2-hedge-groups | 97dcca4 | M2 hedge groups; `docs/prompts/m2.md` |
+| #5 | m12-landing | 0f7f946 | M12 landing part 1; `docs/prompts/m12-landing.md` |
+| #8 | m12-landing | 69aecfc | M12 landing part 2; `docs/prompts/m12-landing-iris.md` |
+| #6 | docs-model-b | c4f9aa9 | Model B docs; `docs/prompts/docs-model-b.md` |
+| #7 | m3-explain | 6e31153 | M3 explain; `docs/prompts/m3.md`, `m3b.md`, `m3c.md` |
+| #9 | m6-caps | a43c361 | M6 caps and allowlist; `docs/prompts/m6.md` |
+| #10 | landing-security-accuracy | f5082cf | Landing security copy accuracy (Files rows for `src/Landing.tsx`, "Accuracy follow-up"); no separate prompt file |
+| #11 | m8-hcs | c53cb7f | M8 Hedera HCS audit log; `docs/prompts/m8.md` |
+| #12 | m3-labels | f9fdcac | M3 demo/live labels; `docs/prompts/m3b.md` |
+| #13 | m4-draft | 62b8af5 | M4 draft and approve; `docs/prompts/m4.md`, `m4b.md` |
+| #14 | explain-guard | ed7cd1f | `/api/explain` guard; `docs/prompts/explain-guard.md` |
+| #15 | m8-draft-events | 0846598 | M8 draft-event wiring; `docs/prompts/m8-wire.md`, `m8-wire-interrogate.md`, `m8-wire-int-fixes.md` |
+| #17 | m1b-watchlist | 306e085 | M1b watchlist; `docs/prompts/m1b.md`, `m1b-review.md` |
+| #18 | m1c-snapshot | c8db2ac | M1c snapshot; `docs/prompts/m1c.md`, `m1c-layout.md`, `m1c-followup.md`, `m1c-live-fixes.md`, `m1c-review.md` |
+| #16 | m5-telegram | b6b2acc | M5 Telegram bot; `docs/prompts/m5.md`, `m5-status-chunk.md`, `m5-bot-reliability.md`, `m5-review.md` |
 
 ## Prompts used
 
@@ -317,6 +349,8 @@ See `docs/prompts/m5.md` for the full prompt.
 
 Follow-up prompt (Claude Code, Dec 4): chunk `/status` under 4096 characters and add the env-gated one-shot demo drift alert. See `docs/prompts/m5-status-chunk.md` for the full prompt.
 
+Review prompt (Claude Code, fresh session, Dec 4): review the M5 Telegram diff for non-owner access, owner id parsing, token or chat text leaking, approving a denied draft or double-deciding, alert state and run loop bugs, and hollow tests; fix real findings with tests. See `docs/prompts/m5-review.md` for the full prompt.
+
 Follow-up (Dec 4): `sendMessage` returns the Telegram `message_id` so `run.ts` can log `Demo alert delivered message_id=…` (no chat id, no text). `/status` logs `Answered /status` after every chunk is sent. Author: Claude Code / Talos, on the M5 branch.
 
 Follow-up (Dec 4): persisted getUpdates offset (`server/telegram/offset.ts` and tests). Author: Claude Code. Prompt: `docs/prompts/m5-bot-reliability.md`, which is also recorded here as the prompt for all of the bot-reliability follow-up.
@@ -328,3 +362,7 @@ Follow-up (Dec 4): `deleteWebhook`/`hasWebhook` in the Telegram API client and f
 Follow-up (Dec 4): `server/telegram/pollLoop.ts` and tests (non-blocking getUpdates loop, offset persistence wiring, webhook clearing, error classification), and `run.ts` wired to the lock, offset and loop. Author: Claude Code.
 Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).
 Follow-up (Dec 4, Talos, after the Claude Code reliability pass): `runPollLoop` was confirming updates to Telegram (raising the getUpdates offset) before the handler finished, so a crash mid-batch could skip them. The loop now long-polls at the last *persisted* offset and ignores in-flight ids, so a slow /status does not stall new messages and a restart does not skip. Author: Talos (direct edit, Claude session at 90%).
+
+### M12 docs (Claude Code)
+
+See `docs/prompts/m12-docs.md` for the full prompt.
