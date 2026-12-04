@@ -8,6 +8,19 @@ import { createStaticHandler } from "./static.ts"
 
 type Env = Record<string, string | undefined>
 
+// Any spelling of /api (case, percent-encoding) that is not a mounted route gets a JSON 404, never
+// the SPA page. The mounted routes above match exactly, like the dev plugins.
+function isApiPath(pathname: string): boolean {
+  let p = pathname
+  try {
+    p = decodeURIComponent(pathname)
+  } catch {
+    return false
+  }
+  p = p.toLowerCase()
+  return p === "/api" || p.startsWith("/api/")
+}
+
 // Production server: dist/ plus the same /api/explain and /api/audit modules the Vite plugins mount.
 // `env` is read per request for explain and once here for the audit service, like the plugins.
 // X-Forwarded-For is trusted exactly as clientIp does (first entry), so the proxy must overwrite it.
@@ -39,7 +52,7 @@ export function createProdServer(opts: {
         return await handleExplainHttp(req, res, { getEnv: () => env, fetch: fetchFn, now: () => now().getTime() })
       }
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
-      if (pathname === "/api" || pathname.startsWith("/api/")) {
+      if (isApiPath(pathname)) {
         res.writeHead(404, { "Content-Type": "application/json" })
         return res.end(JSON.stringify({ error: "Not found." }))
       }
