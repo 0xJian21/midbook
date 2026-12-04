@@ -19,6 +19,8 @@ import {
   netPnl,
   sumPoints,
   tickLabel,
+  xTickLabels,
+  yDomain,
   yTicks,
   type ChartKind,
   type Datum,
@@ -107,17 +109,20 @@ function BarShape(props: { x?: number; y?: number; width?: number; height?: numb
 }
 
 function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Datum[]; unit: Unit; weekly: boolean; mobile: boolean }) {
-  const ticks = yTicks(data.map((d) => d.value))
-  const domain: [number, number] = ticks.length === 1 ? [-1, 1] : [Math.min(...ticks), Math.max(...ticks)]
+  const values = data.map((d) => d.value)
+  const ticks = yTicks(values, unit)
+  const domain = yDomain(values)
+  const labels = data.map((d) => d.label)
   // About 5 labels at 390 (every 7 days on 30D) and about 10 at 1440 (every 3 days on 30D).
   const every = Math.max(weekly ? (mobile ? 4 : 2) : mobile ? 7 : 3, Math.ceil(data.length / (mobile ? 5 : 10)))
   const common = {
     data,
-    margin: { top: 8, right: 8, bottom: 0, left: 0 },
+    // 28px on the right keeps the last x-axis date (sitting on the last point) from being clipped.
+    margin: { top: 8, right: 28, bottom: 0, left: 0 },
   }
   const axes = (
     <>
-      <XAxis dataKey="label" interval={every - 1} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
+      <XAxis dataKey="label" interval={0} domain={labels} ticks={xTickLabels(labels, every)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
       <YAxis
         width={64}
         ticks={ticks}

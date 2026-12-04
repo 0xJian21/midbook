@@ -27,6 +27,8 @@ import {
   strategyComponents,
   sumPoints,
   tickLabel,
+  xTickLabels,
+  yDomain,
   yTicks,
   type History,
   type Range,
@@ -425,6 +427,12 @@ describe("daily series", () => {
     // A window shorter than the range shows what exists.
     expect(dailyPoints(h, "30D")).toHaveLength(10)
   })
+  it("starts All of a young account on its first event day, not a year back", () => {
+    const young = hist({ windowStart: rangeStart("All", at(12, 10)), firstDay: at(12, 8, 0), funding: [{ time: at(12, 8), coin: "ETH", usd: 1 }] })
+    const pts = dailyPoints(young, "All")!
+    expect(pts).toHaveLength(3)
+    expect(pts[0]).toMatchObject({ day: at(12, 8, 0), funding: 1 })
+  })
   it("follows the range for totals", () => {
     expect(sumPoints(dailyPoints(h, "7D")!)).toEqual({ funding: -2, lending: null, fees: 0 })
     expect(sumPoints(dailyPoints(h, "All")!)).toEqual({ funding: 4, lending: null, fees: 1 })
@@ -467,6 +475,15 @@ describe("aggregateHistories", () => {
     expect(s.windowStart).toBe(at(12, 3, 0))
     expect(sumPoints(dailyPoints(s, "All")!)).toEqual({ funding: 11, lending: null, fees: 2 })
     expect(s.fetchedAt).toBe(9)
+  })
+  it("starts All on the earlier first event day across addresses, with no day before it", () => {
+    const early = hist({ firstDay: at(12, 4, 0), funding: [{ time: at(12, 4), coin: "ETH", usd: 1 }] })
+    const late = hist({ firstDay: at(12, 7, 0), funding: [{ time: at(12, 7), coin: "ETH", usd: 1 }] })
+    for (const order of [[early, late], [late, early]]) {
+      const pts = dailyPoints(aggregateHistories(order)!, "All")!
+      expect(pts[0].day).toBe(at(12, 4, 0))
+      expect(pts).toHaveLength(7)
+    }
   })
   it("is null when one is unavailable or when nothing is selected", () => {
     expect(aggregateHistories([a, null])).toBeNull()
@@ -524,6 +541,44 @@ describe("yTicks", () => {
   })
   it("handles all zeros", () => {
     expect(yTicks([0, 0])).toEqual([0])
+  })
+  it("skips a non-zero tick closer to 0 than 15% of the span, and keeps far ones", () => {
+    // ONE 30D Daily: +2.00 is 2/17.4 = 11.5% of the span from 0.
+    expect(yTicks([-15.4, 2])).toEqual([-15.4, 0])
+    expect(yTicks([-8, 2])).toEqual([-8, 0, 2])
+    expect(yTicks([0, 8])).toEqual([0, 4, 8])
+    expect(yTicks([-8, -1])).toEqual([-8, -4, 0])
+  })
+  it("skips a non-zero tick that reads the same as the zero label", () => {
+    expect(yTicks([-0.001, 100])).toEqual([0, 100])
+    expect(yTicks([-100, 0.001], "apr")).toEqual([-100, 0])
+    expect(yTicks([-100, 0.001, 0.002], "usd")).toEqual([-100, 0])
+  })
+  it("keeps the domain on the data min and max (and 0) when a tick is skipped", () => {
+    expect(yDomain([-15.4, 2])).toEqual([-15.4, 2])
+    expect(yDomain([3, 8])).toEqual([0, 8])
+    expect(yDomain([-8, -3])).toEqual([-8, 0])
+    expect(yDomain([0, 0])).toEqual([-1, 1])
+    // The skipped +2 tick is still inside the domain.
+    expect(yTicks([-15.4, 2]).includes(2)).toBe(false)
+    expect(yDomain([-15.4, 2])[1]).toBe(2)
+  })
+})
+
+describe("xTickLabels", () => {
+  const labels = Array.from({ length: 30 }, (_, i) => `Dec ${i + 1}`)
+  it("keeps the cadence and always includes the last label", () => {
+    const three = xTickLabels(labels, 3)
+    expect(three.slice(0, 3)).toEqual(["Dec 1", "Dec 4", "Dec 7"])
+    expect(three[three.length - 1]).toBe("Dec 30")
+    const seven = xTickLabels(labels, 7)
+    // Dec 29 is the day before the end, so it is dropped rather than overlapping Dec 30.
+    expect(seven).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 30"])
+    expect(xTickLabels(labels, 3).slice(-2)).toEqual(["Dec 28", "Dec 30"])
+  })
+  it("does not repeat the last label when the cadence already lands on it", () => {
+    expect(xTickLabels(labels.slice(0, 29), 7)).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29"])
+    expect(xTickLabels([], 3)).toEqual([])
   })
 })
 
