@@ -59,6 +59,7 @@ Append plans, refusals, approvals, trades to an HCS topic. Show entries with Has
 ### M9 Uniswap
 Quotes for spot leg and rebalancing in intent plans. Quote-only.
 - Accept: an intent includes a live quote with source and timestamp.
+- Status: quote-only. The intent card shows "Onchain hedge alternative: spot price check" (source, chain, pool, timestamp). Keyless Uniswap v3 QuoterV2 `eth_call` on Ethereum, ETH (WETH/USDC) only; other underlyings say no pool is configured. Served by the dev-server `/api/quote` route only. `pnpm quote:smoke` is the opt-in live check.
 
 ### M10 ENS
 ENS name for agent and user identity in console, Telegram, and MCP metadata.

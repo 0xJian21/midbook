@@ -191,6 +191,11 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/HedgeGroups.tsx, src/DraftCard.tsx, src/AuditLog.tsx, src/Landing.tsx, src/lib/draft.ts, src/lib/draft.test.ts, e2e/draft.spec.ts, e2e/layout.spec.ts, e2e/audit.spec.ts, e2e/audit-events.spec.ts, docs/screenshots/m4-*.png | Claude Code | User-visible draft labels renamed to intent (State intent, Intent stated, Intent: ETH); old draft_event codes still render; wire formats unchanged. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts, server/telegram/api.test.ts | Claude Code | Telegram user-visible 'Draft:' / 'Draft expired' renamed to Intent; callback_data unchanged. |
 | README.md, docs/DEMO_SCRIPT.md, docs/KEYS.md, docs/DEPLOY.md, docs/SPEC.md, docs/PLAN.md, .env.example | Claude Code | User-facing docs use intent wording; HCS event codes and milestone ids kept. |
+| docs/prompts/m9-uniswap.md | Claude Code | M9 Uniswap quotes prompt, verbatim (quote-only, keyless QuoterV2, shown on the intent card). |
+| server/quote/quote.ts, server/quote/quote.test.ts, server/quote/vite-plugin.ts | Claude Code | M9 read-only Uniswap v3 QuoterV2 price check (raw eth_call over a keyless RPC, no swap); dev-server GET /api/quote; mocked-RPC tests. |
+| scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
+| src/lib/quote.ts, src/lib/quote.test.ts, e2e/quote.spec.ts | Claude Code | M9 client fetch/mapping for the quote, unit tests, and Playwright spec with a mocked /api/quote. |
+| src/DraftCard.tsx, docs/screenshots/m4-*.png | Claude Code | M9: small labelled quote block on the intent card; M4 card shots refreshed because the card copy changed. |
 
 | docs/prompts/prod-server.md | Claude Code | Production API server prompt, verbatim (shared handler modules, node:http server, tests, docs). |
 
@@ -401,6 +406,10 @@ See `docs/prompts/polish-labels-scroll.md` for the full prompt.
 ### Rename drafted moves to intents (Claude Code)
 
 See `docs/prompts/rename-intents.md` for the full prompt.
+
+### M9 Uniswap quotes (Claude Code)
+
+See `docs/prompts/m9-uniswap.md` for the full prompt.
 ### Telegram audit hook (Claude Code)
 
 See `docs/prompts/tg-audit-hcs.md` for the full prompt.

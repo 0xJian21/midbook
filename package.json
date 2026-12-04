@@ -13,6 +13,7 @@
     "test:unit": "vitest run",
     "hcs:create-topic": "node --env-file-if-exists=.env scripts/hcs-create-topic.ts",
     "hcs:post": "node --env-file-if-exists=.env scripts/hcs-post.ts",
+    "quote:smoke": "node --env-file-if-exists=.env scripts/quote-smoke.ts",
     "bot": "tsx server/telegram/run.ts",
     "start": "tsx server/prod.ts"
   },
