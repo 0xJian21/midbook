@@ -3,6 +3,7 @@ import { Readable } from "node:stream"
 import { describe, expect, it, vi } from "vitest"
 import type { AuditEvent } from "../../src/lib/audit/audit.ts"
 import { createAuditService, type AuditService } from "../hcs/service.ts"
+import { createApprovalTokens } from "./approval-tokens.ts"
 import { MAX_BODY_BYTES, handleAudit, handleNodeRequest, type AuditRequest } from "./audit-route.ts"
 
 const draft: AuditEvent = {
@@ -76,7 +77,8 @@ describe("handleAudit POST", () => {
   it("posts a draft event and returns the result", async () => {
     const s = service()
     const r = await handleAudit(s, post())
-    expect(r).toEqual({ status: 200, json: okPost })
+    // A recorded, M6-allowed drafted intent also gets its approval token.
+    expect(r).toMatchObject({ status: 200, json: { ...okPost, approvalToken: expect.stringMatching(/^[0-9a-f]{64}$/) } })
     expect(s.post).toHaveBeenCalledWith(draft)
   })
 
@@ -229,6 +231,108 @@ describe("handleAudit POST", () => {
     expect(second.json).toMatchObject({ ok: true, sequenceNumber: 4, duplicate: true })
     expect(submitMessage).toHaveBeenCalledTimes(1)
   })
+})
+
+describe("approval token", () => {
+  const T0 = Date.parse("2026-12-05T10:00:00.000Z")
+  const approved = { ...draft, eventId: "ETH-1:approved", kind: "approved" }
+  const rejected = { ...draft, eventId: "ETH-1:rejected", kind: "rejected" }
+  const denied = { ...draft, eventId: "ETH-1:denied", kind: "denied", notionalUsd: 9000, decision: "deny", reason: "over_order_cap" }
+  const withToken = (token: string | undefined, body: unknown = approved) =>
+    post({ body: JSON.stringify(body), headers: { ...post().headers, ...(token === undefined ? {} : { "x-midbook-approval": token }) } })
+
+  function setup() {
+    let t = T0
+    const submitMessage = vi.fn(async () => ({ sequenceNumber: 4, consensusTimestamp: null }))
+    const real = createAuditService({ client: { submitMessage }, fetch, getTopicId: () => "0.0.5", now: () => new Date(T0) })
+    const tokens = createApprovalTokens(() => t)
+    const send = (req: AuditRequest) => handleAudit(real, req, { tokens })
+    const draftToken = async (body: unknown = draft) => (((await send(post({ body: JSON.stringify(body) }))).json as { approvalToken?: string }).approvalToken)
+    return { submitMessage, send, draftToken, advance: (ms: number) => (t += ms), real }
+  }
+  const messages = (m: ReturnType<typeof setup>["submitMessage"]) => m.mock.calls.map((c) => String((c as unknown[])[1]))
+
+  it("happy path: drafted issues a token, approved with it is recorded, once", async () => {
+    const { send, draftToken, submitMessage } = setup()
+    const token = await draftToken()
+    expect(token).toMatch(/^[0-9a-f]{64}$/)
+    const r = await send(withToken(token))
+    expect(r.status).toBe(200)
+    expect(submitMessage).toHaveBeenCalledTimes(2)
+    // Used: the same token is refused for a second approval.
+    expect(await send(withToken(token))).toEqual({ status: 403, json: { ok: false, error: "approval_token_invalid" } })
+    expect(submitMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it("refuses a missing, wrong, reused or field-mismatched token and posts nothing", async () => {
+    const { send, draftToken, submitMessage } = setup()
+    const token = await draftToken()
+    submitMessage.mockClear()
+    expect(await send(withToken(undefined))).toEqual({ status: 403, json: { ok: false, error: "approval_token_required" } })
+    expect(await send(withToken(""))).toEqual({ status: 403, json: { ok: false, error: "approval_token_required" } })
+    expect(await send(withToken("0".repeat(64)))).toEqual({ status: 403, json: { ok: false, error: "approval_token_invalid" } })
+    for (const patch of [{ notionalUsd: 80 }, { underlying: "SOL" }, { market: "SOL" }, { side: "buy" }, { scope: "live" }]) {
+      expect((await send(withToken(token, { ...approved, ...patch }))).json).toEqual({ ok: false, error: "approval_token_invalid" })
+    }
+    // A token for another intent does not approve this one.
+    const other = await draftToken({ ...draft, eventId: "ETH-2:drafted" })
+    expect((await send(withToken(other))).json).toEqual({ ok: false, error: "approval_token_invalid" })
+    expect(submitMessage).toHaveBeenCalledTimes(1)
+    // The right token still works after those failed attempts.
+    expect((await send(withToken(token))).status).toBe(200)
+  })
+
+  it("refuses an expired token", async () => {
+    const { send, draftToken, advance, submitMessage } = setup()
+    const token = await draftToken()
+    advance(10 * 60_000 + 1)
+    submitMessage.mockClear()
+    expect((await send(withToken(token))).json).toEqual({ ok: false, error: "approval_token_invalid" })
+    expect(submitMessage).not.toHaveBeenCalled()
+  })
+
+  it("issues no token for a denied intent, and refuses its approval", async () => {
+    const { send, draftToken, submitMessage } = setup()
+    const r = await send(post({ body: JSON.stringify(denied) }))
+    expect(r.status).toBe(200)
+    expect(await draftToken(denied)).toBeUndefined()
+    const forged = { ...denied, eventId: "ETH-1:approved", kind: "approved" }
+    submitMessage.mockClear()
+    expect((await send(withToken("a".repeat(64), forged))).status).toBe(403)
+    expect(submitMessage).not.toHaveBeenCalled()
+  })
+
+  it("a rejection invalidates the token", async () => {
+    const { send, draftToken, submitMessage } = setup()
+    const token = await draftToken()
+    expect((await send(withToken(token, rejected))).status).toBe(200)
+    submitMessage.mockClear()
+    expect((await send(withToken(token))).json).toEqual({ ok: false, error: "approval_token_invalid" })
+    expect(submitMessage).not.toHaveBeenCalled()
+  })
+
+  it("a repeated drafted post does not issue a second token", async () => {
+    const { send, draftToken } = setup()
+    await draftToken()
+    expect(await draftToken()).toBeUndefined()
+    expect((await send(post({ body: JSON.stringify(draft) }))).json).not.toHaveProperty("approvalToken")
+  })
+
+  it("never puts the token in the HCS message, GET responses or logs", async () => {
+    const { send, draftToken, submitMessage, real } = setup()
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const token = (await draftToken())!
+    await send(withToken(token))
+    await send(withToken("b".repeat(64)))
+    const got = await handleAudit(real, { method: "GET" }, { offline: true })
+    const seen = [...messages(submitMessage), JSON.stringify(got), ...[log, err, warn].flatMap((s) => s.mock.calls.map((c) => JSON.stringify(c)))]
+    for (const text of seen) expect(text).not.toContain(token)
+    expect(messages(submitMessage).some((m) => m.includes("approvalToken"))).toBe(false)
+    vi.restoreAllMocks()
+  })
+
 })
 
 describe("handleNodeRequest", () => {

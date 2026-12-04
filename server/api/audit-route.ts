@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { HcsConfigError } from "../hcs/config.ts"
+import { validateEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
+import { isRecordableDraftEvent } from "../../src/lib/audit/draftEvents.ts"
 import type { AuditService, PostError } from "../hcs/service.ts"
+import { createApprovalTokens, type ApprovalTokens } from "./approval-tokens.ts"
 
 // `close` asks the transport to send `Connection: close` and drop the request, because an unread
 // body may still be on the wire.
@@ -18,7 +21,14 @@ const POST_STATUS: Record<PostError, number> = {
 
 export type AuditRequest = {
   method: string
-  headers?: { host?: string; origin?: string; "content-type"?: string; "content-length"?: string }
+  headers?: {
+    host?: string
+    origin?: string
+    "content-type"?: string
+    "content-length"?: string
+    // The approval token, sent only with kind "approved". Never part of the HCS message.
+    "x-midbook-approval"?: string | string[]
+  }
   // Called only after the origin, offline, content-type and declared-length checks. Resolves to the
   // raw body text, or null when the body is over MAX_BODY_BYTES.
   readBody?: () => Promise<string | null>
@@ -60,25 +70,52 @@ export async function guardedJson(
   }
 }
 
-async function handlePost(service: AuditService, req: AuditRequest, offline: boolean): Promise<Reply> {
+// One token store per AuditService: the tokens belong to the process that records the drafts.
+const tokenStores = new WeakMap<AuditService, ApprovalTokens>()
+const tokensFor = (service: AuditService) => {
+  let t = tokenStores.get(service)
+  if (!t) tokenStores.set(service, (t = createApprovalTokens()))
+  return t
+}
+
+async function handlePost(
+  service: AuditService,
+  req: AuditRequest,
+  offline: boolean,
+  tokens: ApprovalTokens,
+): Promise<Reply> {
   const g = await guardedJson(req, offline, "invalid_event")
   if ("reply" in g) return g.reply
-  const event = g.json
-  // The browser may only send draft events.
-  if (typeof event !== "object" || event === null || (event as { type?: unknown }).type !== "draft_event") {
+  // The browser may only send draft events. Validated here too, because the token check reads its fields.
+  let e: AuditEvent
+  try {
+    e = validateEvent(g.json)
+  } catch {
     return fail(400, "invalid_event")
   }
-  const r = await service.post(event as Parameters<AuditService["post"]>[0])
-  return r.ok ? { status: 200, json: r } : fail(POST_STATUS[r.error], r.error)
+  if (e.type !== "draft_event") return fail(400, "invalid_event")
+  if (e.kind === "approved") {
+    const header = req.headers?.["x-midbook-approval"]
+    const check = tokens.check(e, typeof header === "string" ? header : undefined)
+    if (check !== "ok") return fail(403, check)
+  }
+  // A rejection ends the intent: no approval after it, whether or not the post succeeds.
+  if (e.kind === "rejected") tokens.consume(e)
+  const r = await service.post(e)
+  if (!r.ok) return fail(POST_STATUS[r.error], r.error)
+  if (e.kind === "approved") tokens.consume(e)
+  // Issued once, with the response to the first recorded drafted post for an intent M6 allows.
+  const stated = e.kind === "drafted" && !r.duplicate && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
+  return { status: 200, json: stated ? { ...r, approvalToken: tokens.issue(e) } : r }
 }
 
 // Transport-free request logic, so it is testable without a server.
 export async function handleAudit(
   service: AuditService,
   req: AuditRequest,
-  { offline = false }: { offline?: boolean } = {},
+  { offline = false, tokens = tokensFor(service) }: { offline?: boolean; tokens?: ApprovalTokens } = {},
 ): Promise<Reply> {
-  if (req.method === "POST") return handlePost(service, req, offline)
+  if (req.method === "POST") return handlePost(service, req, offline, tokens)
   if (req.method !== "GET") return fail(405, "method_not_allowed")
   try {
     if (offline) return { status: 200, json: { configured: false, network: "testnet", topicId: null, events: [] } }
