@@ -4,8 +4,9 @@ This is for Jian, carrying the work on after the hackathon build run. Everything
 
 ## Current state (Dec 5, 2026, MYT)
 
-- **`main` HEAD:** `9eba672` (merge of #57). Open on top of it: the docs PR from branch `final-docs` (this file, README, DEMO_SCRIPT) and the submission-audit branch (PLAN, SPEC, KEYS, `.env.example`, `deploy/`).
-- **Merged today (Dec 5 MYT):** #46 (the intent card sizes at the live testnet price via the read-only `GET /api/execute-preview`), #49 (`PW_PORT` for Playwright), #50 (option C design note, [OPTION_C.md](OPTION_C.md)), #51 (the prod-server test flake and the Vite configLoader warning), #52 (#40 follow-ups: the testnet order size field on every build, demo notes, reinstall on deploy, ledger tests), #53 (random intent ids and approval-token renewal), #54 (landing copy for M7, plus the `/slides` pitch deck), #55 (Telegram `/explain`), #56 (`/api/quote` and `/api/ens` on the production server, with guards), #57 (console polish for the video). Also merged late on Dec 4: #33 (approval token, execute origin allowlist and rate limit), #44, #45, #47 and #48.
+- **`main` HEAD:** `bea4367` (merge of #58, the submission audit). Open on top of it: the docs PR from branch `final-docs` (this file, README, DEMO_SCRIPT).
+- **Fresh-clone CI at `9eba672`** (from [SUBMISSION_AUDIT.md](SUBMISSION_AUDIT.md)): install, typecheck, lint (0 errors), build pass; Vitest 1093 tests in 56 files, Playwright 113. Re-run on the final commit before submitting.
+- **Merged today (Dec 5 MYT):** #46 (the intent card sizes at the live testnet price via the read-only `GET /api/execute-preview`), #49 (`PW_PORT` for Playwright), #50 (option C design note, [OPTION_C.md](OPTION_C.md)), #51 (the prod-server test flake and the Vite configLoader warning), #52 (#40 follow-ups: the testnet order size field on every build, demo notes, reinstall on deploy, ledger tests), #53 (random intent ids and approval-token renewal), #54 (landing copy for M7, plus the `/slides` pitch deck), #55 (Telegram `/explain`), #56 (`/api/quote` and `/api/ens` on the production server, with guards), #57 (console polish for the video), #58 (submission audit: [SUBMISSION_AUDIT.md](SUBMISSION_AUDIT.md), status fixes in PLAN, SPEC and KEYS, the execute-preview names in both env templates, backfilled attribution rows). Also merged late on Dec 4: #33 (approval token, execute origin allowlist and rate limit), #44, #45, #47 and #48.
 - **Works end to end, live data:** paste a public Hyperliquid address into `/app` to see spot balances, perp positions and marks (public info API, no keys). Also live: hedge groups with drift, funding and liquidation distance; the Snapshot card (funding minus fees); the multi-address watchlist; Explain (OpenRouter when `OPENROUTER_API_KEY` is set, rule-based text otherwise); intents with the M6 caps verdict, plus approve and reject; the Hedera testnet HCS audit log with HashScan links (topic `0.0.11719294`); ENS names and the Uniswap v3 ETH quote (both read-only); the Telegram bot (`/status`, `/explain`, alerts, approve and reject, all posted to the same audit log); read-only MCP (`group_summary`, `explain_group`) and the unpaid x402 402 gate.
 - **Testnet execute (M7):** one approved, M6-allowed intent becomes one IOC order on Hyperliquid **testnet only**. The box's testnet API wallet signs it (the option B demo signer). Proven live on Dec 4 at 4:28 PM MYT: order 66472463345, HCS seq 15 (intent), 16 (approved), 17 (executed). Mainnet is blocked in code.
 - **Demo vs live:** `/app?demo=1` shows invented figures labelled "Demo data". The landing page, `/slides` and demo mode need no env.
@@ -21,8 +22,8 @@ This is for Jian, carrying the work on after the hackathon build run. Everything
 ## What's left, in priority order
 
 1. **Record and upload the demo video (#34).** The script is [DEMO_SCRIPT.md](DEMO_SCRIPT.md): about 2:35, or about 3:00 with the optional live testnet step 4b. Recording and upload are Jian's.
-2. **The ETHGlobal submission form (#43)**, due 1:00 AM MYT, Dec 7, 2026: the repo link, the video link, the hosted demo URL (see above), the sponsor tracks (Hedera, Uniswap, ENS), and the AI attribution ([AI_ATTRIBUTION.md](../AI_ATTRIBUTION.md)). The submission audit runs in a parallel branch.
-3. **#36 (stale status text in docs):** the README and DEMO_SCRIPT parts are done in the `final-docs` PR. PLAN, SPEC and KEYS are being audited in the parallel submission branch. Close #36 after both merge.
+2. **The ETHGlobal submission form (#43)**, due 1:00 AM MYT, Dec 7, 2026: the repo link, the video link, the hosted demo URL (see above), the sponsor tracks (Hedera, Uniswap, ENS), and the AI attribution ([AI_ATTRIBUTION.md](../AI_ATTRIBUTION.md)). The form checklist and a draft honesty block to paste are in [SUBMISSION_AUDIT.md](SUBMISSION_AUDIT.md).
+3. **#36 (stale status text in docs):** the README and DEMO_SCRIPT parts are done in the `final-docs` PR. PLAN, SPEC and KEYS were fixed in #58. Close #36 once the `final-docs` PR merges.
 4. **#39 (pending features):** option C and the rest of the ranked list in [OPTION_C.md](OPTION_C.md). Post-hackathon.
 
 ### Decisions for Jian
@@ -87,7 +88,7 @@ rm -rf /tmp/mbci && git clone -q <repo> /tmp/mbci && cd /tmp/mbci && git checkou
 
 ## Env var names (names only)
 
-Never put values in the repo, logs or prompts. Never give a secret a `VITE_` name. All of these are server-side only (`server/`, `scripts/`). Most are listed in `.env.example`. The two execute-preview names (from #46) are read by `server/api/execute-route.ts` and are not yet in `.env.example`.
+Never put values in the repo, logs or prompts. Never give a secret a `VITE_` name. All of these are server-side only (`server/`, `scripts/`) and listed in `.env.example` (and `deploy/midbook.env.example`), except `M7_LIVE_COIN` and `PW_PORT`.
 
 - Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` (also gates execute, execute-preview, quote and ENS), `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`, `MIDBOOK_TRUST_PROXY`
 - Production server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`

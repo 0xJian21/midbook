@@ -21,7 +21,7 @@ Then open:
 
 **Hosted demo:** the link is in the submission form. It changes when the host restarts, so it is not in this file. The hosted demo has no server secrets. That means Explain is rule-based, the audit log can be read but new events are not posted, and Execute is not available.
 
-A timed walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+**Video:** linked from the submission form. A timed walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
 ## What is real, what is demo, what is testnet
 
@@ -121,6 +121,7 @@ A small MCP server exposes two read-only tools: `group_summary` and `explain_gro
 - [docs/KEYS.md](docs/KEYS.md) and [docs/OPTION_C.md](docs/OPTION_C.md): keys and secrets today, and the option C design.
 - [docs/DEPLOY.md](docs/DEPLOY.md): how to deploy the production server and the bot.
 - [docs/HANDOVER.md](docs/HANDOVER.md): current state, what is left, and how to run and deploy.
+- [docs/SUBMISSION_AUDIT.md](docs/SUBMISSION_AUDIT.md): the submission checklist and what is live, demo or testnet, in one honesty block.
 - [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md): which files were AI-written, the merged PRs, and the prompts used.
 
 ## Starter kits and libraries
