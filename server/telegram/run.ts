@@ -6,6 +6,7 @@ import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
 import { createTelegramApi } from "./api.ts"
 import { makeTelegramAuditOnEvent } from "./auditHook.ts"
 import { createBot } from "./bot.ts"
+import { explainWith } from "./explain.ts"
 import { acquireLock, defaultLockFile } from "./lock.ts"
 import { DEFAULT_OFFSET_FILE, loadOffset, saveOffset } from "./offset.ts"
 import { runPollLoop } from "./pollLoop.ts"
@@ -48,6 +49,8 @@ const bot = createBot({
     const r = await resolveIdentity(address, { fetch, rpcUrl: process.env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
     return r.ok ? (r.identity?.name ?? null) : null
   },
+  // Same as POST /api/explain: the LLM path only when OPENROUTER_API_KEY is set, else the rule-based text.
+  explain: explainWith({ OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY, MIDBOOK_LLM_MODEL: process.env.MIDBOOK_LLM_MODEL }, fetch),
   agentName: async () => (await agentIdentity(process.env, { fetch })).ens?.name ?? null,
   now: Date.now,
   log,

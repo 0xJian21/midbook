@@ -546,6 +546,22 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |
 | `docs/prompts/final-handover-update2.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Handover update 2 prompt, verbatim, and the HANDOVER update: merge order, #33 and #46 review status, resume points. |
 
+## Landing copy and pitch slides (branch `landing-slides`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/landing-slides.md` | Claude Code (Opus) | The task prompt for this run, verbatim apart from local paths. |
+| `src/Landing.tsx`, `e2e/landing.spec.ts` | Claude Code (Opus) | Security paragraph, security cards and footer rewritten to match M7 as built (testnet only, option B demo signer, option C not built, caps denied not queued); e2e updated. |
+| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. |
+## Issue #40 follow-ups (branch `feedback-40`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/feedback-40.md` | Claude Code (Opus) | The task prompt for #40 items 2 to 8, verbatim apart from local commit identity details. |
+| `src/HedgeGroups.tsx`, `src/lib/draft.ts`, `src/lib/draft.test.ts`, `server/execute/bundle.test.ts`, `e2e/execute.spec.ts`, `e2e/prod-server.spec.ts`, `e2e/live/m7-live.spec.ts`, `docs/DEMO_SCRIPT.md` | Claude Code (Opus) | #40 item 2: the fixed-notional field ships on every build as "Testnet order size (USD, optional)", still M6-checked; the bundle test asserts it is in the production bundle; Playwright checks the card text and the prod server. |
+| `docs/DEMO_SCRIPT.md` | Claude Code (Opus) | #40 items 3, 4 and 6: presenter notes for step 4b (do not restart between Approve and Execute, option B not C, close is CLI only). |
+| `docs/DEPLOY.md`, `deploy/midbook-bot.service` | Claude Code (Opus) | #40 item 7: run `pnpm install --frozen-lockfile` after every update before restarting; the bot unit installs before each start. |
+| `server/execute/ledger.test.ts`, `server/execute/bundle.test.ts`, `docs/PLAN.md` | Claude Code (Opus) | #40 items 5 and 8: ledger write failure, leftover `.tmp` and day-rollover release tests; a fake key value in the build env never reaches the bundle; accepted-limit notes in PLAN M7. |
 ## Approval token follow-up (branch `sec-41`, issue #41)
 
 | Path | Author | Notes |
@@ -565,3 +581,6 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/prompts/prod-routes.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt, recorded. |
 | `server/api/eth-read-route.ts`, `server/api/eth-read-route.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | One route module for GET `/api/quote` and `/api/ens`, shared by the dev plugins and `pnpm start`: explain origin allowlist (same-origin GETs pass), per-IP limit per route, fixed error codes, short success-only cache; unit tests with mocked fetch. |
 | `e2e/prod-eth-read.spec.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Both routes on the production server through their real guards, Ethereum RPC mocked. |
+| `docs/prompts/tg-explain.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for Telegram Explain, recorded. |
+| `server/telegram/explain.ts`, `server/telegram/explain.test.ts`, `server/telegram/bot.ts`, `server/telegram/run.ts`, `server/telegram/status.ts`, `server/telegram/guards.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain <address> [UNDERLYING]`: the console's three-part explanation through the same `handleExplain` path (LLM with its reply guard only when a key is set, else rule-based); tests with mocked Telegram, portfolio loader and OpenRouter. |
+| `docs/PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/OPTION_C.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain` documented; M5 status and the #39 ranked list updated (Explain done, state-intent from a command still pending). |

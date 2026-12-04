@@ -3,7 +3,7 @@
 An agent for your whole on-chain portfolio.
 
 ## What it is
-Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). It groups legs into hedge groups and tracks drift, funding and liquidation distance. When a hedge drifts it states a fix as an intent, M6 checks it, and a human approves or rejects the intent. Telegram-first, with a web console at `/app` and a landing page at `/`. Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
+Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). It groups legs into hedge groups and tracks drift, funding and liquidation distance. When a hedge drifts it states a fix as an intent, M6 checks it, and a human approves or rejects the intent. Telegram-first, with a web console at `/app`, a landing page at `/` and pitch slides at `/slides` (10 full-screen slides; arrow keys, Space, Home and End move between them, and `/slides#3` links to one slide). Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
 
 Basis hedges break quietly and nobody watches them around the clock. Midbook does.
 
@@ -15,7 +15,7 @@ Built and on main: the console, hedge groups, Explain (rule-based, with an optio
 M7 (merged, PR #31): an approved, M6-allowed intent can be executed as one order on Hyperliquid **testnet only**, after a second Confirm step. The signer is a demo fallback, labelled in the UI: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Mainnet is hard-blocked in code.
 
 ## Telegram bot
-`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision; nothing is sent to the exchange.
+`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>` and `/explain <address> [UNDERLYING]` (the console's What's off / Why it matters / Safe to ignore, rule-based unless `OPENROUTER_API_KEY` is set), alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision; nothing is sent to the exchange.
 
 Telegram never executes. M7 executes one approved intent on Hyperliquid testnet only (see below). See [docs/PLAN.md](docs/PLAN.md).
 
@@ -38,7 +38,7 @@ How keys are handled today, and what the key model does and does not protect: [d
 ## Run it
 ```
 pnpm install
-pnpm dev        # Vite dev server: / and /app
+pnpm dev        # Vite dev server: /, /app and /slides
 pnpm dev:testnet  # the same, with .env loaded into the server process (M7 signer and Hedera operator)
 pnpm bot        # Telegram bot (needs TELEGRAM_BOT_TOKEN)
 pnpm hl:close --coin SOL  # M7: one reduce-only IOC closing the testnet position in SOL
@@ -68,7 +68,7 @@ Read-only. Watchlist rows in the console and Telegram `/status` show an address'
 A small MCP server exposes two read-only tools: `group_summary` and `explain_group` (rule-based, no LLM key). They run on the demo portfolio or a public Hyperliquid address. Nothing is sent to the exchange, and state-intent is not in this demo because it would write. Run it as stdio with `pnpm mcp`, or `POST` JSON-RPC to `/api/mcp` on the Vite dev/preview and production servers. `GET /api/x402/summary` is the payment-required gate: it always answers HTTP 402 with an x402 v2 `PAYMENT-REQUIRED` header (and the same JSON in the body). `accepts` is empty on purpose: Midbook does not settle payments, and no wallet, facilitator, payee or API key is configured. A `PAYMENT-SIGNATURE` header does not change that. Tests mock I/O; `pnpm mcp:smoke` is an opt-in live check (lists tools, calls the demo group summary, and prints the 402).
 
 ### Telegram bot
-`pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision in the bot process; nothing is sent to the exchange.
+`pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>` and `/explain <address> [UNDERLYING]`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision in the bot process; nothing is sent to the exchange.
 
 1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
 2. Run `pnpm bot` with no `TELEGRAM_OWNER_CHAT_ID`, message the bot, and read your chat id from the "Waiting for owner" log line.

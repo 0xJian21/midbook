@@ -66,6 +66,6 @@ Design only, no code. Issue #39, item 1. Context: [SPEC.md](SPEC.md) security mo
 ## Other pending features from issue #39, ranked
 1. Real wallet signing prompt (High). Medium-high effort (wallet connect, chain switch, typed-data view), medium risk (wallet quirks, a new dependency). It is the missing half of option C, so it ships with it.
 2. Server-side freeze and session identity (Medium). Medium effort, low risk. Depends on the approval-token PR (#33). Closes the last gap in the security model.
-3. Telegram Explain and state-intent (Medium). Low-medium effort, low risk (reuses the Explain service, owner-chat check stays).
+3. Telegram Explain and state-intent (Medium). Explain: done (`/explain <address> [UNDERLYING]`, branch `tg-explain`). State-intent from a command: still pending; low-medium effort, low risk (owner-chat check stays).
 4. Console close-position action on testnet (Low-Medium). Low effort, low-medium risk: new execute route, one reduce-only IOC under the same caps and mainnet block.
 5. Real x402 settlement (Low). Medium effort, medium risk. Needs a payee, facilitator and testnet token, so Jian decides first.
