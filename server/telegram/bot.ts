@@ -117,14 +117,20 @@ export function createBot(deps: BotDeps) {
     const stored = { ...draft, id }
     drafts.set(id, stored)
     if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
-    onEvent?.({ type: "drafted", draft: stored })
     // A denied draft can only be dismissed, never approved.
     const buttons = stored.decision.kind === "allow"
       ? [{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]
       : [{ text: "Dismiss", callback_data: `r:${id}` }]
     const keyboard: InlineKeyboard = [buttons]
     const note = stored.decision.kind === "allow" ? "\nApproving only records your decision. Nothing is sent to the exchange." : ""
-    await api.sendMessage(chatId, `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
+    try {
+      await api.sendMessage(chatId, `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
+    } catch (e) {
+      // Never delivered: no buttons exist, so the draft must not linger or reach the audit log.
+      drafts.delete(id)
+      throw e
+    }
+    onEvent?.({ type: "drafted", draft: stored })
   }
 
   // One alert poll for one address. A failed read is logged and nothing is sent.

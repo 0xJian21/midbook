@@ -130,9 +130,10 @@ const cb = (data: string, opts: { chat?: number; from?: number; messageId?: numb
 function alertSetup(load?: () => Promise<ReturnType<typeof demoPortfolio>>) {
   const s = setup({ load })
   const events: { type: string; id: string }[] = []
+  let hook: typeof fetch | undefined
   const bot = createBot({
     ownerChatId: String(OWNER),
-    api: createTelegramApi(TOKEN, s.tg.fetch),
+    api: createTelegramApi(TOKEN, (input, init) => (hook ?? s.tg.fetch)(input, init)),
     loadPortfolio: s.loadPortfolio,
     now: () => Date.UTC(2026, 11, 4, 9, 30, 0),
     log: (l) => s.logs.push(l),
@@ -140,7 +141,7 @@ function alertSetup(load?: () => Promise<ReturnType<typeof demoPortfolio>>) {
   })
   const sent = () => s.tg.of("sendMessage").map((c) => c.body as Sent)
   const draftFor = (coin: string) => sent().find((m) => m.text.includes("Draft:") && m.text.startsWith(coin))!
-  return { ...s, bot, events, sent, draftFor }
+  return { ...s, bot, events, sent, draftFor, setFetch: (f: typeof fetch) => void (hook = f) }
 }
 
 describe("alerts and drafts", () => {
@@ -165,6 +166,26 @@ describe("alerts and drafts", () => {
     await bot.pollOnce("0x" + "cd".repeat(20))
     expect(sent()).toHaveLength(3)
     expect(logs).toEqual(["Hyperliquid read failed"])
+  })
+
+  it("a failed send leaves no draft or drafted event, keeps the alert pending, and retries on the next poll", async () => {
+    const { bot, sent, tg, events, logs, setFetch } = alertSetup()
+    const real = tg.fetch
+    let failNext = true
+    setFetch(async (input, init) => {
+      if (failNext && String(input).endsWith("/sendMessage")) {
+        failNext = false
+        throw new Error("net down")
+      }
+      return real(input, init)
+    })
+    await expect(bot.pollOnce(ADDRESS)).rejects.toThrow("Telegram sendMessage request failed")
+    expect(events).toEqual([])
+    await bot.pollOnce(ADDRESS)
+    // Three alerts after the retry, and each drafted event matches a delivered message.
+    expect(sent()).toHaveLength(3)
+    expect(events.filter((e) => e.type === "drafted")).toHaveLength(2)
+    expect(logs).toEqual([])
   })
 
   it("an under-cap draft shows the draft, the rule line, and Approve and Reject", async () => {

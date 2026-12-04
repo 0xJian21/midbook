@@ -104,6 +104,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | .env.example, README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M5: Telegram env names only (server-side, never `VITE_`), README "Telegram bot" section, `pnpm bot` command and the token rule in CLAUDE.md, M5 status line in PLAN. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5 review: a denied draft message no longer carries the "Approving only records your decision" line (Dismiss only; the line stays on allowed drafts); test asserts it is absent. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5 review: owner id must be digits with no leading zero, so a typo like `01001` is fail-closed instead of silently becoming 1001; tests added. |
+| server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5 review: a draft is emitted as drafted only after Telegram accepted the message, and is dropped from memory if the send fails, so a retry no longer leaves orphan drafts or duplicate drafted audit events; test fails without the fix. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
