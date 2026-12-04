@@ -187,6 +187,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/HedgeGroups.tsx, e2e/layout.spec.ts | Claude Code | Console polish: hedge groups table sits in one horizontal scroll wrapper with a sticky Underlying column; 390px Playwright test. |
 | e2e/audit.spec.ts, e2e/fixtures/mock-audit.ts | Claude Code | Console polish: demo and live audit tests assert the human policy sentence and no raw codes; live fixture gains a policy decision. |
 
+| docs/prompts/prod-server.md | Claude Code | Production API server prompt, verbatim (shared handler modules, node:http server, tests, docs). |
+
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
 ## Merged PRs
@@ -399,3 +401,7 @@ See `docs/prompts/tg-audit-hcs.md` for the full prompt.
 | `server/telegram/auditHook.ts` | Claude Code | Posts Telegram draft events through the shared `AuditService` and `toDraftAuditEvent`. |
 | `server/telegram/auditHook.test.ts` | Claude Code | Mocked-service tests: approve, reject, denied, non-owner, post failure. |
 Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet): three verified findings fixed with tests. (1) `makeTelegramAuditOnEvent` now treats a missing or garbled `hcs.config.json` as `Audit not configured` and still starts the bot. (2) `demoIds` is keyed by the short callback id so a live and demo draft in the same millisecond keep their scopes; evicted drafts drop their demo flag. (3) `toDraftAuditEvent` runs inside the hook's try so a mapping failure cannot become an unhandled rejection. Author: Talos (direct edit after the TUI).
+
+### Production API server (Claude Code)
+
+See `docs/prompts/prod-server.md` for the full prompt.
