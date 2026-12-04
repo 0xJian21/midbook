@@ -1,0 +1,39 @@
+// POST /api/execute for the Vite dev server and the production server: the same guards as POST
+// /api/audit (same origin, JSON, at most 4 KB, fixed error codes), then one executeIntent call.
+// Offline (Playwright) never executes; without a signer key it answers not_configured.
+import type { IncomingMessage, ServerResponse } from "node:http"
+import type { ExecuteReply } from "../../src/lib/execute.ts"
+import { executeIntent, type ExecuteDeps } from "../execute/execute.ts"
+import { adaptNode, fail, guardedJson, sendReply, type AuditRequest, type Reply } from "./audit-route.ts"
+
+const STATUS: Partial<Record<string, number>> = {
+  invalid_request: 400,
+  not_configured: 503,
+  signer_unavailable: 503,
+  ledger_unavailable: 503,
+  market_unavailable: 503,
+  internal_error: 500,
+}
+
+export type ExecuteOptions = { offline?: boolean; configured: () => boolean }
+
+// Transport-free request logic, so it is testable without a server.
+export async function handleExecute(
+  req: AuditRequest,
+  run: (body: unknown) => Promise<ExecuteReply>,
+  { offline = false, configured }: ExecuteOptions,
+): Promise<Reply> {
+  if (req.method !== "POST") return fail(405, "method_not_allowed")
+  const g = await guardedJson(req, offline, "invalid_request")
+  if ("reply" in g) return g.reply
+  if (!configured()) return fail(503, "not_configured")
+  const r = await run(g.json)
+  // Refusals before signing are 4xx/5xx; an order that reached the exchange is always 200.
+  return { status: r.ok ? 200 : (STATUS[r.error] ?? 409), json: r }
+}
+
+// `deps.audit` must be the AuditService that /api/audit posts through, so the approval this checks
+// is one this process recorded.
+export async function handleExecuteHttp(deps: ExecuteDeps, req: IncomingMessage, res: ServerResponse, opts: ExecuteOptions) {
+  sendReply(req, res, await adaptNode(req, (r) => handleExecute(r, (body) => executeIntent(body, deps), opts)))
+}

@@ -1,17 +1,17 @@
 import path from "node:path"
 import { loadEnv, type Plugin } from "vite"
-import { adaptNode, handleAuditHttp, sendReply } from "../api/audit-route.ts"
-import { executeIntent } from "../execute/execute.ts"
-import { handleExecute } from "../execute/http.ts"
+import { handleAuditHttp } from "../api/audit-route.ts"
+import { handleExecuteHttp } from "../api/execute-route.ts"
 import { createLedger } from "../execute/ledger.ts"
-import { demoSigner } from "../hl/signer.ts"
+import { demoSigner, demoSignerConfigured } from "../hl/signer.ts"
 import { readConfigTopicId, resolveTopicId } from "./config.ts"
 import { createSdkClient } from "./sdk-client.ts"
 import { createAuditService } from "./service.ts"
 
-// Dev-server only: not part of the production bundle. The request logic is in server/api/audit-route.ts,
-// shared with the production server. /api/execute is mounted here because it must check approvals
-// against this same AuditService, and post its audit event through it.
+// Dev-server only: not part of the production bundle. The request logic is in server/api/audit-route.ts
+// and server/api/execute-route.ts, shared with the production server. /api/execute is mounted here
+// because it must check approvals against this same AuditService, and post its audit event through it.
+// The signer reads process.env (`pnpm dev:testnet` loads .env into it), never Vite's loadEnv result.
 export function auditPlugin(): Plugin {
   return {
     name: "midbook-audit",
@@ -28,9 +28,9 @@ export function auditPlugin(): Plugin {
       const deps = { audit: service, ledger, signer: demoSigner(), fetch, now: Date.now }
 
       server.middlewares.use("/api/audit", (req, res) => handleAuditHttp(service, req, res, { offline }))
-      server.middlewares.use("/api/execute", async (req, res) => {
-        sendReply(req, res, await adaptNode(req, (r) => handleExecute(r, (body) => executeIntent(body, deps), { offline })))
-      })
+      server.middlewares.use("/api/execute", (req, res) =>
+        handleExecuteHttp(deps, req, res, { offline, configured: () => demoSignerConfigured() }),
+      )
     },
   }
 }

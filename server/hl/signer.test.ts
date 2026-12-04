@@ -1,7 +1,7 @@
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { L1_DOMAIN, buildOrder, connectionId, signL1 } from "./exchange.ts"
-import { demoSigner } from "./signer.ts"
+import { demoSigner, demoSignerConfigured } from "./signer.ts"
 import { recoverTypedDataAddress, type Hex } from "viem"
 
 const order = buildOrder({ asset: 5, isBuy: true, price: 101, size: 0.14, reduceOnly: false })
@@ -34,5 +34,15 @@ describe("demoSigner", () => {
     const err = (await signL1(demoSigner(), order, 1).catch((e: unknown) => e)) as Error
     expect(err.message).toBe("signer_unavailable")
     expect(`${err.message} ${err.stack}`).not.toContain(bad.slice(2, 40))
+  })
+
+  it("reads a given server env object at call time, for the production server", async () => {
+    const env: Record<string, string | undefined> = {}
+    const signer = demoSigner(env)
+    expect(demoSignerConfigured(env)).toBe(false)
+    await expect(signL1(signer, order, 1)).rejects.toThrow(/^signer_unavailable$/)
+    env.HL_TESTNET_AGENT_KEY = generatePrivateKey()
+    expect(demoSignerConfigured(env)).toBe(true)
+    await expect(signL1(signer, order, 1)).resolves.toBeTruthy()
   })
 })
