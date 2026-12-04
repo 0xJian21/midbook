@@ -433,3 +433,4 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `src/lib/audit/postEvent.ts` | Claude Code | M7: `addPostedItem` so the executed audit row shows at once. |
 | `src/lib/execute.test.ts` | Claude Code | M7: request body, reply parsing, outcome words, exact demo-signer label. |
 | `e2e/execute.spec.ts` | Claude Code | M7: mocked `/api/execute` and `/api/audit`: Execute, Cancel, Confirm, fill, executed audit row at 1440 and 390 px, a refusal, no Execute on denied or rejected intents, the dev notional input. |
+| `server/execute/bundle.test.ts` | Claude Code | M7: builds the production bundle to a temp dir and greps it for `HL_TESTNET_`, `process.env`, signer code, the testnet exchange host and other secret env names. |
