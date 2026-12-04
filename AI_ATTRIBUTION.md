@@ -171,3 +171,7 @@ See `docs/prompts/m1b-review.md` for the full prompt.
 ### M1c Portfolio snapshot (Claude Code)
 
 See `docs/prompts/m1c.md` for the full prompt (Iris's spec verbatim plus engineering notes).
+
+### M1c layout follow-up: hedge-groups actions column (Claude Code)
+
+See `docs/prompts/m1c-layout.md` for the full prompt.
