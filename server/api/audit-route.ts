@@ -100,13 +100,14 @@ async function handlePost(
     if (check !== "ok") return fail(403, check)
   }
   // A rejection ends the intent: no approval after it, whether or not the post succeeds.
-  if (e.kind === "rejected") tokens.consume(e)
+  if (e.kind === "rejected") tokens.reject(e)
   const r = await service.post(e)
   if (!r.ok) return fail(POST_STATUS[r.error], r.error)
   if (e.kind === "approved") tokens.consume(e)
   // Issued once, with the response to the first recorded drafted post for an intent M6 allows.
   const stated = e.kind === "drafted" && !r.duplicate && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
-  return { status: 200, json: stated ? { ...r, approvalToken: tokens.issue(e) } : r }
+  const approvalToken = stated ? tokens.issue(e) : undefined
+  return { status: 200, json: approvalToken ? { ...r, approvalToken } : r }
 }
 
 // Transport-free request logic, so it is testable without a server.

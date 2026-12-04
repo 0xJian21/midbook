@@ -311,6 +311,13 @@ describe("approval token", () => {
     expect(submitMessage).not.toHaveBeenCalled()
   })
 
+  it("a rejection that arrives before the drafted post leaves no token to issue", async () => {
+    const { send, draftToken } = setup()
+    expect((await send(withToken(undefined, rejected))).status).toBe(200)
+    expect(await draftToken()).toBeUndefined()
+    expect((await send(withToken("a".repeat(64)))).status).toBe(403)
+  })
+
   it("a repeated drafted post does not issue a second token", async () => {
     const { send, draftToken } = setup()
     await draftToken()

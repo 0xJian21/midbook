@@ -20,6 +20,8 @@ const digest = (token: string) => createHash("sha256").update(token).digest()
 
 export function createApprovalTokens(now: () => number = Date.now) {
   const entries = new Map<string, Entry>()
+  // Intents rejected here: no token is issued for them afterwards. Bounded like the token map.
+  const rejected = new Set<string>()
 
   function sweep() {
     // Insertion order is issue order and the TTL is fixed, so expired entries are at the front.
@@ -31,9 +33,10 @@ export function createApprovalTokens(now: () => number = Date.now) {
 
   return {
     // Returns the token, to be sent in that one response and nowhere else.
-    issue(e: DraftAuditEvent): string {
+    issue(e: DraftAuditEvent): string | undefined {
       sweep()
       const id = baseId(e)
+      if (rejected.has(id)) return undefined
       entries.delete(id)
       if (entries.size >= MAX_TOKENS) entries.delete(entries.keys().next().value!)
       const token = randomBytes(32).toString("hex")
@@ -53,6 +56,14 @@ export function createApprovalTokens(now: () => number = Date.now) {
     // Used by an approval that was recorded, and by any rejection.
     consume(e: DraftAuditEvent) {
       entries.delete(baseId(e))
+    },
+
+    // A rejection ends the intent for good, even when it arrives before the drafted post.
+    reject(e: DraftAuditEvent) {
+      const id = baseId(e)
+      entries.delete(id)
+      if (rejected.size >= MAX_TOKENS) rejected.delete(rejected.values().next().value!)
+      rejected.add(id)
     },
   }
 }
