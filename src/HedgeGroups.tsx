@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { FileText, Info, Sparkles } from "lucide-react"
 import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
@@ -18,6 +18,7 @@ import { isSmallBalance, isSmallPerp } from "@/lib/dust"
 import type { DataSource } from "@/lib/demo"
 import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
 import { loadDrafts, saveDrafts } from "@/lib/draftStore"
+import { approvalLost, getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
@@ -77,6 +78,8 @@ export function HedgeGroups({
   onDraftEvent?: OnDraftEvent
 }) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
+  // Re-render when a drafted intent's approval token arrives.
+  useSyncExternalStore(subscribePosted, getPosted)
   const [drafts, setDrafts] = useState(() => loadDrafts(scope))
   // Dev server only: a fixed notional for new intents, so the M7 live proof can state a ~$15 one.
   const [devNotional, setDevNotional] = useState("")
@@ -191,6 +194,11 @@ export function HedgeGroups({
           onApprove={() => decideDraft(d, "approved")}
           onReject={() => decideDraft(d, "rejected")}
         >
+          {d.status === "drafted" && d.decision.kind === "allow" && approvalLost(d.id) && (
+            <p className="text-sm text-muted-foreground" data-testid={`draft-restate-${d.underlying}`}>
+              The approval token is missing (page reloaded or the post failed). State the intent again to approve it.
+            </p>
+          )}
           {d.status === "approved" && d.decision.kind === "allow" && <ExecutePanel draft={d} source={source} />}
         </DraftCard>
       ))}

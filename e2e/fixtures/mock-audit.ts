@@ -10,18 +10,33 @@ export async function mockAudit(page: Page, response: unknown | "fail" | "abort"
 }
 
 // Mocks GET (empty live topic) and POST /api/audit. Each POST gets the next sequence number, as the
-// real server would; posted bodies are collected so tests can count and inspect them.
+// real server would; posted bodies are collected so tests can count and inspect them. Like the real
+// server, a drafted allow intent gets an approval token in its reply and an approved event without
+// that token in the x-midbook-approval header is refused with 403 (and not collected).
 export async function mockAuditPosting(page: Page) {
   const posts: Record<string, unknown>[] = []
+  const tokens = new Map<string, string>()
+  const approvalHeaders: (string | undefined)[] = []
   await page.route("**/api/audit", (route) => {
     const req = route.request()
     if (req.method() === "GET") {
       return route.fulfill({ json: { configured: true, network: "testnet", topicId: "0.0.7654321", events: [] } })
     }
     const event = req.postDataJSON() as Record<string, unknown>
+    const base = String(event.eventId).replace(/:[a-z]+$/, "")
+    if (event.kind === "approved") {
+      const sent = req.headers()["x-midbook-approval"]
+      approvalHeaders.push(sent)
+      if (!sent || sent !== tokens.get(base)) {
+        return route.fulfill({ status: 403, json: { ok: false, error: sent ? "approval_token_invalid" : "approval_token_required" } })
+      }
+    }
     posts.push(event)
+    const approvalToken = event.kind === "drafted" ? `tok-${posts.length}-${"a".repeat(40)}` : undefined
+    if (approvalToken) tokens.set(base, approvalToken)
     return route.fulfill({
       json: {
+        ...(approvalToken ? { approvalToken } : {}),
         ok: true,
         topicId: "0.0.7654321",
         sequenceNumber: 100 + posts.length,
@@ -31,7 +46,7 @@ export async function mockAuditPosting(page: Page) {
       },
     })
   })
-  return posts
+  return Object.assign(posts, { approvalHeaders })
 }
 
 const ADDRESS ="0x2222222222222222222222222222222222222222"

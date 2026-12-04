@@ -53,6 +53,14 @@ export function addPostedItem(item: AuditListItem): void {
 
 const inFlight = new Set<string>()
 
+// Approval tokens the server returned with a recorded drafted intent, by intent id. In memory only,
+// never in storage: after a reload the intent must be stated again. A token only stops a blind
+// forged approval; a script running in this page could still read it and click through.
+const approvalTokens = new Map<string, string>()
+
+// True when a drafted intent cannot be approved any more: its token never arrived or was lost.
+export const approvalLost = (draftId: string) => !approvalTokens.has(draftId) && !inFlight.has(`${draftId}:drafted`)
+
 function toItem(body: unknown): AuditListItem | null {
   if (typeof body !== "object" || body === null) return null
   const b = body as Record<string, unknown>
@@ -68,16 +76,23 @@ function toItem(body: unknown): AuditListItem | null {
 export async function postDraftEvent(e: DraftEvent, scope: "demo" | "live"): Promise<void> {
   const event = toDraftAuditEvent(e, scope)
   const id = event.eventId
+  const base = id.slice(0, id.lastIndexOf(":"))
   if (inFlight.has(id) || loadPostedIds().includes(id)) return
   inFlight.add(id)
   try {
+    // The token goes in a header on the approve click only, never in the event body.
+    const token = event.kind === "approved" ? approvalTokens.get(base) : undefined
     const res = await fetch("/api/audit", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(token ? { "x-midbook-approval": token } : {}) },
       body: JSON.stringify(event),
     })
-    const item = res.ok ? toItem(await res.json()) : null
+    const reply: unknown = res.ok ? await res.json() : null
+    const item = toItem(reply)
     if (!item) return setState({ ...state, failed: true })
+    if (event.kind === "approved" || event.kind === "rejected") approvalTokens.delete(base)
+    const issued = (reply as { approvalToken?: unknown }).approvalToken
+    if (event.kind === "drafted" && typeof issued === "string") approvalTokens.set(base, issued)
     savePostedId(id)
     const items = state.items.some((i) => i.sequenceNumber === item.sequenceNumber) ? state.items : [item, ...state.items]
     setState({ items, failed: false })
