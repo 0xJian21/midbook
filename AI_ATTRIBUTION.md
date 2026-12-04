@@ -63,12 +63,6 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844, including a visible “Demo data” label on the invented example. |
 | src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
 | README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M12 part 1: landing status and the placeholder wording. |
-| docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
-| src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
-| src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
-| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
-| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
-| src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
 | docs/SPEC.md | Claude Code | Model B docs update: security item 1 and permission tiers rewritten for per-move signed execution (decision by Jian). |
 | docs/PLAN.md | Claude Code | Model B docs update: M7 renamed to per-move signed execution; decision-log entry added. |
 | docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
@@ -84,6 +78,17 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: security copy updated to the one-time, trade-only key model (option C): no standing key; each approved move gets a key that can't withdraw and is discarded. Later: audience eyebrow removed; muted "under-hedged" text added next to the Drifting chip. |
 | src/Landing.tsx, e2e/landing.spec.ts, docs/screenshots/midbook-landing-desktop.png, docs/screenshots/midbook-landing-mobile.png | Cursor agent | Accuracy follow-up: one-time, trade-only key that can't withdraw to another address; Midbook uses it for that one move and never stores it. Tests and screenshots updated. |
 | docs/screenshots/midbook-landing-desktop.png, midbook-landing-mobile.png | Claude Code | M12 part 2: full-page landing screenshots at 1280 and 390px, committed so the PR can embed them. |
+| docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
+| src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
+| src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
+| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
+| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
+| src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
+| src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
+| src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. |
+| server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3: framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
+| vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
+| src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3: Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
 | src/lib/audit/client.ts, src/lib/audit/client.test.ts, src/AuditLog.tsx, scripts/hcs-post.ts, e2e/audit.spec.ts, docs/PLAN.md | human (by hand, no Claude) | M8 fix: per-message HashScan links 404 in a real browser, so all links now point at the topic page and entries show sequence number and consensus timestamp as text. Test and edits written by hand. |
 | src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
 | src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. Formatter fix: displayOf strings only to the model, template on shared formatters, %/$ figure reply guard. |
@@ -98,6 +103,18 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/demo.ts | Claude Code | M3 scope update: invented demo portfolio and the Demo data / Live labels. |
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
+| docs/prompts/m4.md | Claude Code | M4 prompt, verbatim. |
+| docs/prompts/m4b.md | Claude Code | M4 follow-up prompt, verbatim. |
+| src/lib/hedge.ts, src/lib/hedge.test.ts, src/lib/hyperliquid.ts | Claude Code | M4: optional `szDecimals` on `Market` and `HedgeGroup`, filled from `meta.universe`; test written first. |
+| src/lib/draft.test.ts | Claude Code | M4: unit tests for drafting, size/rounding, policy decisions, decide, the event hook and the no-exchange guard (written first, red before green). |
+| src/lib/draft.ts | Claude Code | M4: pure hedge-fix drafts (size, side, rounding, expected drift, M6 verdict), `decide`, `describeDraft`, `ruleLine` and the `OnDraftEvent` hook type. No execution. |
+| src/lib/draftStore.ts, src/lib/draftStore.test.ts | Claude Code | M4: decided drafts in localStorage (`midbook.drafts.v1`), validated on read; unit tests. |
+| src/DraftCard.tsx, src/HedgeGroups.tsx, src/Console.tsx | Claude Code | M4: Draft button on drifted groups, draft card with Approve/Reject (Approve hidden when denied), `onDraftEvent` prop passed through. |
+| src/Console.tsx | Claude Code | M4: `min-w-0` on main and the placeholder sidebar hidden below md, so the console no longer overflows horizontally at 390px. |
+| e2e/draft.spec.ts, e2e/fixtures/draft.ts | Claude Code | M4: Playwright tests for the draft card (cap deny, approve, reject, reload, per-address, corrupt storage, zero /exchange requests); small-drift fixture with invented numbers. |
+| docs/screenshots/m4-{approved,rejected,deny}-{1440,390}.png | Claude Code | M4: draft card screenshots at 1440 and 390px, taken by the Playwright spec. |
+| docs/screenshots/m4-allowed-{1440,390}.png | Claude Code | M4 follow-up: allowed (pre-approve) SOL demo card; m4-approved-* now come from the approved SOL demo card. |
+| docs/PLAN.md | Claude Code | M4 status line. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -154,17 +171,17 @@ See `docs/prompts/m8.md` for the full prompt.
 
 See `docs/prompts/m12-landing.md` for the full prompt.
 
-### M6 caps and allowlist policy (Claude Code)
-
-See `docs/prompts/m6.md` for the full prompt.
-
-Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
 ### Model B docs update (Claude Code)
 
 See `docs/prompts/docs-model-b.md` for the full prompt.
 ### M12 landing, part 2 (Claude Code)
 
 See `docs/prompts/m12-landing-iris.md` for the full prompt.
+### M6 caps and allowlist policy (Claude Code)
+
+See `docs/prompts/m6.md` for the full prompt.
+
+Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
 ### M3 explain (Claude Code)
 
 See `docs/prompts/m3.md` for the full prompt.
@@ -173,8 +190,17 @@ See `docs/prompts/m3.md` for the full prompt.
 
 See `docs/prompts/m3b.md` for the full prompt.
 
+### M4 draft and approve (Claude Code)
+
+See `docs/prompts/m4.md` for the full prompt.
+
+### M4 follow-up: under-cap demo, deny copy, decision time (Claude Code)
+
+See `docs/prompts/m4b.md` for the full prompt.
+
 ### M3 formatter fix: one formatter path (Claude Code)
 
 See `docs/prompts/m3c.md` for the full prompt.
 
+Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.
 Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).

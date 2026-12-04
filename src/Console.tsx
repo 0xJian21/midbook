@@ -15,6 +15,7 @@ import {
 import { AuditLog } from "@/AuditLog"
 import { Badge } from "@/components/ui/badge"
 import { HedgeGroups } from "@/HedgeGroups"
+import type { OnDraftEvent } from "@/lib/draft"
 import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
 import { dash, signedUsd, size } from "@/lib/format"
 import { formatPrice, formatUsd, groupLegs } from "@/lib/hedge"
@@ -30,7 +31,7 @@ const money = (v: string) => formatUsd(Number(v))
 const signedMoney = (v: string) => signedUsd(Number(v))
 const price = (v: string | null) => (v === null ? dash : formatPrice(Number(v)))
 
-export function Console() {
+export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [params, setParams] = useSearchParams()
   const address = params.get("address") ?? ""
   const [draft, setDraft] = useState(address)
@@ -68,11 +69,11 @@ export function Console() {
 
   return (
     <div className="flex min-h-svh">
-      <aside className="flex w-56 items-start gap-2 border-r p-4">
+      <aside className="hidden w-56 items-start gap-2 border-r p-4 md:flex">
         <PanelLeft aria-hidden="true" className="mt-1 size-4" />
         <span>Sidebar</span>
       </aside>
-      <main className="flex-1 space-y-6 p-6">
+      <main className="min-w-0 flex-1 space-y-6 p-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-medium">Portfolio</h1>
           {view && !isEmpty && (
@@ -96,7 +97,7 @@ export function Console() {
           <Button type="submit">Load</Button>
         </form>
         {demo ? (
-          <PortfolioView p={DEMO_PORTFOLIO} source="demo" />
+          <PortfolioView p={DEMO_PORTFOLIO} source="demo" scope="demo" onDraftEvent={onDraftEvent} />
         ) : !address ? (
           <div className="space-y-2">
             <p className="text-muted-foreground">
@@ -113,7 +114,7 @@ export function Console() {
         ) : "error" in current ? (
           <ErrorAlert message={current.error} />
         ) : (
-          <PortfolioView p={current.portfolio} source="live" />
+          <PortfolioView p={current.portfolio} source="live" scope={address} onDraftEvent={onDraftEvent} />
         )}
         <AuditLog />
       </main>
@@ -130,7 +131,17 @@ function ErrorAlert({ message }: { message: string }) {
   )
 }
 
-function PortfolioView({ p, source }: { p: Portfolio; source: DataSource }) {
+function PortfolioView({
+  p,
+  source,
+  scope,
+  onDraftEvent,
+}: {
+  p: Portfolio
+  source: DataSource
+  scope: string
+  onDraftEvent?: OnDraftEvent
+}) {
   if (p.positions.length === 0 && p.balances.length === 0) {
     return <p>No perp positions or spot balances for this address.</p>
   }
@@ -146,7 +157,14 @@ function PortfolioView({ p, source }: { p: Portfolio; source: DataSource }) {
         Last updated <span data-testid="last-updated">{lastUpdated}</span>
       </p>
 
-      <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} account={p} source={source} />
+      <HedgeGroups
+        key={scope}
+        groups={groupLegs(p.positions, p.balances, p.markets)}
+        account={p}
+        source={source}
+        scope={scope}
+        onDraftEvent={onDraftEvent}
+      />
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">Perp positions</h2>

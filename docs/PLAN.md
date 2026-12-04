@@ -27,6 +27,7 @@ Agent explains a group's state in plain words (what is off, why it matters, what
 
 ### M4 Draft and approve
 Agent drafts a hedge fix (e.g. "sell X perp to cut drift to 0"). The user approves or rejects in the console. Still no execution; approval only records the decision.
+- Status: implemented on branch `m4-draft` (pure `src/lib/draft.ts` plus a draft card in the console); awaiting review and merge, not yet accepted. Approve and reject only record the decision (localStorage, per address); the M6 verdict is shown, an over-cap draft has no Approve, and `onDraftEvent` is the hook for M8.
 - Accept: draft shows size, market, expected drift after, and which cap or allowlist rule applies; approve/reject changes state; nothing sends an order.
 
 ### M5 Telegram bot

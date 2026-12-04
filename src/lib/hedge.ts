@@ -66,7 +66,8 @@ export const underlyingOf = (spotCoin: string) => UNDERLYING[spotCoin] ?? spotCo
 
 const STABLECOINS = new Set(["USDC", "USDT0", "USDE", "USDH"])
 
-export type Market = { markPx: number; funding: number }
+// szDecimals is the market's size precision on HL (order sizes must be rounded to it).
+export type Market = { markPx: number; funding: number; szDecimals?: number }
 
 export type HedgeGroup = {
   underlying: string
@@ -75,6 +76,7 @@ export type HedgeGroup = {
   // Both a spot balance and a perp short exist; only then is drift defined.
   hedged: boolean
   mark: number | null
+  szDecimals?: number
   // Spot balances carry no price, so this is spot total * the perp mark of the underlying.
   spotNotional: number | null
   perpShortNotional: number
@@ -123,6 +125,7 @@ export function groupLegs(
       perp,
       hedged,
       mark,
+      szDecimals: market?.szDecimals,
       spotNotional,
       perpShortNotional,
       drift: hedged ? driftPct(spotNotional, perpShortNotional) : null,
