@@ -420,3 +420,4 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `server/hl/signer.test.ts` | Claude Code | M7: signs with a key generated at test time; missing or malformed key gives a fixed code with no key text. |
 | `src/lib/audit/audit.ts`, `src/lib/audit/audit.test.ts` | Claude Code | M7: `executed` event type (intent id, underlying, market, side, notional, HL order id, fill status, scope `testnet`), closed fields only; old events still parse. |
 | `src/lib/audit/summary.ts`, `src/lib/audit/summary.test.ts`, `src/AuditLog.tsx` | Claude Code | M7: "Executed on testnet" badge and the shared summary for an executed order. |
+| `server/hcs/service.ts`, `server/hcs/service.test.ts`, `server/hcs/vite-plugin.test.ts`, `server/telegram/auditHook.test.ts` | Claude Code | M7: `AuditService.recorded(eventId)` returns a draft event this process posted, so the executor can check an approval. Test doubles updated. |

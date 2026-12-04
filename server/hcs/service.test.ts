@@ -211,3 +211,37 @@ describe("list", () => {
     await expect(svc.list()).rejects.toThrow("mirror_http_503")
   })
 })
+
+describe("recorded", () => {
+  const approved: AuditEvent = {
+    type: "draft_event",
+    eventId: "SOL-1764928800000:approved",
+    kind: "approved",
+    underlying: "SOL",
+    market: "SOL",
+    side: "sell",
+    notionalUsd: 15,
+    decision: "allow",
+    reason: "within_caps",
+    scope: "demo",
+  }
+
+  it("returns a draft event this process posted, and null for one it did not", async () => {
+    const s = make()
+    expect(await s.recorded(approved.eventId)).toBeNull()
+    await s.post(approved)
+    expect(await s.recorded(approved.eventId)).toEqual(approved)
+    expect(await s.recorded("SOL-1764928800000:denied")).toBeNull()
+  })
+
+  it("forgets a draft event whose submit failed", async () => {
+    const client: HcsClient = {
+      submitMessage: async () => {
+        throw new Error("down")
+      },
+    }
+    const s = make({ client })
+    await s.post(approved)
+    expect(await s.recorded(approved.eventId)).toBeNull()
+  })
+})

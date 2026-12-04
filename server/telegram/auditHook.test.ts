@@ -22,7 +22,7 @@ function setup(post?: AuditService["post"]) {
   const tg = createFakeTelegram(TOKEN)
   const logs: string[] = []
   const posted = vi.fn(post ?? (async (): Promise<PostResult> => ({ ok: false, error: "not_configured" })))
-  const service: AuditService = { list: async () => { throw new Error("unused") }, post: posted }
+  const service: AuditService = { list: async () => { throw new Error("unused") }, post: posted, recorded: async () => null }
   // Records every DraftEvent so the expected audit event comes from the shared mapper.
   const seen: { e: DraftEvent; scope: "demo" | "live" }[] = []
   const wrap = (scope: "demo" | "live") => {
@@ -202,7 +202,7 @@ describe("Telegram audit hook follow-ups", () => {
 
   it("a hook that cannot map the event does not throw to the caller", async () => {
     const logs: string[] = []
-    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "not_configured" }) }, "live", (l) => logs.push(l))
+    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "not_configured" }), recorded: async () => null }, "live", (l) => logs.push(l))
     await expect(hook({ type: "drafted", draft: { decision: null } as never })).resolves.toBeUndefined()
     expect(logs).toEqual(["Audit post failed error=post_threw"])
   })
