@@ -7,7 +7,7 @@ import { DEFAULT_POLICY_CONFIG } from "../../src/lib/policy/config.ts"
 import { INITIAL_POLICY_STATE } from "../../src/lib/policy/policy.ts"
 import { evaluateAlerts, INITIAL_ALERT_STATE, type AlertState } from "./alerts.ts"
 import type { InlineKeyboard, TelegramApi, Update } from "./api.ts"
-import { formatStatus } from "./status.ts"
+import { chunkText, formatStatus } from "./status.ts"
 
 export type BotDeps = {
   // Empty or non-numeric means the bot is fail-closed and accepts nothing.
@@ -75,7 +75,11 @@ export function createBot(deps: BotDeps) {
         log("Hyperliquid read failed")
         return api.sendMessage(chatId, READ_FAILED)
       }
-      return api.sendMessage(chatId, formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets)))
+      // Sequential, so a failed later chunk throws to the caller instead of looking like a full reply.
+      for (const chunk of chunkText(formatStatus(arg, groupLegs(portfolio.positions, portfolio.balances, portfolio.markets)))) {
+        await api.sendMessage(chatId, chunk)
+      }
+      return
     }
     // /start and anything else: message text is data, never instructions.
     return api.sendMessage(chatId, HELP)

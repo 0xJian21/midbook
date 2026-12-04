@@ -3,7 +3,9 @@ import type { Update } from "./api"
 import { createTelegramApi } from "./api"
 import { createBot } from "./bot"
 import { createFakeTelegram } from "./fakeTelegram"
-import { ADDRESS, demoPortfolio } from "./fixtures"
+import { groupLegs } from "../../src/lib/hedge"
+import { chunkText, formatStatus } from "./status"
+import { ADDRESS, bigPortfolio, demoPortfolio } from "./fixtures"
 
 const TOKEN = "987654:TEST-token-not-real"
 const OWNER = 1001
@@ -315,5 +317,49 @@ describe("alerts and drafts", () => {
     expect(sent()).toHaveLength(0)
     await bot.pollOnce(ADDRESS)
     expect(sent().map((m) => m.text)).toEqual(["HYPE funding flipped from positive to negative: now -0.00200% / h (-17.52% / year)."])
+  })
+})
+
+describe("/status chunking", () => {
+  const statusOf = (p: ReturnType<typeof bigPortfolio>) => formatStatus(ADDRESS, groupLegs(p.positions, p.balances, p.markets))
+
+  it("sends a large portfolio as several messages, each within 4096, with every group kept", async () => {
+    const big = bigPortfolio(90)
+    const { tg, bot } = setup({ load: async () => big })
+    await bot.handleUpdate(msg("/status " + ADDRESS))
+    const calls = tg.of("sendMessage")
+    expect(calls.length).toBeGreaterThan(1)
+    for (const c of calls) {
+      expect(c.body.text.length).toBeLessThanOrEqual(4096)
+      expect(c.body.chat_id).toBe(OWNER)
+      expect(c.body.reply_markup).toBeUndefined()
+    }
+    // The bot sent exactly what chunkText makes of the status.
+    expect(calls.map((c) => c.body.text)).toEqual(chunkText(statusOf(big)))
+    const all = calls.map((c) => c.body.text).join("\n")
+    for (let i = 0; i < 90; i++) expect(all).toContain(`T${i}: hedged`)
+  })
+
+  it("a failed later chunk bubbles up instead of looking like a full reply", async () => {
+    const tg = createFakeTelegram(TOKEN)
+    let n = 0
+    const bot = createBot({
+      ownerChatId: String(OWNER),
+      api: createTelegramApi(TOKEN, async (input, init) => {
+        if (String(input).endsWith("/sendMessage") && ++n === 2) throw new Error("net down")
+        return tg.fetch(input, init)
+      }),
+      loadPortfolio: async () => bigPortfolio(90),
+      now: () => 0,
+      log: () => {},
+    })
+    await expect(bot.handleUpdate(msg("/status " + ADDRESS))).rejects.toThrow("Telegram sendMessage request failed")
+    expect(tg.of("sendMessage")).toHaveLength(1)
+  })
+
+  it("a short status is still one message", async () => {
+    const { tg, bot } = setup()
+    await bot.handleUpdate(msg("/status " + ADDRESS))
+    expect(tg.of("sendMessage")).toHaveLength(1)
   })
 })

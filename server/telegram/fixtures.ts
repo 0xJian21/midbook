@@ -12,3 +12,17 @@ export const withFunding = (p: Portfolio, coin: string, funding: number): Portfo
   ...p,
   markets: { ...p.markets, [coin]: { ...p.markets[coin], funding } },
 })
+
+// n hedged groups (T0, T1, ...) cloned from the demo HYPE pair, for testing long replies.
+export const bigPortfolio = (n: number): Portfolio => {
+  const p = demoPortfolio()
+  const [perp] = p.positions
+  const [spot] = p.balances
+  const coins = Array.from({ length: n }, (_, i) => `T${i}`)
+  return {
+    ...p,
+    positions: coins.map((coin) => ({ ...perp, coin })),
+    balances: coins.map((coin) => ({ ...spot, coin })),
+    markets: Object.fromEntries(coins.map((coin) => [coin, p.markets.HYPE])),
+  }
+}

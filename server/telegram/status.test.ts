@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { dash, pct, signedUsd } from "../../src/lib/format"
 import { groupLegs } from "../../src/lib/hedge"
 import { ADDRESS, demoPortfolio } from "./fixtures"
-import { formatStatus } from "./status"
+import { chunkText, formatStatus } from "./status"
 
 const groupsOf = (p = demoPortfolio()) => groupLegs(p.positions, p.balances, p.markets)
 
@@ -44,5 +44,40 @@ describe("formatStatus", () => {
 
   it("says so when there are no groups", () => {
     expect(formatStatus(ADDRESS, [])).toContain("No hedge groups found")
+  })
+})
+
+describe("chunkText", () => {
+  it("keeps short text as one chunk", () => {
+    expect(chunkText("a\nb")).toEqual(["a\nb"])
+    expect(chunkText("")).toEqual([])
+  })
+
+  it("packs on line boundaries, never over max, and keeps every line", () => {
+    const lines = Array.from({ length: 50 }, (_, i) => `line ${i} ${"x".repeat(i)}`)
+    const chunks = chunkText(lines.join("\n"), 100)
+    expect(chunks.length).toBeGreaterThan(1)
+    for (const c of chunks) {
+      expect(c.length).toBeGreaterThan(0)
+      expect(c.length).toBeLessThanOrEqual(100)
+    }
+    expect(chunks.join("\n").split("\n")).toEqual(lines)
+  })
+
+  it("hard-splits a single line longer than max without dropping content", () => {
+    const long = "y".repeat(10_000)
+    const chunks = chunkText(`head\n${long}\ntail`)
+    for (const c of chunks) expect(c.length).toBeLessThanOrEqual(4096)
+    const all = chunks.join("")
+    expect(all.split("y").length - 1).toBe(10_000)
+    expect(all).toContain("head")
+    expect(all).toContain("tail")
+  })
+
+  it("never emits an empty chunk for blank-line runs", () => {
+    const chunks = chunkText("a\n\n\n\nb", 3)
+    expect(chunks.every((c) => c.length > 0 && c.length <= 3)).toBe(true)
+    expect(chunks.join("")).toContain("a")
+    expect(chunks.join("")).toContain("b")
   })
 })

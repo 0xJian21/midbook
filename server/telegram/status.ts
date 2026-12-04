@@ -36,3 +36,30 @@ export function formatStatus(address: string, groups: HedgeGroup[]): string {
   if (groups.length === 0) return `${head}\n\nNo hedge groups found: no spot balance or perp position.`
   return `${head}\n\n${groups.map(formatGroup).join("\n\n")}`
 }
+
+// Telegram rejects messages over 4096 characters. Packs whole lines into chunks of at most `max`;
+// a line longer than `max` is hard-split. Nothing is dropped except blank edges between chunks.
+export function chunkText(text: string, max = 4096): string[] {
+  const chunks: string[] = []
+  let cur = ""
+  const flush = () => {
+    const out = cur.replace(/\n+$/, "")
+    if (out) chunks.push(out)
+    cur = ""
+  }
+  for (const line of text.split("\n")) {
+    for (let i = 0; i === 0 || i < line.length; i += max) {
+      const piece = line.slice(i, i + max)
+      if (cur === "") {
+        cur = piece
+      } else if (cur.length + 1 + piece.length <= max) {
+        cur += "\n" + piece
+      } else {
+        flush()
+        cur = piece
+      }
+    }
+  }
+  flush()
+  return chunks
+}
