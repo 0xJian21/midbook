@@ -1,8 +1,8 @@
 // Pure policy checks. Nothing here executes orders, reads the clock or does I/O.
 // Every public function returns a typed decision and never throws on bad input.
-import { formatUsd } from "../hedge"
+import { formatUsd } from "../hedge.ts"
 import type { PolicyConfig } from "./config"
-import { asksForSecret } from "./screen"
+import { asksForSecret } from "./screen.ts"
 
 export type DenyReason =
   | "over_order_cap"

@@ -426,3 +426,4 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `src/lib/execute.ts` | Claude Code | M7: browser request for `POST /api/execute`, shared result and refusal codes, the demo-signer label and human words for each outcome. |
 | `server/execute/http.ts`, `server/execute/http.test.ts` | Claude Code | M7: `POST /api/execute` handler: the `/api/audit` POST guards (same origin, JSON, 4 KB, fixed codes), offline never executes. |
 | `server/hcs/vite-plugin.ts` | Claude Code | M7: POST guards shared as `guardedJson`; mounts `/api/execute` on the same AuditService, ledger and demo signer (dev server only). |
+| `src/lib/policy/policy.ts` | Claude Code | M7: `.ts` extensions on two imports, since the dev server config now loads the policy for the server-side M6 re-check. |
