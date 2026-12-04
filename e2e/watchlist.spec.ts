@@ -128,3 +128,17 @@ test("demo view ignores the watchlist and never calls the info API", async ({ pa
   await page.goto("/app?demo=1")
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
 })
+
+for (const width of [390, 1440]) {
+  test(`address rows are middle-truncated at ${width}px with the full address in the title`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await mockInfo(page, defaults, perUser)
+    await page.goto("/app")
+    await add(page, ONE)
+    const row = page.getByTestId("address-row")
+    await expect(row).toHaveText("0x1111…1111")
+    await expect(row).toHaveAttribute("title", ONE)
+    await expect(page.getByRole("checkbox", { name: `Include ${ONE}` })).toBeVisible()
+    await expect(page.getByRole("button", { name: `Remove ${ONE}` })).toBeVisible()
+  })
+}

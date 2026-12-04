@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { PortfolioView } from "@/PortfolioView"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
 import { aggregatePortfolios } from "@/lib/aggregate"
+import { shortAddress } from "@/lib/format"
 import { aggregateHistories, type History } from "@/lib/history"
 import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
 import {
@@ -166,7 +167,9 @@ export function Console() {
                         checked={e.included}
                         onCheckedChange={(c) => setWatchlist((l) => setIncluded(l, e.address, c === true))}
                       />
-                      <span className="font-mono text-sm break-all">{e.address}</span>
+                      <span className="font-mono text-sm" title={e.address} data-testid="address-row">
+                        {shortAddress(e.address)}
+                      </span>
                       {!r && <span className="text-sm text-muted-foreground">Loading…</span>}
                       <Button
                         type="button"
@@ -181,7 +184,7 @@ export function Console() {
                     </div>
                     {r && r.errors.length > 0 && (
                       <p role="alert" className="text-sm text-destructive">
-                        {e.address.slice(0, 6)}…{e.address.slice(-4)}: {r.errors.join("; ")}{" "}
+                        {shortAddress(e.address)}: {r.errors.join("; ")}{" "}
                         <button type="button" className="underline" onClick={() => retry(e.address)}>
                           Retry
                         </button>

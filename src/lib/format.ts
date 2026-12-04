@@ -36,3 +36,6 @@ export const snapPct = (v: number, digits = 2) => {
 }
 
 export const UNAVAILABLE_TIP = "Hyperliquid's public data doesn't include this."
+
+// 0x + first 4 hex + … + last 4 hex. The full address stays in title / aria-labels.
+export const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`

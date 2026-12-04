@@ -184,3 +184,4 @@ See `docs/prompts/m1c-layout.md` for the full prompt.
 
 See `docs/prompts/m1c-followup.md` for the full prompt.
 | src/lib/watchlist.ts, src/lib/watchlist.test.ts, e2e/watchlist.spec.ts | Claude Code | M1c follow-up (C1): a duplicate address in another hex case is refused with "Already in your watchlist" and the input keeps its text; unit and Playwright tests updated. |
+| src/lib/format.ts, src/lib/format.test.ts, src/Console.tsx, e2e/watchlist.spec.ts | Claude Code | M1c follow-up (B3): address rows middle-truncated to 0x1111…1111 via `shortAddress`, full address in title and aria-labels; unit and Playwright (390, 1440) tests. |
