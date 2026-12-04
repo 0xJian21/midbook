@@ -18,7 +18,7 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm typecheck`
 - `pnpm lint`
 - `pnpm test:unit`: Vitest unit tests (`src/`, `server/`, `scripts/` `*.test.ts`)
-- `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock file, persisted offset, no webhook)
+- `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock held by the Node process, update_id dedupe, persisted offset, no webhook)
 - `pnpm test`: Vitest, then Playwright
 - `pnpm hcs:create-topic`: create the Hedera testnet audit topic once (needs operator env; skips if a topic id is set)
 - `pnpm hcs:post --address 0x… --underlying HYPE --spot <usd> --perp <usd>`: post one audit event to the testnet topic

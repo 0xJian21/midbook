@@ -169,6 +169,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
 | src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
+| docs/prompts/deploy-plan.md | Claude Code | Deploy-plan prompt, verbatim (docs/DEPLOY.md only; no deploy). |
+| docs/DEPLOY.md | Claude Code | Deploy plan for the Hostinger VPS (process manager, env names only, TLS, existing guards, bot single-instance, rollback). APIs are Vite dev middleware; a production API server is scoped as a follow-up and is not built in this PR. |
 | README.md | Claude Code | M12 docs: rewritten to cover status (Phase 1 read-only default, M7 not built, MCP/x402, Uniswap and ENS planned), the security model in SPEC's wording, how to run, and the dev-server-only `/api/explain` and `/api/audit`. |
 | docs/KEYS.md | Claude Code | M12 docs: how keys and secrets are handled today, the M7 plan (not built), and what the key model does and does not protect. |
 | docs/prompts/m5-review.md | Claude Code | M5 fresh-session review prompt (`git diff origin/m4-draft..HEAD`, server/telegram/, run.ts, docs), saved verbatim; added to the repo in `cd956e7`. The fixes it led to are the "M5 review" rows above. |
@@ -362,7 +364,13 @@ Follow-up (Dec 4): `deleteWebhook`/`hasWebhook` in the Telegram API client and f
 Follow-up (Dec 4): `server/telegram/pollLoop.ts` and tests (non-blocking getUpdates loop, offset persistence wiring, webhook clearing, error classification), and `run.ts` wired to the lock, offset and loop. Author: Claude Code.
 Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).
 Follow-up (Dec 4, Talos, after the Claude Code reliability pass): `runPollLoop` was confirming updates to Telegram (raising the getUpdates offset) before the handler finished, so a crash mid-batch could skip them. The loop now long-polls at the last *persisted* offset and ignores in-flight ids, so a slow /status does not stall new messages and a restart does not skip. Author: Talos (direct edit, Claude session at 90%).
+Follow-up (Dec 4, Telegram dedupe): `server/telegram/pollLoop.ts` now dedupes by `update_id` (skips ids below the offset, `seen` set never pruned), the cause of the double /status reply; `server/telegram/lock.ts` rewritten so the Node process holds the lock (open pid-file fd plus exclusive Unix socket, `held()` re-checked each poll, absolute default path), `run.ts` wired to it, tests for both, docs notes. Author: Claude Code.
 
+### Deploy plan (Claude Code)
+
+See `docs/prompts/deploy-plan.md` for the full prompt.
+
+Deploy plan document (Dec 4): `docs/DEPLOY.md`. Author: Claude Code. Prompt: `docs/prompts/deploy-plan.md`.
 ### M12 docs (Claude Code)
 
 See `docs/prompts/m12-docs.md` for the full prompt.

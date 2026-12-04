@@ -1,10 +1,10 @@
 // Entry point: `pnpm bot`. Long polling, no webhook, so it needs an always-on Node host.
-// The only file here without unit tests; everything it wires up is tested. One poller at a time (lock file).
+// The only file here without unit tests; everything it wires up is tested. One poller at a time (lock held by this process).
 import { ADDRESS_RE, fetchPortfolio } from "../../src/lib/hyperliquid.ts"
 import { createTelegramApi } from "./api.ts"
 import { makeTelegramAuditOnEvent } from "./auditHook.ts"
 import { createBot } from "./bot.ts"
-import { acquireLock, DEFAULT_LOCK_FILE } from "./lock.ts"
+import { acquireLock, defaultLockFile } from "./lock.ts"
 import { DEFAULT_OFFSET_FILE, loadOffset, saveOffset } from "./offset.ts"
 import { runPollLoop } from "./pollLoop.ts"
 
@@ -18,9 +18,9 @@ if (!token) {
 }
 
 // One getUpdates consumer only: a second one would get HTTP 409 and split the updates.
-let lock: ReturnType<typeof acquireLock>
+let lock: Awaited<ReturnType<typeof acquireLock>>
 try {
-  lock = acquireLock(process.env.TELEGRAM_LOCK_FILE || DEFAULT_LOCK_FILE)
+  lock = await acquireLock(process.env.TELEGRAM_LOCK_FILE || defaultLockFile())
 } catch (e) {
   log(e instanceof Error ? e.message : "Could not take the lock file")
   process.exit(1)
@@ -84,4 +84,7 @@ await runPollLoop({
   saveOffset: (n) => saveOffset(offsetFile, n),
   log,
   sleep,
+  stillOwnsLock: lock.held,
 })
+// The loop only returns here if it lost the lock: stop the alert timer too.
+process.exit(lock.held() ? 0 : 1)
