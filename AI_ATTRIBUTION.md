@@ -509,3 +509,8 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `docs/prompts/m7-hardening.md` | Talos (Grok Bot) | Claude Code prompt: approval token for /api/audit and guards on /api/execute. |
+| `server/api/approval-tokens.ts` | Claude Code | M7 hardening: server-held single-use approval token store (issue, constant-time check, consume; TTL and size cap). |
+| `server/api/audit-route.ts`, `server/api/execute-route.ts`, `server/explain-guard.ts`, `server/prod-server.ts`, `server/hcs/vite-plugin.ts` | Claude Code | M7 hardening: approval token on `approved`, origin allowlist and per-IP limit on `/api/execute` (reuses `checkOrigin`, `rateLimit`, `clientIp`). |
+| `src/lib/audit/postEvent.ts`, `src/lib/execute.ts`, `src/HedgeGroups.tsx` | Claude Code | M7 hardening: in-memory token, header on approve, restate line, `rate_limited` wording. |
+| `server/api/audit-route.test.ts`, `server/api/execute-route.test.ts`, `server/prod.test.ts`, `src/lib/audit/postEvent.test.ts`, `e2e/audit-events.spec.ts`, `e2e/fixtures/mock-audit.ts` | Claude Code | M7 hardening: token and execute-guard tests, updated mocks. |
+| `README.md`, `docs/PLAN.md`, `docs/DEPLOY.md`, `.env.example` | Claude Code | M7 hardening docs, with the honest caveat that the token does not prove a human. |
