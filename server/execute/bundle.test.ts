@@ -21,13 +21,14 @@ describe("browser bundle", () => {
     expect(files.length).toBeGreaterThan(0)
     // Sanity: this is the bundle with the execute step in it.
     expect(text).toContain("Execute on testnet")
+    // The order size control ships in production too, so a deploy with the signer can state a small intent.
+    expect(text).toContain("Testnet order size (USD, optional)")
     for (const banned of [
       /HL_TESTNET_/,
       /process\.env/,
       /privateKeyToAccount|signTypedData|demoSigner/,
       /hyperliquid-testnet\.xyz/,
       /HEDERA_|OPENROUTER_API_KEY|TELEGRAM_BOT_TOKEN/,
-      /Dev only: state new intents/,
     ]) {
       expect(text).not.toMatch(banned)
     }

@@ -323,7 +323,7 @@ describe("nothing calls the exchange", () => {
   })
 })
 
-describe("draftHedgeFix at a fixed notional (dev only, M7 live proof)", () => {
+describe("draftHedgeFix at a fixed notional (the testnet order size)", () => {
   it("sizes the fix to the notional, keeps the side and still runs M6", () => {
     const g = group({ coin: "SOL", spot: "103", short: "100", mark: 100, szDecimals: 2 })
     const d = draftHedgeFix(g, undefined, undefined, NOW, 15)

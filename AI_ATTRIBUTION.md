@@ -551,3 +551,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `docs/prompts/feedback-40.md` | Claude Code (Opus) | The task prompt for #40 items 2 to 8, verbatim apart from local commit identity details. |
+| `src/HedgeGroups.tsx`, `src/lib/draft.ts`, `src/lib/draft.test.ts`, `server/execute/bundle.test.ts`, `e2e/execute.spec.ts`, `e2e/prod-server.spec.ts`, `e2e/live/m7-live.spec.ts`, `docs/DEMO_SCRIPT.md` | Claude Code (Opus) | #40 item 2: the fixed-notional field ships on every build as "Testnet order size (USD, optional)", still M6-checked; the bundle test asserts it is in the production bundle; Playwright checks the card text and the prod server. |
