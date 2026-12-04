@@ -17,10 +17,15 @@ const CHIP: Record<Exclude<StrategyStatus, "unknown">, { text: string; icon: typ
 }
 
 // Icon + word + fill, never colour alone.
-function StatusChip({ coin, status }: { coin: string; status: StrategyStatus }) {
+function StatusChip({ coin, status, hedged }: { coin: string; status: StrategyStatus; hedged: boolean }) {
   if (status === "unknown") {
+    // A single leg has nothing to judge; a hedge group that lands here is missing its inputs.
     return (
-      <span data-testid={`status-${coin}`} className="text-snapshot-leg-dim" title="Not enough data to judge this position.">
+      <span
+        data-testid={`status-${coin}`}
+        className="text-snapshot-leg-dim"
+        title={hedged ? "Not enough data to judge this position." : "Not in a hedge group"}
+      >
         {dash}
       </span>
     )
@@ -160,7 +165,7 @@ export function Positions({ view, history, range }: { view: AggregatedPortfolio;
                   <span data-testid={`position-pnl-${g.underlying}`}>{snapUsd(net)}</span>
                 )
               }
-              chip={<StatusChip coin={g.underlying} status={strategyStatus(g)} />}
+              chip={<StatusChip coin={g.underlying} status={strategyStatus(g)} hedged={g.hedged} />}
               detail={
                 <>
                   <Split coin={g.underlying} c={c} unattributed={c.unattributedFees} />

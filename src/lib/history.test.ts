@@ -26,6 +26,7 @@ import {
   rangeStart,
   strategyComponents,
   sumPoints,
+  tickLabel,
   yTicks,
   type History,
   type Range,
@@ -68,7 +69,7 @@ describe("net PnL", () => {
     expect(netPnl({ funding: 0, lending: null, fees: 4 })).toBe(-4)
   })
   it("labels the included components", () => {
-    expect(netLabel()).toBe("NET PNL · funding − fees")
+    expect(netLabel()).toBe("Funding − fees")
   })
 })
 
@@ -474,6 +475,22 @@ describe("yTicks", () => {
   })
   it("handles all zeros", () => {
     expect(yTicks([0, 0])).toEqual([0])
+  })
+})
+
+describe("tickLabel", () => {
+  it("labels the zero tick $0 (not $0.00) in dollars, and 0% in APR", () => {
+    expect(tickLabel(0, "usd")).toBe("$0")
+    expect(tickLabel(0, "apr")).toBe("0%")
+  })
+  it("keeps cents and a real minus on other ticks, with no plus sign", () => {
+    expect(tickLabel(12.5, "usd")).toBe("$12.50")
+    expect(tickLabel(-15.4, "usd")).toBe("−$15.40")
+    expect(tickLabel(46.96, "apr")).toBe("46.96%")
+    expect(tickLabel(-3, "apr")).toBe("−3.00%")
+  })
+  it("is $0 for a value that rounds to zero", () => {
+    expect(tickLabel(0.001, "usd")).toBe("$0")
   })
 })
 

@@ -18,6 +18,7 @@ import {
   netLabel,
   netPnl,
   sumPoints,
+  tickLabel,
   yTicks,
   type ChartKind,
   type Datum,
@@ -76,8 +77,6 @@ function Segmented<T extends string>({
   )
 }
 
-const tick = (unit: Unit) => (v: number) => (unit === "usd" ? snapUsd(v) : snapPct(v)).replace(/^\+/, "")
-
 function TooltipBox({ active, payload, unit, weekly }: { active?: boolean; payload?: { payload: Datum }[]; unit: Unit; weekly: boolean }) {
   if (!active || !payload?.length) return null
   const d = payload[0].payload
@@ -122,10 +121,12 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
       <YAxis
         width={64}
         ticks={ticks}
+        // Show all of them: by default Recharts drops the $0 tick when it sits close to the max tick.
+        interval={0}
         domain={domain}
         tickLine={false}
         axisLine={false}
-        tickFormatter={tick(unit)}
+        tickFormatter={(v: number) => tickLabel(v, unit)}
         tick={{ fill: LABEL, fontSize: 11 }}
       />
       <Tooltip cursor={false} content={<TooltipBox unit={unit} weekly={weekly} />} isAnimationActive={false} />
@@ -237,7 +238,7 @@ export function Snapshot({
             <div data-testid="snapshot-net" className="font-figure text-[40px] leading-tight font-medium text-snapshot-text">
               {net === null ? <Unavailable what="Net PnL" tip={HISTORY_TIP} /> : conv(net)}
             </div>
-            <div data-testid="snapshot-net-label" className="text-[11px] tracking-wider text-snapshot-label uppercase">
+            <div data-testid="snapshot-net-label" className="text-[11px] tracking-wider text-snapshot-label">
               {netLabel()}
               {unit === "apr" ? " · APR" : ""}
             </div>
@@ -251,7 +252,7 @@ export function Snapshot({
               {notes.join(" · ")}
             </p>
           )}
-          <div className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_auto]">
+          <div className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_auto_auto]">
             <Segmented
               label="Chart type"
               value={chart}
@@ -267,7 +268,7 @@ export function Snapshot({
                 label="Unit"
                 value={unit}
                 onChange={onUnit}
-                className="order-2 justify-self-end md:order-3 md:col-start-2"
+                className="order-2 justify-self-end md:order-3"
                 options={[
                   { value: "usd", text: "$", title: "Dollars" },
                   { value: "apr", text: "APR", title: "Annualised, over today's account value" },

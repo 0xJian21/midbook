@@ -234,7 +234,8 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
 
 /**
  * Fixed-width actions column: sized for two icon buttons, never wraps or grows.
- * Slot: add another icon-only `<Button size="icon-sm">` (e.g. Draft) as a sibling child.
+ * Slot: add another icon-only `<Button size="icon-sm">` (e.g. Draft) as a sibling child. Like Explain, it needs
+ * an `aria-label` and a `title`, since the icon has no visible text.
  */
 function RowActions({ children }: { children: ReactNode }) {
   return <div className="flex w-[4.5rem] flex-nowrap justify-end gap-1">{children}</div>

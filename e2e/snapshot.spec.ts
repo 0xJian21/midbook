@@ -48,7 +48,7 @@ test("range toggle changes the headline and the split; All becomes Weekly on Dai
   await expect(net(page)).toHaveText("+$38.60")
   await expect(page.getByTestId("snapshot-funding")).toHaveText("+$41.90")
   await expect(page.getByTestId("snapshot-fees")).toHaveText("−$3.30")
-  await expect(page.getByTestId("snapshot-net-label")).toHaveText("NET PNL · funding − fees")
+  await expect(page.getByTestId("snapshot-net-label")).toHaveText("Funding − fees")
 
   await button(page, "7D").click()
   await expect(button(page, "7D")).toHaveAttribute("aria-pressed", "true")
@@ -204,7 +204,7 @@ test("390px: one column, no sidebar, toggles on one row, 120px chart, labels eve
   await expect(bars(page)).toHaveCount(28)
 })
 
-test("1440px: 160px chart, range toggle on the right, unit toggle beneath it", async ({ page }) => {
+test("1440px: 160px chart, chart type left, range and unit toggles on one row on the right", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, ONE)
   await expect(page.getByText("Sidebar")).toBeVisible()
@@ -213,10 +213,11 @@ test("1440px: 160px chart, range toggle on the right, unit toggle beneath it", a
   const type = await page.getByRole("group", { name: "Chart type" }).boundingBox()
   const range = await page.getByRole("group", { name: "Range" }).boundingBox()
   const unit = await page.getByRole("group", { name: "Unit" }).boundingBox()
+  // One row: chart type on the left, then range, then unit, all on the same line.
   expect(Math.abs(type!.y - range!.y)).toBeLessThanOrEqual(4)
+  expect(Math.abs(type!.y - unit!.y)).toBeLessThanOrEqual(4)
   expect(range!.x).toBeGreaterThan(type!.x + type!.width)
-  expect(unit!.y).toBeGreaterThan(range!.y + range!.height - 2)
-  expect(Math.abs(unit!.x + unit!.width - (range!.x + range!.width))).toBeLessThanOrEqual(2)
+  expect(unit!.x).toBeGreaterThanOrEqual(range!.x + range!.width)
 })
 
 test("demo view: Demo data chip, populated series, no info API calls", async ({ page }) => {
@@ -303,4 +304,20 @@ test("an unclipped young account is not described as limited", async ({ page }) 
     await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
   }
   await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
+})
+
+test("a row that is not a hedge group says so in the dash tooltip", async ({ page }) => {
+  await open(page, ONE)
+  const status = page.getByTestId("status-ETH")
+  await expect(status).toHaveText("—")
+  await expect(status).toHaveAttribute("title", "Not in a hedge group")
+})
+
+test("the Daily chart labels the $0 baseline as $0", async ({ page }) => {
+  await open(page, ONE)
+  await button(page, "Daily").click()
+  const labels = page.locator('[data-testid="chart-daily"] text')
+  await expect(labels.filter({ hasText: /^\$0$/ })).toHaveCount(1)
+  // The other ticks are the min and max, 3 in all, and no label reads $0.00.
+  await expect(labels.filter({ hasText: /^[−$\d.]+$/ }).filter({ hasText: "$" })).toHaveText(["−$15.40", "$0", "$2.00"])
 })

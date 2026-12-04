@@ -1,3 +1,4 @@
+import { snapPct, snapUsd } from "./format"
 import { underlyingOf } from "./hedge"
 
 // Funding and fee history from the public info API, and everything derived from it.
@@ -327,7 +328,8 @@ export type Components = { funding: number | null; lending: number | null; fees:
 // Lending has no public per-day source (borrowLendUserState only has the current value), so it is
 // not an included component: it is shown as '—' and never counted as $0.
 export const INCLUDED = ["funding", "fees"] as const
-export const netLabel = () => "NET PNL · funding − fees"
+// The line under the headline. The "NET PNL" header label sits above it.
+export const netLabel = () => "Funding − fees"
 
 // Fees are a cost (positive number). Net = funding − fees over the included components only.
 // This is fees, not slippage: userFills has the execution price but no reference mid at trade time,
@@ -443,6 +445,12 @@ export function yTicks(values: number[]): number[] {
 // ---- Chart data ----
 
 export type Unit = "usd" | "apr"
+
+// Axis tick text: no plus sign, and a bare "$0" / "0%" on the baseline. Tooltips keep the sign.
+export const tickLabel = (v: number, unit: Unit) => {
+  const text = (unit === "usd" ? snapUsd(v) : snapPct(v)).replace(/^\+/, "")
+  return text === "$0.00" ? "$0" : text === "0.00%" ? "0%" : text
+}
 export type ChartKind = "cumulative" | "daily"
 export type Datum = { day: number; label: string; days: number; value: number; funding: number; fees: number }
 
