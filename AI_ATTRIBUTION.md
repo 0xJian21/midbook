@@ -186,6 +186,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/audit/summary.ts, src/lib/audit/summary.test.ts, src/AuditLog.tsx, src/lib/audit/fixtures.ts, src/lib/audit/audit.test.ts | Claude Code | Console polish: the audit row body is one shared `summary` helper; policy decisions read as a sentence via `reasonLabel`; demo fixture and test use `over_order_cap`. |
 | src/HedgeGroups.tsx, e2e/layout.spec.ts | Claude Code | Console polish: hedge groups table sits in one horizontal scroll wrapper with a sticky Underlying column; 390px Playwright test. |
 | e2e/audit.spec.ts, e2e/fixtures/mock-audit.ts | Claude Code | Console polish: demo and live audit tests assert the human policy sentence and no raw codes; live fixture gains a policy decision. |
+| docs/prompts/rename-intents.md | Claude Code | Rename user-visible 'drafted moves' to 'intents' prompt, verbatim (labels only; wire formats stay stable). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -390,6 +391,10 @@ See `docs/prompts/chart-polish.md` for the full prompt.
 ### Console polish: audit labels and 390 table scroll (Claude Code)
 
 See `docs/prompts/polish-labels-scroll.md` for the full prompt.
+
+### Rename drafted moves to intents (Claude Code)
+
+See `docs/prompts/rename-intents.md` for the full prompt.
 ### Telegram audit hook (Claude Code)
 
 See `docs/prompts/tg-audit-hcs.md` for the full prompt.
