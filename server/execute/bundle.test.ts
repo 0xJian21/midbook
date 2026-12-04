@@ -4,6 +4,8 @@ import path from "node:path"
 import { build } from "vite"
 import { describe, expect, it, vi } from "vitest"
 
+const FAKE_KEY = `0x${"5eed".repeat(16)}`
+
 // The signer key and its env read must never reach the browser bundle. Builds the production
 // bundle into a temp dir and greps every file in it.
 describe("browser bundle", () => {
@@ -11,6 +13,8 @@ describe("browser bundle", () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "midbook-dist-"))
     // Vitest sets NODE_ENV=test; build exactly as `pnpm build` does.
     vi.stubEnv("NODE_ENV", "production")
+    // A fake key value in the build's env must not reach the bundle either.
+    vi.stubEnv("HL_TESTNET_AGENT_KEY", FAKE_KEY)
     try {
       await build({ root: process.cwd(), mode: "production", logLevel: "silent", build: { outDir, emptyOutDir: true } })
     } finally {
@@ -23,6 +27,7 @@ describe("browser bundle", () => {
     expect(text).toContain("Execute on testnet")
     // The order size control ships in production too, so a deploy with the signer can state a small intent.
     expect(text).toContain("Testnet order size (USD, optional)")
+    expect(text).not.toContain(FAKE_KEY.slice(2))
     for (const banned of [
       /HL_TESTNET_/,
       /process\.env/,
