@@ -24,6 +24,8 @@ test("prod server serves the landing page, the SPA fallback and the offline audi
   await expect(page.locator("body")).not.toBeEmpty()
   await page.goto(`${base}/app?demo=1`)
   await expect(page.getByText("Demo data").first()).toBeVisible()
+  // The testnet order size ships in the production build too (#40 item 2).
+  await expect(page.getByTestId("intent-notional")).toBeVisible()
   const r = await fetch(`${base}/api/audit`)
   expect(r.status).toBe(200)
   expect(await r.json()).toEqual({ configured: false, network: "testnet", topicId: null, events: [] })

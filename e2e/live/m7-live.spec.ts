@@ -13,7 +13,7 @@ test(`live: execute one ~$${NOTIONAL} ${COIN} intent on testnet`, async ({ page 
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByText("Live", { exact: true })).toBeVisible()
 
-  await page.getByTestId("dev-intent-notional").fill(NOTIONAL)
+  await page.getByTestId("intent-notional").fill(NOTIONAL)
   await page.getByTestId(`draft-btn-${COIN}`).click()
   await expect(page.getByTestId(`draft-summary-${COIN}`)).toContainText(`about $${NOTIONAL}.00`)
   // The approval must be recorded by this server's audit service before Execute can pass.
