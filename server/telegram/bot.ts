@@ -99,7 +99,7 @@ export function createBot(deps: BotDeps) {
   async function onCallback(q: NonNullable<Update["callback_query"]>) {
     const [, action, id] = /^([ar]):([0-9a-z]+)$/.exec(q.data ?? "") ?? []
     const draft = id === undefined ? undefined : drafts.get(id)
-    if (!draft) return api.answerCallbackQuery(q.id, "Draft expired")
+    if (!draft) return api.answerCallbackQuery(q.id, "Intent expired")
 
     const next = decideAndEmit(draft, action === "a" ? "approved" : "rejected", now(), onEventFor(id!))
     if (next === draft) {
@@ -156,7 +156,7 @@ export function createBot(deps: BotDeps) {
     const note = stored.decision.kind === "allow" ? "\nApproving only records your decision. Nothing is sent to the exchange." : ""
     let messageId: number
     try {
-      messageId = await api.sendMessage(chatId, `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
+      messageId = await api.sendMessage(chatId, `${alertText}\n\nIntent: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
     } catch (e) {
       // Never delivered: no buttons exist, so the draft must not linger or reach the audit log.
       drafts.delete(id)

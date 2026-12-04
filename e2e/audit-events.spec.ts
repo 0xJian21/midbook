@@ -16,8 +16,8 @@ test("draft events are posted once each and shown with their sequence numbers", 
       new RegExp(`${badge}\\s*${text.replace(/[$()]/g, "\\$&")}\\s*#${seq}`),
     )
 
-  await row(101, "Drafted", "SOL sell $300.00 (within caps)")
-  await expect(panel.getByTestId("audit-event-101").getByText("Drafted", { exact: true })).toBeVisible()
+  await row(101, "Intent stated", "SOL sell $300.00 (within caps)")
+  await expect(panel.getByTestId("audit-event-101").getByText("Intent stated", { exact: true })).toBeVisible()
   expect(kinds(posts)).toEqual(["drafted"])
 
   await page.getByTestId("draft-approve-SOL").click()
@@ -35,9 +35,9 @@ test("draft events are posted once each and shown with their sequence numbers", 
   expect(kinds(posts)).toEqual(["drafted", "approved", "denied", "rejected"])
   await expect(page.getByTestId("audit-post-failed")).toHaveCount(0)
 
-  // The panel shows labels, not the on-chain codes, and no "Draft event" tag.
+  // The panel shows labels, not the on-chain codes, and no "Draft event" or "Intent" type tag.
   const text = (await panel.innerText()).replace(/\s+/g, " ")
-  expect(text).not.toMatch(/within_caps|over_order_cap|Draft event/)
+  expect(text).not.toMatch(/within_caps|over_order_cap|Draft event|Intent event/)
 
   // Bodies are the closed draft_event shape: enums, numbers and short ids, no free text.
   const keys = ["type", "eventId", "kind", "underlying", "market", "side", "notionalUsd", "decision", "reason", "scope"]
@@ -91,7 +91,7 @@ test("a failed post shows a small line and does not break the console", async ({
   await page.goto("/app?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("audit-post-failed")).toBeVisible()
-  await expect(page.getByTestId("draft-status-SOL")).toHaveText("Drafted")
+  await expect(page.getByTestId("draft-status-SOL")).toHaveText("Intent stated")
   await page.getByTestId("draft-approve-SOL").click()
   await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
 })

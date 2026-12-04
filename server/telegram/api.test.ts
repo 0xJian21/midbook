@@ -22,9 +22,9 @@ describe("createTelegramApi", () => {
 
   it("uses an overridable base URL", async () => {
     const tg = createFakeTelegram(TOKEN)
-    await createTelegramApi(TOKEN, tg.fetch, "http://localhost:9999").answerCallbackQuery("q1", "Draft expired")
+    await createTelegramApi(TOKEN, tg.fetch, "http://localhost:9999").answerCallbackQuery("q1", "Intent expired")
     expect(tg.calls[0].url).toBe(`http://localhost:9999/bot${TOKEN}/answerCallbackQuery`)
-    expect(tg.calls[0].body).toEqual({ callback_query_id: "q1", text: "Draft expired" })
+    expect(tg.calls[0].body).toEqual({ callback_query_id: "q1", text: "Intent expired" })
   })
 
   it("getUpdates passes offset and long-poll timeout and returns the updates", async () => {

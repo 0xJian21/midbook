@@ -296,8 +296,8 @@ function GroupRow({
               disabled={drafting}
               onClick={onDraft}
               data-testid={`draft-btn-${u}`}
-              aria-label="Draft"
-              title="Draft"
+              aria-label="State intent"
+              title="State intent"
             >
               <FileText />
             </Button>

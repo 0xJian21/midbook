@@ -27,14 +27,14 @@ Agent explains a group's state in plain words (what is off, why it matters, what
 - Decisions: a framework-agnostic handler (`server/explain.ts`) plus a Vite plugin (`server/vite-plugin.ts`) that mounts `POST /api/explain` in dev and preview. A later deploy can wrap the same handler in a Node or Hono server. The LLM goes through OpenRouter (key and model are server-side env only). The reply is accepted only if it is JSON with the three fields and cites a number from the group; otherwise (or with no key, or on any upstream failure) the rule-based template is returned. M2 follow-ups landed here: spot dust (`MIN_LEG_RATIO`) no longer forms a hedge, and absurd liq distances (>1000%) get a portfolio-margin note.
 - Accept: for the fixtures, explanation cites real numbers from the data; an injected instruction in a fixture field (e.g. a market name) is not obeyed.
 
-### M4 Draft and approve
-Agent drafts a hedge fix (e.g. "sell X perp to cut drift to 0"). The user approves or rejects in the console. Still no execution; approval only records the decision.
-- Status: implemented on branch `m4-draft` (pure `src/lib/draft.ts` plus a draft card in the console); awaiting review and merge, not yet accepted. Approve and reject only record the decision (localStorage, per address); the M6 verdict is shown, an over-cap draft has no Approve, and `onDraftEvent` is the hook for M8.
-- Accept: draft shows size, market, expected drift after, and which cap or allowlist rule applies; approve/reject changes state; nothing sends an order.
+### M4 Intent and approve
+Agent states a hedge-fix intent (e.g. "sell X perp to cut drift to 0"). The user approves or rejects in the console. Still no execution; approval only records the decision.
+- Status: implemented on branch `m4-draft` (pure `src/lib/draft.ts` plus a draft card in the console); awaiting review and merge, not yet accepted. Approve and reject only record the decision (localStorage, per address); the M6 verdict is shown, an over-cap intent has no Approve, and `onDraftEvent` is the hook for M8.
+- Accept: intent shows size, market, expected drift after, and which cap or allowlist rule applies; approve/reject changes state; nothing sends an order.
 
 ### M5 Telegram bot
-Same read, explain, and draft/approve flow via Telegram, with alerts for drift, funding flip, liquidation distance.
-- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on drafts work; Explain is not in Telegram yet. Not yet run against the real Telegram API; awaiting review.
+Same read, explain, and intent/approve flow via Telegram, with alerts for drift, funding flip, liquidation distance.
+- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on intents work; Explain is not in Telegram yet. Not yet run against the real Telegram API; awaiting review.
 - Accept: `/status <address>` returns group summary; an alert fires on a fixture breach; approve/reject buttons work; only the owner's chat ID is accepted.
 
 ### M6 Caps and allowlist
@@ -52,20 +52,20 @@ The user signs a readable approveAgent for a fresh throwaway key (unnamed agent,
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
-- Status: implemented on branch `m8-hcs` (testnet only), not yet accepted. Done: event schema and serialiser (`src/lib/audit/`), HCS service, mirror reader and read-only (GET) `/api/audit` dev middleware (`server/hcs/`), `hcs:create-topic` and `hcs:post` scripts, read-only audit panel in the console (every HashScan link points at the topic page, because per-message pages 404 on testnet; entries show the sequence number, with the consensus timestamp as its tooltip; draft events get a Drafted, Approved, Rejected or Denied badge and a human label for the reason code, while the on-chain message keeps the code). All verified with mocks. Needs the live step: the operator creates the topic, commits its id in `hcs.config.json`, and posts one message by hand; only then is a message confirmed on HashScan. The M4 to M7 events are not wired to the service yet (those milestones are not built). The 25-post cap is per process and resets on restart (a runaway-loop guard, not a fee guard; testnet only).
+- Status: implemented on branch `m8-hcs` (testnet only), not yet accepted. Done: event schema and serialiser (`src/lib/audit/`), HCS service, mirror reader and read-only (GET) `/api/audit` dev middleware (`server/hcs/`), `hcs:create-topic` and `hcs:post` scripts, read-only audit panel in the console (every HashScan link points at the topic page, because per-message pages 404 on testnet; entries show the sequence number, with the consensus timestamp as its tooltip; draft events get an Intent stated, Approved, Rejected or Denied badge and a human label for the reason code, while the on-chain message keeps the code). All verified with mocks. Needs the live step: the operator creates the topic, commits its id in `hcs.config.json`, and posts one message by hand; only then is a message confirmed on HashScan. The M4 to M7 events are not wired to the service yet (those milestones are not built). The 25-post cap is per process and resets on restart (a runaway-loop guard, not a fee guard; testnet only).
 - M4 wiring (branch `m8-draft-events`; verified live on testnet: a drafted SOL event through the dev server posted as sequence 2 of topic 0.0.11719294, consensus 1796345866.013835104, [topic page](https://hashscan.io/testnet/topic/0.0.11719294)): every M4 draft event posts one `draft_event` message: `drafted`, `denied`, `approved` or `rejected`. A draft with an M6 deny verdict posts one `denied`, not drafted plus denied. Fields are closed (id, kind, underlying, market, side, notional, decision, reason code, scope), no free text, no user address. The browser calls `POST /api/audit` only from the click callback; the posted ids are kept in localStorage (`midbook.audit.posted.v1`) and in memory, and the server also remembers each `eventId` (a duplicate returns the first result and does not use the cap), so reloads and StrictMode never double-post. The 25-post cap is per process, and the cap counts submit attempts, failed ones included. `/api/audit` (GET and POST) and `/api/explain` exist only on the Vite dev server until a deploy server is picked; neither is available in a production build. POST exists only on the Vite dev server and needs a same-origin `Origin` header, JSON, at most 4 KB and a `draft_event`; it returns fixed error codes only. M5 to M7 events are not wired yet.
 - Accept: each M4 to M7 event produces one HCS message visible on HashScan.
 
 ### M9 Uniswap
-Quotes for spot leg and rebalancing in drafted plans. Quote-only.
-- Accept: a draft includes a live quote with source and timestamp.
+Quotes for spot leg and rebalancing in intent plans. Quote-only.
+- Accept: an intent includes a live quote with source and timestamp.
 
 ### M10 ENS
 ENS name for agent and user identity in console, Telegram, and MCP metadata.
 - Accept: names resolve and display; fallback is the short address.
 
 ### M11 MCP/x402
-MCP server exposing read and explain tools (and draft, no execute); x402 payment on one endpoint.
+MCP server exposing read and explain tools (and state intent, no execute); x402 payment on one endpoint.
 - Accept: an MCP client lists tools and gets a group summary; unpaid call gets a 402.
 
 ### M12 Landing + brand
@@ -83,7 +83,7 @@ Real landing at `/`, name/logo, demo video, "keys and quantum" note, README poli
 
 ## Cut line
 Must ship: M0 to M6, M8, M12 basics (demo + README + attribution).
-Cut in this order if behind: M11 first, then M10, then M9, then M7 live execution (demo with approved drafts only). Never cut M6 or the security model text in SPEC.
+Cut in this order if behind: M11 first, then M10, then M9, then M7 live execution (demo with approved intents only). Never cut M6 or the security model text in SPEC.
 
 ## Working rules
 Small focused commits, one AI_ATTRIBUTION.md row per new file, Playwright check before marking a milestone done.
