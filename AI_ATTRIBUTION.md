@@ -193,6 +193,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m9-uniswap.md | Claude Code | M9 Uniswap quotes prompt, verbatim (quote-only, keyless QuoterV2, shown on the intent card). |
 | server/quote/quote.ts, server/quote/quote.test.ts, server/quote/vite-plugin.ts | Claude Code | M9 read-only Uniswap v3 QuoterV2 price check (raw eth_call over a keyless RPC, no swap); dev-server GET /api/quote; mocked-RPC tests. |
 | server/eth.ts | Claude Code | M10: the shared keyless Ethereum RPC transport (default URL, eth_call), extracted from the M9 quote so quote and ENS use one RPC. Quote behaviour unchanged. |
+| server/ens/ens.ts, server/ens/ens.test.ts, server/ens/vite-plugin.ts | Claude Code | M10 read-only ENS identity: Universal Resolver eth_call (reverse, forward check, avatar text record) over the shared keyless RPC; `agentIdentity` helper for M11; dev-server GET /api/ens; mocked-RPC tests. |
+| scripts/ens-smoke.ts | Claude Code | Opt-in live smoke: resolves vitalik.eth's address to its primary name and avatar. Not run by tests. |
 | scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
 | src/lib/quote.ts, src/lib/quote.test.ts, e2e/quote.spec.ts | Claude Code | M9 client fetch/mapping for the quote, unit tests, and Playwright spec with a mocked /api/quote. |
 | src/DraftCard.tsx, docs/screenshots/m4-*.png | Claude Code | M9: small labelled quote block on the intent card; M4 card shots refreshed because the card copy changed. |
