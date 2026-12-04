@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { isSmallBalance, isSmallPerp } from "@/lib/dust"
 import type { DataSource } from "@/lib/demo"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import { dash, pct, signedUsd, size } from "@/lib/format"
@@ -23,6 +24,7 @@ import {
   isLiqAlert,
   isLiqDistanceAbsurd,
   type HedgeGroup,
+  type Market,
 } from "@/lib/hedge"
 
 const LIQ_ABSURD_NOTE =
@@ -50,10 +52,14 @@ export function HedgeGroups({
   groups,
   account,
   source,
+  showSmall,
+  markets,
 }: {
   groups: HedgeGroup[]
   account: Account
   source: DataSource
+  showSmall: boolean
+  markets: Record<string, Market>
 }) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
   const controller = useRef<AbortController | null>(null)
@@ -139,7 +145,7 @@ export function HedgeGroups({
             </TableHeader>
             <TableBody>
               {ungrouped.map((g) => (
-                <UngroupedRows key={g.underlying} g={g} />
+                <UngroupedRows key={g.underlying} g={g} showSmall={showSmall} markets={markets} />
               ))}
             </TableBody>
           </Table>
@@ -241,26 +247,28 @@ function RowActions({ children }: { children: ReactNode }) {
   return <div className="flex w-[4.5rem] flex-nowrap justify-end gap-1">{children}</div>
 }
 
-function UngroupedRows({ g }: { g: HedgeGroup }) {
+function UngroupedRows({ g, showSmall, markets }: { g: HedgeGroup; showSmall: boolean; markets: Record<string, Market> }) {
   const u = g.underlying
-  const perpSide = g.perp && Number(g.perp.szi) < 0 ? "Perp short" : "Perp long"
+  const spot = g.spot && (showSmall || !isSmallBalance(g.spot, markets)) ? g.spot : undefined
+  const perp = g.perp && (showSmall || !isSmallPerp(g.perp)) ? g.perp : undefined
+  const perpSide = perp && Number(perp.szi) < 0 ? "Perp short" : "Perp long"
   return (
     <>
-      {g.spot && (
+      {spot && (
         <TableRow data-testid={`ungrouped-${u}`}>
           <TableCell>{u}</TableCell>
           <TableCell>Spot</TableCell>
-          <TableCell className="text-right">{size(Number(g.spot.total))}</TableCell>
+          <TableCell className="text-right">{size(Number(spot.total))}</TableCell>
           <TableCell className="text-right">{orDash(g.spotNotional, formatUsd)}</TableCell>
         </TableRow>
       )}
-      {g.perp && (
+      {perp && (
         <TableRow data-testid={`ungrouped-${u}`}>
           <TableCell>{u}</TableCell>
           <TableCell>{perpSide}</TableCell>
-          <TableCell className="text-right">{size(Math.abs(Number(g.perp.szi)))}</TableCell>
+          <TableCell className="text-right">{size(Math.abs(Number(perp.szi)))}</TableCell>
           <TableCell className="text-right">
-            {formatUsd(Math.abs(Number(g.perp.positionValue)))}
+            {formatUsd(Math.abs(Number(perp.positionValue)))}
           </TableCell>
         </TableRow>
       )}

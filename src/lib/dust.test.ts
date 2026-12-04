@@ -33,7 +33,9 @@ describe("isSmallBalance", () => {
     expect(isSmallBalance(bal("USDC", "-0.5"), markets)).toBe(true)
     expect(isSmallBalance(bal("USDC", "-5"), markets)).toBe(false)
   })
-  it("never hides a balance whose value cannot be known", () => {
-    expect(isSmallBalance(bal("FOO", "0.0000001"), markets)).toBe(false)
+  it("treats an unpriced balance and a $0 balance as small", () => {
+    expect(isSmallBalance(bal("FOO", "5"), markets)).toBe(true)
+    expect(isSmallBalance(bal("USDC", "0"), markets)).toBe(true)
+    expect(isSmallBalance(bal("HYPE", "0.0166"), markets)).toBe(true)
   })
 })

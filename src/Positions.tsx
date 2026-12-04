@@ -142,8 +142,22 @@ const SpotDetail = ({ b }: { b: { coin: string; total: string; hold: string } })
   </p>
 )
 
-export function Positions({ view, history, range }: { view: AggregatedPortfolio; history: History | null; range: Range }) {
-  const [showSmall, setShowSmall] = useState(false)
+export function Positions({
+  view,
+  history,
+  range,
+  showSmall,
+  onShowSmall,
+  ungroupedSmall,
+}: {
+  view: AggregatedPortfolio
+  history: History | null
+  range: Range
+  showSmall: boolean
+  onShowSmall: (v: boolean) => void
+  // Underlyings with a small leg in the Ungrouped legs table, which the same toggle drives.
+  ungroupedSmall: string[]
+}) {
   const groups = groupLegs(view.positions, view.balances, view.markets)
   const grouped = new Set(groups.flatMap((g) => (g.spot ? [g.spot] : [])))
   // Balances groupLegs leaves out (stablecoins): shown as plain rows, they have no strategy.
@@ -153,7 +167,8 @@ export function Positions({ view, history, range }: { view: AggregatedPortfolio;
   const small = (b: { coin: string; total: string; hold: string }) => isSmallBalance(b, view.markets)
   const smallGroups = new Set(groups.filter((g) => g.spot && !g.perp && small(g.spot)))
   const smallCash = new Set(cash.filter(small))
-  const hidden = smallGroups.size + smallCash.size
+  const smallNames = new Set([...smallGroups].map((g) => g.underlying))
+  const hidden = smallGroups.size + smallCash.size + ungroupedSmall.filter((u) => !smallNames.has(u)).length
   const shownGroups = showSmall ? groups : groups.filter((g) => !smallGroups.has(g))
   const shownCash = showSmall ? cash : cash.filter((b) => !smallCash.has(b))
   return (
@@ -199,7 +214,7 @@ export function Positions({ view, history, range }: { view: AggregatedPortfolio;
         ))}
       </ul>
       {groups.length === 0 && cash.length === 0 && <p className="text-snapshot-label">No perp positions or spot balances.</p>}
-      {hidden > 0 && (
+      {(hidden > 0 || showSmall) && (
         <Button
           type="button"
           variant="ghost"
@@ -207,9 +222,9 @@ export function Positions({ view, history, range }: { view: AggregatedPortfolio;
           data-testid="small-balances-toggle"
           aria-pressed={showSmall}
           className="mt-2 text-snapshot-label"
-          onClick={() => setShowSmall((v) => !v)}
+          onClick={() => onShowSmall(!showSmall)}
         >
-          Show small balances ({hidden})
+          {showSmall ? "Hide small balances" : `Show small balances (${hidden})`}
         </Button>
       )}
     </section>

@@ -5,6 +5,7 @@ import { Snapshot } from "@/Snapshot"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
 import type { DataSource } from "@/lib/demo"
 import { dash } from "@/lib/format"
+import { smallUngrouped } from "@/lib/dust"
 import { formatUsd, groupLegs } from "@/lib/hedge"
 import type { ChartKind, History, Range, Unit } from "@/lib/history"
 
@@ -40,10 +41,12 @@ export function PortfolioView({
 }) {
   const [chart, setChart] = useState<ChartKind>("cumulative")
   const [unit, setUnit] = useState<Unit>("usd")
+  const [showSmall, setShowSmall] = useState(false)
   const account =
     p.accountValue !== null && p.totalMarginUsed !== null
       ? { accountValue: p.accountValue, totalMarginUsed: p.totalMarginUsed }
       : null
+  const groups = groupLegs(p.positions, p.balances, p.markets)
   const isEmpty = p.positions.length === 0 && p.balances.length === 0
   if (p.complete && isEmpty) return <p>No perp positions or spot balances for the selected addresses.</p>
   return (
@@ -75,9 +78,16 @@ export function PortfolioView({
           Totals show {dash} until every ticked address has loaded ({p.contributing.length} of {p.contributing.length + p.missing.length} loaded).
         </p>
       )}
-      <Positions view={p} history={history} range={range} />
+      <Positions
+        view={p}
+        history={history}
+        range={range}
+        showSmall={showSmall}
+        onShowSmall={setShowSmall}
+        ungroupedSmall={smallUngrouped(groups.filter((g) => !g.hedged), p.markets)}
+      />
       {account && p.complete && (
-        <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} account={account} source={source} />
+        <HedgeGroups groups={groups} account={account} source={source} showSmall={showSmall} markets={p.markets} />
       )}
     </div>
   )
