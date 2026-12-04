@@ -39,7 +39,8 @@ const text = (res: ServerResponse, status: number, message: string, extra?: Reco
 // a 404, anything else falls back to index.html.
 export function createStaticHandler(distDir: string) {
   const root = path.resolve(distDir)
-  const realRoot = realpath(root)
+  // Resolved on first use, not at creation: an eager promise nobody awaits becomes an unhandled rejection if dist is gone.
+  let realRoot: Promise<string> | undefined
 
   return async function handleStatic(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") return text(res, 405, "Method not allowed", { Allow: "GET, HEAD" })
@@ -73,7 +74,7 @@ export function createStaticHandler(distDir: string) {
 
     // A symlink inside dist must not lead outside it.
     const real = await realpath(file)
-    const rr = await realRoot
+    const rr = await (realRoot ??= realpath(root))
     if (real !== rr && !real.startsWith(rr + path.sep)) return text(res, 404, "Not found")
 
     const ext = path.extname(file).toLowerCase()
