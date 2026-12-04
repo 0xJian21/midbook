@@ -155,3 +155,7 @@ See `docs/prompts/m1b.md` for the full prompt.
 ### M1b review (Claude Code)
 
 See `docs/prompts/m1b-review.md` for the full prompt.
+
+### M1c Portfolio snapshot (Claude Code)
+
+See `docs/prompts/m1c.md` for the full prompt (Iris's spec verbatim plus engineering notes).
