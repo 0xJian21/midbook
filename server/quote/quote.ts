@@ -88,7 +88,7 @@ export async function getQuote(
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) return { ok: false, error: "rpc_failed" }
-    json = await res.json()
+    json = (await res.json()) as typeof json
   } catch {
     return { ok: false, error: "rpc_failed" }
   }

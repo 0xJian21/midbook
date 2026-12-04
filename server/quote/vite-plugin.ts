@@ -10,6 +10,7 @@ export function quotePlugin(): Plugin {
     name: "midbook-quote",
     configureServer(server) {
       const env = { ...loadEnv(server.config.mode, server.config.envDir || server.config.root, ""), ...process.env }
+      const offline = env.MIDBOOK_AUDIT_OFFLINE === "1"
       const rpcUrl = env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL
       server.middlewares.use("/api/quote", async (req, res) => {
         const send = (status: number, json: unknown) => {
@@ -18,6 +19,8 @@ export function quotePlugin(): Plugin {
           res.end(JSON.stringify(json))
         }
         if (req.method !== "GET") return send(405, { ok: false, error: "method_not_allowed" })
+        // Tests set this so nothing reaches the network; they mock /api/quote instead.
+        if (offline) return send(502, { ok: false, error: "rpc_failed" })
         const q = new URL(req.url ?? "", "http://localhost").searchParams
         const r = await getQuote(q.get("underlying") ?? "", q.get("amount") ?? "", { fetch, rpcUrl })
         send(r.ok ? 200 : STATUS[r.error], r)
