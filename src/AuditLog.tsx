@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import type { AuditEvent } from "@/lib/audit/audit"
@@ -8,6 +8,7 @@ import {
   type AuditResponse,
 } from "@/lib/audit/client"
 import { DEMO_EVENTS } from "@/lib/audit/fixtures"
+import { getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { formatUsd } from "@/lib/hedge"
 
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; data: AuditResponse }
@@ -37,9 +38,11 @@ function summary(e: AuditEvent): string {
 
 const time = (ts: string) => ts.slice(0, 19).replace("T", " ") + " UTC"
 
-// Read-only: this panel only ever GETs /api/audit.
+// This panel GETs /api/audit. Events posted from this page arrive through the shared store, so they
+// show at once instead of waiting for the mirror node.
 export function AuditLog() {
   const [state, setState] = useState<State>({ status: "loading" })
+  const posted = useSyncExternalStore(subscribePosted, getPosted)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -77,14 +80,26 @@ export function AuditLog() {
           <AlertDescription>The console keeps working without it.</AlertDescription>
         </Alert>
       )}
-      {state.status === "ok" && <Events data={state.data} />}
+      {posted.failed && (
+        <p className="text-sm text-muted-foreground" data-testid="audit-post-failed">
+          The last event could not be recorded on Hedera. The console keeps working.
+        </p>
+      )}
+      {state.status === "ok" && <Events data={state.data} posted={posted.items} />}
     </section>
   )
 }
 
-function Events({ data }: { data: AuditResponse }) {
+// Newest first; a posted event and the same event from the mirror node (same sequence number) show once.
+function merge(posted: readonly AuditListItem[], listed: AuditListItem[]): AuditListItem[] {
+  const bySeq = new Map<number, AuditListItem>()
+  for (const item of [...listed, ...posted]) bySeq.set(item.sequenceNumber, item)
+  return [...bySeq.values()].sort((a, b) => b.sequenceNumber - a.sequenceNumber)
+}
+
+function Events({ data, posted }: { data: AuditResponse; posted: readonly AuditListItem[] }) {
   const topicId = data.configured ? data.topicId : null
-  const events: AuditListItem[] = data.configured ? data.events : DEMO_EVENTS
+  const events: AuditListItem[] = data.configured ? merge(posted, data.events) : DEMO_EVENTS
   return (
     <>
       {topicId ? (

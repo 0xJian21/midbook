@@ -15,6 +15,7 @@ import {
 import { AuditLog } from "@/AuditLog"
 import { Badge } from "@/components/ui/badge"
 import { HedgeGroups } from "@/HedgeGroups"
+import { postDraftEvent } from "@/lib/audit/postEvent"
 import type { OnDraftEvent } from "@/lib/draft"
 import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
 import { dash, signedUsd, size } from "@/lib/format"
@@ -163,7 +164,7 @@ function PortfolioView({
         account={p}
         source={source}
         scope={scope}
-        onDraftEvent={onDraftEvent}
+        onDraftEvent={onDraftEvent ?? ((e) => void postDraftEvent(e, source === "demo" ? "demo" : "live"))}
       />
 
       <section className="space-y-2">

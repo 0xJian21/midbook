@@ -119,6 +119,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/hcs/service.ts, server/hcs/service.test.ts | Claude Code | M8 wire: per-process eventId dedupe for `draft_event` (duplicates return the first result, use no cap); post result carries `ts` and `event`. |
 | src/lib/audit/draftEvents.ts, src/lib/audit/draftEvents.test.ts | Claude Code | M8 wire: pure mapper from M4 draft events to `draft_event` audit events (drafted with a deny verdict becomes one `denied`); tests. |
 | src/lib/audit/postEvent.ts, src/lib/audit/postEvent.test.ts | Claude Code | M8 wire: browser post path (fetch only): localStorage plus in-flight dedupe, marks posted only after a success reply, tiny shared store for the panel; tests. |
+| src/Console.tsx, src/AuditLog.tsx | Claude Code | M8 wire: Console posts draft events by default (the `onDraftEvent` prop still overrides); the panel merges posted events by sequence number via the shared store and shows a small line on failure. |
+| src/DraftCard.tsx, e2e/draft.spec.ts | Claude Code | M8 wire: denied cards say only "Nothing is sent to the exchange."; the Approve wording stays on cards that can be approved. |
 | server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
