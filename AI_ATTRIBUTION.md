@@ -178,6 +178,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/DEMO_SCRIPT.md, docs/KEYS.md | Grok Bot (by hand, review) | M12 docs review: default 30D snapshot figures; audit posting 503 without operator env vs GET from the mirror; Explain icon and rule-based footer copy; over-cap wording in KEYS matches the deny path (no Approve). |
 | README.md | Grok Bot (by hand, review) | M12 docs review: `/api/audit` is Vite dev-server middleware only, not preview; `/api/explain` is mounted on both. |
 | docs/prompts/m12-docs.md | Claude Code | M12 docs prompt, verbatim (README, keys note, demo script, attribution completeness). |
+| docs/prompts/chart-polish.md | Claude Code | Chart-polish prompt, verbatim (y-tick clearance from $0, final x-axis day, All starts at the earliest event). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -374,3 +375,7 @@ Deploy plan document (Dec 4): `docs/DEPLOY.md`. Author: Claude Code. Prompt: `do
 ### M12 docs (Claude Code)
 
 See `docs/prompts/m12-docs.md` for the full prompt.
+
+### Chart polish (Claude Code)
+
+See `docs/prompts/chart-polish.md` for the full prompt.
