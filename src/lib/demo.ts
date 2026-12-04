@@ -1,3 +1,4 @@
+import { addDays, dayStart, type FeeEvent, type FundingEvent, type History } from "./history"
 import type { Portfolio } from "./hyperliquid"
 
 export type DataSource = "demo" | "live"
@@ -37,4 +38,37 @@ export const DEMO_PORTFOLIO: Portfolio = {
     SOL: { markPx: 100, funding: 0.00001 },
   },
   fetchedAt: 0,
+}
+
+// Invented 90-day funding and fee history for the demo view, ending today. Deterministic: a fixed formula
+// of the day index, no randomness, so the same days always give the same figures.
+export function demoHistory(now = Date.now()): History {
+  const today = dayStart(now)
+  const funding: FundingEvent[] = []
+  const fees: FeeEvent[] = []
+  const coins = [
+    { coin: "HYPE", base: 2.4 },
+    { coin: "ETH", base: 1.1 },
+    { coin: "SOL", base: 0.6 },
+  ]
+  for (let i = 0; i < 90; i++) {
+    const day = addDays(today, i - 89)
+    const time = day + 12 * 3600 * 1000
+    coins.forEach(({ coin, base }, k) => {
+      const usd = base * (1 + 0.9 * Math.sin(i * 0.45 + k * 2)) - (i % 11 === 0 ? 3 * base : 0)
+      funding.push({ time, coin, usd: Math.round(usd * 100) / 100 })
+    })
+    if (i % 6 === 0) fees.push({ time, coin: coins[i % 3].coin, usd: 1.8 + (i % 4) * 0.7 })
+  }
+  return {
+    range: "All",
+    funding,
+    fees,
+    otherTokenFees: false,
+    windowStart: addDays(today, -89),
+    firstDay: addDays(today, -89),
+    lastDay: today,
+    truncated: { fills: false, funding: false },
+    fetchedAt: now,
+  }
 }

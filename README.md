@@ -21,7 +21,7 @@ Phase 0: M0 scaffold, M1 console, M2 hedge groups, and the M12 landing page at `
 4. Optional: `TELEGRAM_WATCH_ADDRESSES` (comma-separated) and `TELEGRAM_POLL_SECONDS` (default 60, minimum 15) turn on alerts.
 
 ## Audit log
-Plans, refusals, and decisions are written as small JSON messages to a Hedera Consensus Service topic on **testnet** and shown read-only in the console with HashScan links. Setup: `.env.example` and `pnpm hcs:create-topic`.
+Plans, refusals, and decisions are written as small JSON messages to a Hedera Consensus Service topic on **testnet** and shown read-only in the console with HashScan links. Each draft, denial, approval and rejection posts one message, once (deduped in the browser and on the server). Posting is dev-server only (`POST /api/audit`, same-origin, 4 KB, draft events only) and the 25-post cap is per process. Setup: `.env.example` and `pnpm hcs:create-topic`.
 
 ## AI attribution
 See [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) for which files were AI-written and the prompts used.

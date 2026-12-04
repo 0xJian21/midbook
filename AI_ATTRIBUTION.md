@@ -103,6 +103,29 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/demo.ts | Claude Code | M3 scope update: invented demo portfolio and the Demo data / Live labels. |
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
+| src/lib/watchlist.ts, src/lib/watchlist.test.ts | Claude Code | M1b: pure watchlist add/remove/tick/parse functions; tests written first (red before green). |
+| src/lib/aggregate.ts, src/lib/aggregate.test.ts | Claude Code | M1b: pure `aggregatePortfolios` (exact decimal sums, null totals unless every ticked address loaded); tests written first (red before green). |
+| src/lib/hyperliquid.ts, src/lib/explain.ts | Claude Code | M1b: `PerpPosition.leverage` may be null (aggregated legs that disagree); explain handles it. |
+| src/components/ui/checkbox.tsx | Claude Code | M1b: added with `shadcn add checkbox`. |
+| src/Console.tsx, e2e/portfolio.spec.ts | Claude Code | M1b: watchlist console (localStorage list, tick boxes, per-address fetch and error, aggregated view); the Load button is now Add. |
+| e2e/watchlist.spec.ts, e2e/fixtures/watchlist.ts, e2e/fixtures/mock-info.ts | Claude Code | M1b: watchlist Playwright tests; mock-info gains an optional per-user override (type-keyed use unchanged); invented fixture numbers. |
+| docs/PLAN.md | Claude Code | M1b status line. |
+| package.json, pnpm-lock.yaml | Claude Code | M1c: added recharts and @fontsource-variable/jetbrains-mono with pnpm. |
+| src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c: pure funding/fee history (local-day buckets, range, weekly, cumulative, net PnL with included components, APR, per-coin attribution, aggregation); tests written first. |
+| src/lib/format.ts, src/lib/format.test.ts | Claude Code | M1c: snapUsd and snapPct (real minus sign, no sign on zero) for the Snapshot. |
+| src/lib/strategy.ts, src/lib/strategy.test.ts | Claude Code | M1c: Healthy/Drifting/Breached/unknown mapping on the hedge.ts thresholds, and leg text. |
+| src/lib/hyperliquid.ts, src/lib/hyperliquid.test.ts | Claude Code | M1c: fetchHistory (userFunding paged, userFills, spotMeta only when needed); portfolio and borrowLendUserState are not called. |
+| src/lib/demo.ts, src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c: invented deterministic 90-day demo history (labelled Demo data); chartData converts series to $ or APR. |
+| e2e/fixtures/mock-info.ts | Claude Code | M1c: userFunding, userFills and spotMeta default to empty responses; a "fail" value fails one type. |
+| src/index.css, src/Unavailable.tsx, src/lib/format.ts | Claude Code | M1c: Snapshot colour and figure-font tokens, and the self-explaining dash for unavailable figures. |
+| src/Snapshot.tsx, src/Positions.tsx, src/PortfolioView.tsx, src/Console.tsx, e2e/portfolio.spec.ts, e2e/watchlist.spec.ts, e2e/hedge.spec.ts | Claude Code | M1c: Snapshot card (net PnL, chart, toggles), Positions rows replacing the perp/spot tables, history loaded per address, dark console, sidebar hidden below md. Existing specs read the same values through the new rows. |
+| src/lib/history.ts, src/lib/history.test.ts, src/lib/demo.ts | Claude Code | M1c: All starts at the first event day instead of padding a year of empty days. |
+| e2e/snapshot.spec.ts, e2e/fixtures/snapshot.ts | Claude Code | M1c: Playwright for the chart, range and $/APR toggles, empty state, wallet filter, dashes, hover tooltip, 390/1440 layout, demo; invented fixture numbers on a pinned clock. |
+| docs/PLAN.md | Claude Code | M1c status line. |
+| docs/prompts/explain-guard.md | Claude Code | Pre-deploy /api/explain rate limit and origin check prompt, verbatim. |
+| server/explain-guard.ts, server/explain-guard.test.ts | Claude Code | Pre-deploy guard: Origin/Referer allowlist (403) and in-memory per-IP rate limit (429); tests written first. |
+| server/vite-plugin.ts | Claude Code | Pre-deploy guard: runs the guard before handleExplain. |
+| .env.example, CLAUDE.md, docs/PLAN.md | Claude Code | Pre-deploy guard: three env names, Explain env bullet, M12 checklist item marked done. |
 | docs/prompts/m4.md | Claude Code | M4 prompt, verbatim. |
 | docs/prompts/m4b.md | Claude Code | M4 follow-up prompt, verbatim. |
 | src/lib/hedge.ts, src/lib/hedge.test.ts, src/lib/hyperliquid.ts | Claude Code | M4: optional `szDecimals` on `Market` and `HedgeGroup`, filled from `meta.universe`; test written first. |
@@ -130,6 +153,21 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/telegram/status.ts, server/telegram/status.test.ts, server/telegram/fixtures.ts, server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5: `chunkText` packs the `/status` reply on line boundaries (hard-splits an over-long line) and the bot sends the chunks one by one, each within Telegram's 4096 limit; a failed later chunk throws instead of looking delivered. Tests use 90 cloned groups and a long single line. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts, server/telegram/run.ts, .env.example | Claude Code | M5: `sendDemoAlert` posts one SOL demo-fixture drift draft (labelled Demo data, Approve and Reject) to the owner; `run.ts` calls it once at startup only when `TELEGRAM_DEMO_ALERT` is exactly `1`. No-op without an owner. |
 | README.md, package.json, tsconfig.node.json, pnpm-lock.yaml | Grok Bot (by hand, mechanical; lockfile regenerated with pnpm install) | Merge of origin/main into m5-telegram: both-sides additions only (Telegram and Audit log README sections, `bot` and `hcs:*` scripts, tsconfig include taken from main which covers server and scripts). Claude Code was not needed. |
+| src/Console.tsx | Claude Code | Merge of origin/main into m1b-watchlist: resolved the conflict between the watchlist view and M4/M8 (`scope`, `onDraftEvent`, `<AuditLog />`). Live scope is the ticked addresses, lowercased, sorted, comma-joined; demo scope is `demo`. |
+| src/lib/audit/audit.ts, src/lib/audit/audit.test.ts, src/AuditLog.tsx | Claude Code | M8 wire: new closed `draft_event` audit type (kind, side, decision, scope enums; short ids only), tests, panel label and one-line summary. |
+| server/hcs/service.ts, server/hcs/service.test.ts | Claude Code | M8 wire: per-process eventId dedupe for `draft_event` (duplicates return the first result, use no cap); post result carries `ts` and `event`. |
+| src/lib/audit/draftEvents.ts, src/lib/audit/draftEvents.test.ts | Claude Code | M8 wire: pure mapper from M4 draft events to `draft_event` audit events (drafted with a deny verdict becomes one `denied`); tests. |
+| src/lib/audit/postEvent.ts, src/lib/audit/postEvent.test.ts | Claude Code | M8 wire: browser post path (fetch only): localStorage plus in-flight dedupe, marks posted only after a success reply, tiny shared store for the panel; tests. |
+| src/Console.tsx, src/AuditLog.tsx | Claude Code | M8 wire: Console posts draft events by default (the `onDraftEvent` prop still overrides); the panel merges posted events by sequence number via the shared store and shows a small line on failure. |
+| src/DraftCard.tsx, e2e/draft.spec.ts | Claude Code | M8 wire: denied cards say only "Nothing is sent to the exchange."; the Approve wording stays on cards that can be approved. |
+| e2e/audit-events.spec.ts, e2e/fixtures/mock-audit.ts, docs/screenshots/m4-deny-{1440,390}.png | Claude Code | M8 wire: Playwright spec for posted draft events (counts requests, checks bodies, reload posts nothing) with a stateful `page.route` mock; deny card screenshots retaken after the footer change. |
+| docs/PLAN.md, README.md | Claude Code | M8 wire: draft-event posting, dedupe, per-process cap and dev-only POST described. |
+| docs/prompts/m8-wire.md | Claude Code | M8 wire prompt, verbatim. |
+| docs/prompts/m8-wire-int-fixes.md | Claude Code | M8 wire interrogate-fix and panel display prompt, verbatim. |
+| server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
+| .env.example, CLAUDE.md | Grok Bot (by hand, Claude Code capped) | Merge of origin/main into explain-guard: mechanical both-sides conflict resolution only (kept the explain-guard env names and the Hedera env names and rule). |
+| docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
+| src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -217,6 +255,60 @@ See `docs/prompts/m4b.md` for the full prompt.
 
 See `docs/prompts/m3c.md` for the full prompt.
 
+### M1b multi-address watchlist (Claude Code)
+
+See `docs/prompts/m1b.md` for the full prompt.
+
+### M1b review (Claude Code)
+
+See `docs/prompts/m1b-review.md` for the full prompt.
+
+### M1c Portfolio snapshot (Claude Code)
+
+See `docs/prompts/m1c.md` for the full prompt (Iris's spec verbatim plus engineering notes).
+
+### M1c layout follow-up: hedge-groups actions column (Claude Code)
+
+See `docs/prompts/m1c-layout.md` for the full prompt.
+| e2e/layout.spec.ts, src/HedgeGroups.tsx | Claude Code | M1c layout follow-up: hedge-groups table fits at 1440 with the sidebar open; icon-only fixed-width RowActions column, tighter cell padding, Playwright layout test (confirmed failing on the previous HedgeGroups.tsx first). |
+| src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c review fix: a fill outside the (clamped) window no longer raises the "fees in another token not counted" note; test written first. |
+| docs/prompts/m1c-review.md | Claude Code | M1c fresh-session code review prompt (saved verbatim, lightly reformatted). |
+| e2e/snapshot.spec.ts | Claude Code | M1c review: the other-token fee fill now sits inside the clamped window, matching the corrected note rule. |
+
+### M1c follow-up: funding windows, Iris must-fixes, Atlas live-check (Claude Code)
+
+See `docs/prompts/m1c-followup.md` for the full prompt.
+| src/lib/watchlist.ts, src/lib/watchlist.test.ts, e2e/watchlist.spec.ts | Claude Code | M1c follow-up (C1): a duplicate address in another hex case is refused with "Already in your watchlist" and the input keeps its text; unit and Playwright tests updated. |
+| src/lib/format.ts, src/lib/format.test.ts, src/Console.tsx, e2e/watchlist.spec.ts | Claude Code | M1c follow-up (B3): address rows middle-truncated to 0x1111…1111 via `shortAddress`, full address in title and aria-labels; unit and Playwright (390, 1440) tests. |
+| src/lib/history.ts, src/lib/history.test.ts, src/lib/hyperliquid.ts, src/lib/hyperliquid.test.ts, src/lib/demo.ts, src/Console.tsx, src/PortfolioView.tsx, src/Snapshot.tsx | Claude Code | M1c follow-up (A): funding and fees fetched from the selected range's start (7D/30D complete, All capped keeps the NEWEST days and loses the oldest, funding and fees share one window), per-range history cache with abort on range change, "oldest days are missing" notes; tests written first. |
+| e2e/fixtures/mock-info.ts, e2e/fixtures/snapshot.ts, e2e/snapshot.spec.ts | Claude Code | M1c follow-up (A): mock serves userFunding/userFillsByTime like Hyperliquid (earliest rows of the range); a fixture that would have hit the 20-page cap, with Playwright checks for 7D, 30D and All. |
+| src/lib/history.ts, src/lib/history.test.ts, src/lib/hyperliquid.ts, src/lib/hyperliquid.test.ts, src/Snapshot.tsx, e2e/fixtures/mock-info.ts, e2e/fixtures/snapshot.ts, e2e/snapshot.spec.ts | Claude Code | M1c follow-up (C3): "Showing <from>–<to> (limited by available history)" when a clip makes the window shorter than the selected range (not for an unclipped young account), clip notes only when they limit the range, the 10000-fill by-time cap; unit and Playwright tests written first. |
+| src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, src/Positions.tsx, src/HedgeGroups.tsx, e2e/snapshot.spec.ts | Claude Code | M1c follow-up (B1 + nice-to-haves): Daily/Cumulative y-axis always labels the $0 tick ("$0", via `tickLabel`, all ticks shown), range and $/APR toggles on one row at 1440, the sub-label reads "Funding − fees", a non-hedge row's dash says "Not in a hedge group"; HedgeGroups only gets a comment on the actions slot. |
+| src/index.css | Claude Code | M1c follow-up (B2): token values only. Iris's palette (bg #0B0F14, panel #111B2B, raised #18253A, text #E8EEF6, muted #8B99AE) mapped onto the existing `.dark` and `--color-snapshot-*` tokens; accent and status colours unchanged. |
+| src/lib/dust.ts, src/lib/dust.test.ts, src/lib/hedge.ts, src/Positions.tsx, e2e/dust.spec.ts, e2e/fixtures/dust.ts | Claude Code | M1c follow-up (C2): spot balances under $1 (stablecoins at face value, others at the perp mark, unpriced never hidden) sit behind a "Show small balances (N)" toggle, off by default; totals unchanged; `STABLECOINS` exported from hedge.ts. Unit tests first, Playwright with a dust fixture. |
+
+### M1c live-check fixes: fills paging, loading state, unpriced dust (Claude Code)
+
+See `docs/prompts/m1c-live-fixes.md` for the full prompt.
+| src/lib/history.ts, src/lib/history.test.ts, src/lib/hyperliquid.ts, src/lib/hyperliquid.test.ts, e2e/fills-paging.spec.ts, e2e/fixtures/snapshot.ts, e2e/snapshot.spec.ts | Claude Code | M1c live fixes (1): All uses userFillsByTime like 30D (never userFills); collectFills pages forward or older, dedupes, always completes 30D then pages older 30-day windows to a page cap; the note names the limit that applied; tests first. |
+| src/lib/dust.ts, src/lib/dust.test.ts, src/Positions.tsx, src/HedgeGroups.tsx, src/PortfolioView.tsx, e2e/small-balances.spec.ts | Claude Code | M1c live fixes (3): unpriced and zero-value balances count as small; one showSmall in PortfolioView drives Positions and Ungrouped legs; toggle reads Hide small balances when expanded. |
+| src/Console.tsx, src/Snapshot.tsx, src/PortfolioView.tsx, e2e/loading.spec.ts | Claude Code | M1c live fixes (2): a range fetch in flight shows Loading (snapshot-loading) instead of the failed/unavailable copy, which now only shows after a real failure; Playwright with delayed info mock. |
+| src/lib/history.ts, src/lib/hyperliquid.test.ts, e2e/fixtures/snapshot.ts, e2e/snapshot.spec.ts | Grok Bot | M1c live check: a finished fills walk is not clipped at 10,000 (the info API does not stop there); 30D keeps funding on the first days of the window. |
+| src/Console.tsx, src/HedgeGroups.tsx, src/PortfolioView.tsx, package.json, pnpm-lock.yaml | Claude Code (package.json by hand, lockfile regenerated with pnpm install) | Merge of origin/m1b-watchlist (which includes origin/main) into m1c-snapshot: kept the snapshot layout and the watchlist, threaded `scope` and `onDraftEvent` through PortfolioView, rendered `<AuditLog />`, and put the M4 Draft button in the compact RowActions column as an icon button with aria-label and title. The package.json dependency lines were a mechanical both-sides merge done by hand. |
+| e2e/layout.spec.ts | Grok Bot (by hand) | Merge: one Playwright test that the Draft icon button has aria-label and title and fits the actions column at 1440. |
+| src/Console.tsx, src/PortfolioView.tsx | Grok Bot (by hand, small) | Merge of m1b-watchlist (now including #15) into m1c-snapshot: kept the PortfolioView split and removed the old inline copy from Console; moved #15's default `onDraftEvent` (posts to /api/audit) into PortfolioView.tsx where HedgeGroups gets it. |
+| .env.example, CLAUDE.md, pnpm-lock.yaml | Grok Bot (by hand, mechanical; lockfile regenerated with pnpm install) | Merge of m1c-snapshot (#15, #17, #18) into m5-telegram. Also removed stray conflict markers that my earlier merge of origin/main (51057d4) had committed into .env.example and CLAUDE.md: kept the Telegram, explain-guard and Hedera env names and rules, and both the test:unit and bot commands. |
+Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet, Dec 4): attack `src/lib/policy/` (caps, venue/market/tool allowlists, fail-closed on bad state or config, freeze/reset, key/seed screen evasion, "No action taken" denies), smallest panel, one round. Two findings accepted and fixed with tests first: `evaluateOrder` denies with `invalid_data` instead of throwing when request fields can't be read (cc56598), and the key screen covers common English synonyms such as signing/wallet/agent key (58b6301). Non-English phrasing is out of scope for regex; the real defence is that no key is in the agent's reach (M7).
+
+Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.
+Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).
+
+Review prompt (Claude Code, fresh session, `/code-review` style, Dec 4): review `git diff 78543d3..HEAD` (M8 draft-event wiring) for double or missed posts, dedupe holes, `/api/audit` abuse (Origin, Host, body size, content-type), secret or error-text leaks, the `src/` tripwire, draft-to-audit mapping and hollow tests. One fix with a test first: the dev middleware now answers fixed codes instead of an unhandled rejection when an upload aborts or the service throws, and checks the origin before reading a body. Other points were left with reasons in the report.
+
+Interrogate prompt for PR #15 (Claude Code TUI, `/pstack:interrogate` typed with send-keys, two Sonnet adversaries, Dec 4; `docs/prompts/m8-wire-interrogate.md`): attack POST /api/audit check order, client input reaching the HCS message, dedupe and the 25-post cap, and a key or SDK reaching src/ or dist. Finding 1 (free text via `reason`) and finding 2 (body read before the offline and content-type checks) accepted and fixed; finding 3 (failed submits use the cap) rejected and documented.
+### /api/explain rate limit and origin check (Claude Code)
+
+See `docs/prompts/explain-guard.md` for the full prompt.
 Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.
 
 ### M5 Telegram bot (Claude Code)

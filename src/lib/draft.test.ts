@@ -4,6 +4,7 @@ import {
   decideAndEmit,
   describeDraft,
   draftHedgeFix,
+  reasonLabel,
   ruleLine,
   type DraftEvent,
 } from "./draft"
@@ -187,6 +188,25 @@ describe("ruleLine for other denies", () => {
     expect(d.decision.kind === "deny" && d.decision.message).toContain("explicit human approval")
     expect(ruleLine(d.decision)).not.toContain("explicit human approval")
     expect(ruleLine(d.decision)).toMatch(/^No action taken: /)
+  })
+})
+
+describe("reasonLabel", () => {
+  it("labels the M6 codes from the config caps", () => {
+    expect(reasonLabel("within_caps")).toBe("within caps")
+    expect(reasonLabel("over_order_cap")).toBe("over the $500 per-order cap")
+    expect(reasonLabel("over_day_cap")).toBe("over the $2,000 per-day cap")
+    const config = { ...DEFAULT_POLICY_CONFIG, maxOrderUsd: 1500, maxDayUsd: 10000 }
+    expect(reasonLabel("over_order_cap", config)).toBe("over the $1,500 per-order cap")
+    expect(reasonLabel("over_day_cap", config)).toBe("over the $10,000 per-day cap")
+  })
+  it("turns underscores into spaces for any other code", () => {
+    expect(reasonLabel("market_not_allowed")).toBe("market not allowed")
+    expect(reasonLabel("frozen")).toBe("frozen")
+  })
+  it("is the wording ruleLine uses for within caps", () => {
+    const d = draftOf(small())
+    expect(ruleLine(d.decision)).toContain(reasonLabel("within_caps"))
   })
 })
 

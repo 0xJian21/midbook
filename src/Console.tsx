@@ -1,120 +1,278 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router"
-import { PanelLeft } from "lucide-react"
+import { PanelLeft, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { AuditLog } from "@/AuditLog"
-import { Badge } from "@/components/ui/badge"
-import { HedgeGroups } from "@/HedgeGroups"
+import { PortfolioView } from "@/PortfolioView"
 import type { OnDraftEvent } from "@/lib/draft"
-import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
-import { dash, signedUsd, size } from "@/lib/format"
-import { formatPrice, formatUsd, groupLegs } from "@/lib/hedge"
+import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
+import { aggregatePortfolios } from "@/lib/aggregate"
+import { shortAddress } from "@/lib/format"
+import { aggregateHistories, pickHistory, RANGE_WIDTH, type History, type Range } from "@/lib/history"
+import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
 import {
-  ADDRESS_RE,
-  fetchPortfolio,
-  type Portfolio,
-} from "@/lib/hyperliquid"
+  addAddress,
+  INVALID_ADDRESS,
+  parseWatchlist,
+  removeAddress,
+  setIncluded,
+  STORAGE_KEY,
+  type WatchEntry,
+} from "@/lib/watchlist"
 
-type Result = { address: string; portfolio: Portfolio } | { address: string; error: string }
+// Portfolio and history load separately and fail independently: a failed history never hides the positions,
+// and it makes the Net PnL '—' for any selection that includes the address. A portfolio is loaded once per
+// address; history is loaded for the selected range and cached by the days it covers (see pickHistory).
+type Loaded = { portfolio: Portfolio | null; error: string | null }
+type Hist = { items: History[]; error: string | null; failed: Range | null }
 
-const money = (v: string) => formatUsd(Number(v))
-const signedMoney = (v: string) => signedUsd(Number(v))
-const price = (v: string | null) => (v === null ? dash : formatPrice(Number(v)))
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const key = (address: string) => address.toLowerCase()
+
+const without = <T,>(r: Record<string, T>, k: string) => Object.fromEntries(Object.entries(r).filter(([x]) => x !== k))
+
+const DEMO_VIEW = aggregatePortfolios([{ address: "demo", portfolio: DEMO_PORTFOLIO }])
+const DEMO_HISTORY = demoHistory()
+
+function initialWatchlist(paramAddress: string): WatchEntry[] {
+  const saved = parseWatchlist(localStorage.getItem(STORAGE_KEY))
+  if (!ADDRESS_RE.test(paramAddress)) return saved
+  const added = addAddress(saved, paramAddress)
+  return added.ok ? added.list : saved
+}
 
 export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [params, setParams] = useSearchParams()
-  const address = params.get("address") ?? ""
-  const [draft, setDraft] = useState(address)
-  const [result, setResult] = useState<Result | null>(null)
+  const paramAddress = params.get("address") ?? ""
+  const demo = !paramAddress && params.get("demo") === "1"
+  const [draft, setDraft] = useState(paramAddress)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [watchlist, setWatchlist] = useState(() => initialWatchlist(paramAddress))
+  const [range, setRange] = useState<Range>("30D")
+  // "Today" for the history windows is fixed when the console opens, so a render and a fetch always agree on
+  // which days a range means. Reload to roll over midnight.
+  const [now] = useState(Date.now)
+  const [portfolios, setPortfolios] = useState<Record<string, Loaded>>({})
+  const [histories, setHistories] = useState<Record<string, Hist>>({})
+  // In-flight requests, "p:<address>" and "h:<address>". Aborted on remove, retry, a wider range and unmount.
+  const fetching = useRef(new Map<string, { range?: Range; ctrl: AbortController }>())
+  const cancel = (id: string) => {
+    fetching.current.get(id)?.ctrl.abort()
+    fetching.current.delete(id)
+  }
 
-  const valid = ADDRESS_RE.test(address)
-  const demo = !address && params.get("demo") === "1"
+  const paramInvalid = paramAddress !== "" && !ADDRESS_RE.test(paramAddress)
+  const error = formError ?? (paramInvalid ? INVALID_ADDRESS : null)
 
   useEffect(() => {
-    if (!valid) return
-    const controller = new AbortController()
-    fetchPortfolio(address, controller.signal).then(
-      (portfolio) => setResult({ address, portfolio }),
-      (e: unknown) => {
-        if (controller.signal.aborted) return
-        setResult({ address, error: e instanceof Error ? e.message : String(e) })
-      },
-    )
-    return () => controller.abort()
-  }, [address, valid])
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(watchlist))
+  }, [watchlist])
+
+  useEffect(
+    () => () => {
+      for (const { ctrl } of fetching.current.values()) ctrl.abort()
+      fetching.current.clear()
+    },
+    [],
+  )
+
+  // The demo view never calls the info API. Portfolios are always fetched fresh, never read from storage.
+  useEffect(() => {
+    if (demo) return
+    for (const { address } of watchlist) {
+      const k = key(address)
+      const id = `p:${k}`
+      if (portfolios[k] || fetching.current.has(id)) continue
+      const ctrl = new AbortController()
+      fetching.current.set(id, { ctrl })
+      const done = (r: Loaded) => {
+        if (ctrl.signal.aborted) return
+        fetching.current.delete(id)
+        setPortfolios((prev) => ({ ...prev, [k]: r }))
+      }
+      fetchPortfolio(address, ctrl.signal).then(
+        (portfolio) => done({ portfolio, error: null }),
+        (e: unknown) => done({ portfolio: null, error: message(e) }),
+      )
+    }
+  }, [watchlist, portfolios, demo])
+
+  // History for the selected range. Reuses a cached one that covers it; otherwise fetches from the range's
+  // own start. A wider request replaces a narrower one in flight, so 7D data never shows after a 30D click.
+  useEffect(() => {
+    if (demo) return
+    for (const { address } of watchlist) {
+      const k = key(address)
+      const id = `h:${k}`
+      const h = histories[k]
+      if (h?.failed === range || pickHistory(h?.items ?? [], range, now)) continue
+      const cur = fetching.current.get(id)
+      if (cur?.range !== undefined && RANGE_WIDTH[cur.range] >= RANGE_WIDTH[range]) continue
+      cancel(id)
+      const ctrl = new AbortController()
+      fetching.current.set(id, { range, ctrl })
+      const done = (update: (h: Hist) => Hist) => {
+        if (ctrl.signal.aborted) return
+        fetching.current.delete(id)
+        setHistories((prev) => ({ ...prev, [k]: update(prev[k] ?? { items: [], error: null, failed: null }) }))
+      }
+      fetchHistory(address, ctrl.signal, range, now).then(
+        (value) =>
+          done((p) => ({
+            items: [...p.items.filter((i) => !(value.windowStart <= i.windowStart && value.lastDay >= i.lastDay)), value],
+            error: null,
+            failed: null,
+          })),
+        (e: unknown) => done((p) => ({ ...p, error: message(e), failed: range })),
+      )
+    }
+  }, [watchlist, histories, range, now, demo])
 
   function submit(e: FormEvent) {
     e.preventDefault()
     const next = draft.trim()
-    setParams(next ? { address: next } : {})
+    if (!next) return
+    const added = addAddress(watchlist, next)
+    if (!added.ok) return setFormError(added.error)
+    setFormError(null)
+    setWatchlist(added.list)
+    setDraft("")
+    setParams({ address: next })
   }
 
-  const current = result?.address === address ? result : null
-  const view: { portfolio: Portfolio; source: DataSource } | null = demo
-    ? { portfolio: DEMO_PORTFOLIO, source: "demo" }
-    : current && "portfolio" in current
-      ? { portfolio: current.portfolio, source: "live" }
-      : null
-  const isEmpty = view !== null && view.portfolio.positions.length === 0 && view.portfolio.balances.length === 0
+  function forget(address: string) {
+    const k = key(address)
+    cancel(`p:${k}`)
+    cancel(`h:${k}`)
+    setPortfolios((prev) => without(prev, k))
+    setHistories((prev) => without(prev, k))
+  }
+
+  function remove(address: string) {
+    setWatchlist((l) => removeAddress(l, address))
+    forget(address)
+    if (key(paramAddress) === key(address)) setParams({})
+  }
+
+  const retry = forget
+
+  const selected = watchlist
+    .filter((e) => e.included)
+    .map((e) => {
+      const k = key(e.address)
+      return { address: e.address, portfolio: portfolios[k]?.portfolio ?? null, history: pickHistory(histories[k]?.items ?? [], range, now) }
+    })
+  const view = demo ? DEMO_VIEW : aggregatePortfolios(selected)
+  const history = demo ? DEMO_HISTORY : aggregateHistories(selected.map((s) => s.history))
+  const isEmpty = view.positions.length === 0 && view.balances.length === 0
+  const showChip = view.contributing.length > 0 && !isEmpty
+  const liveScope = selected
+    .map((e) => key(e.address))
+    .sort()
+    .join(",")
+  const source: DataSource = demo ? "demo" : "live"
+  const updatedAt = Math.max(view.fetchedAt ?? 0, history?.fetchedAt ?? 0) || null
+  // Loading until a fetch has failed: the history effect starts one for any ticked address the cache does not
+  // cover, so "no history and no failure for this range" is always a load in flight, never a skipped click.
+  const loading = !demo && history === null && selected.every((s) => s.history !== null || histories[key(s.address)]?.failed !== range)
+  const portfolioView = (
+    <PortfolioView
+      p={view}
+      history={history}
+      range={range}
+      onRange={setRange}
+      source={source}
+      showChip={showChip}
+      updatedAt={updatedAt}
+      loading={loading}
+      scope={demo ? "demo" : liveScope}
+      onDraftEvent={onDraftEvent}
+    />
+  )
 
   return (
-    <div className="flex min-h-svh">
+    <div className="dark flex min-h-svh bg-background text-foreground">
       <aside className="hidden w-56 items-start gap-2 border-r p-4 md:flex">
         <PanelLeft aria-hidden="true" className="mt-1 size-4" />
         <span>Sidebar</span>
       </aside>
-      <main className="min-w-0 flex-1 space-y-6 p-6">
+      <main className="min-w-0 flex-1 space-y-6 p-4 md:p-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-medium">Portfolio</h1>
-          {view && !isEmpty && (
-            <Badge
-              variant={view.source === "demo" ? "secondary" : "default"}
-              className={view.source === "demo" ? "bg-amber-100 text-amber-900" : "bg-green-600 text-white"}
-              data-testid="data-source-badge"
-            >
-              {DATA_SOURCE_LABEL[view.source]}
-            </Badge>
-          )}
         </div>
         <form onSubmit={submit} className="flex max-w-xl gap-2">
           <Input
             aria-label="Wallet address"
             placeholder="0x…"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setFormError(null)
+            }}
             spellCheck={false}
           />
-          <Button type="submit">Load</Button>
+          <Button type="submit">Add</Button>
         </form>
+        {error && <ErrorAlert message={error} />}
         {demo ? (
-          <PortfolioView p={DEMO_PORTFOLIO} source="demo" scope="demo" onDraftEvent={onDraftEvent} />
-        ) : !address ? (
+          portfolioView
+        ) : watchlist.length === 0 ? (
           <div className="space-y-2">
-            <p className="text-muted-foreground">
-              Paste a Hyperliquid wallet address to see its read-only portfolio.
-            </p>
+            <p className="text-muted-foreground">Paste a Hyperliquid address to see your PnL.</p>
             <Link to="/app?demo=1" className="underline">
               Try demo data
             </Link>
           </div>
-        ) : !valid ? (
-          <ErrorAlert message="Invalid address. Expected 0x followed by 40 hex characters." />
-        ) : !current ? (
-          <p role="status">Loading…</p>
-        ) : "error" in current ? (
-          <ErrorAlert message={current.error} />
         ) : (
-          <PortfolioView p={current.portfolio} source="live" scope={address} onDraftEvent={onDraftEvent} />
+          <>
+            <ul className="max-w-xl space-y-1" aria-label="Watchlist">
+              {watchlist.map((e) => {
+                const k = key(e.address)
+                const errors = [...new Set([portfolios[k]?.error, histories[k]?.error].filter((x): x is string => !!x))]
+                return (
+                  <li key={key(e.address)} className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        aria-label={`Include ${e.address}`}
+                        checked={e.included}
+                        onCheckedChange={(c) => setWatchlist((l) => setIncluded(l, e.address, c === true))}
+                      />
+                      <span className="font-mono text-sm" title={e.address} data-testid="address-row">
+                        {shortAddress(e.address)}
+                      </span>
+                      {!portfolios[k] && <span className="text-sm text-muted-foreground">Loading…</span>}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="ml-auto"
+                        aria-label={`Remove ${e.address}`}
+                        onClick={() => remove(e.address)}
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
+                    </div>
+                    {errors.length > 0 && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {shortAddress(e.address)}: {errors.join("; ")}{" "}
+                        <button type="button" className="underline" onClick={() => retry(e.address)}>
+                          Retry
+                        </button>
+                      </p>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {selected.length === 0 ? (
+              <p className="text-muted-foreground">Tick an address to include it in the portfolio.</p>
+            ) : (
+              portfolioView
+            )}
+          </>
         )}
         <AuditLog />
       </main>
@@ -128,114 +286,5 @@ function ErrorAlert({ message }: { message: string }) {
       <AlertTitle>Error</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
-  )
-}
-
-function PortfolioView({
-  p,
-  source,
-  scope,
-  onDraftEvent,
-}: {
-  p: Portfolio
-  source: DataSource
-  scope: string
-  onDraftEvent?: OnDraftEvent
-}) {
-  if (p.positions.length === 0 && p.balances.length === 0) {
-    return <p>No perp positions or spot balances for this address.</p>
-  }
-  const lastUpdated = new Date(p.fetchedAt).toLocaleTimeString("en-GB")
-  return (
-    <div className="space-y-8">
-      <dl className="flex flex-wrap gap-10">
-        <Stat label="Account value" value={money(p.accountValue)} />
-        <Stat label="Margin used" value={money(p.totalMarginUsed)} />
-        <Stat label="Withdrawable" value={money(p.withdrawable)} />
-      </dl>
-      <p className="text-sm text-muted-foreground">
-        Last updated <span data-testid="last-updated">{lastUpdated}</span>
-      </p>
-
-      <HedgeGroups
-        key={scope}
-        groups={groupLegs(p.positions, p.balances, p.markets)}
-        account={p}
-        source={source}
-        scope={scope}
-        onDraftEvent={onDraftEvent}
-      />
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-medium">Perp positions</h2>
-        {p.positions.length === 0 ? (
-          <p className="text-muted-foreground">No perp positions.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Coin</TableHead>
-                <TableHead className="text-right">Size</TableHead>
-                <TableHead className="text-right">Entry</TableHead>
-                <TableHead className="text-right">Position value</TableHead>
-                <TableHead className="text-right">Unrealized PnL</TableHead>
-                <TableHead className="text-right">Leverage</TableHead>
-                <TableHead className="text-right">Liq. price</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.positions.map((x) => (
-                <TableRow key={x.coin}>
-                  <TableCell>{x.coin}</TableCell>
-                  <TableCell className="text-right">{size(Number(x.szi))}</TableCell>
-                  <TableCell className="text-right">{price(x.entryPx)}</TableCell>
-                  <TableCell className="text-right">{money(x.positionValue)}</TableCell>
-                  <TableCell className="text-right">{signedMoney(x.unrealizedPnl)}</TableCell>
-                  <TableCell className="text-right">
-                    {x.leverage.value}x {x.leverage.type}
-                  </TableCell>
-                  <TableCell className="text-right">{price(x.liquidationPx)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-medium">Spot balances</h2>
-        {p.balances.length === 0 ? (
-          <p className="text-muted-foreground">No spot balances.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Coin</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Hold</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.balances.map((b) => (
-                <TableRow key={b.coin}>
-                  <TableCell>{b.coin}</TableCell>
-                  <TableCell className="text-right">{size(Number(b.total))}</TableCell>
-                  <TableCell className="text-right">{size(Number(b.hold))}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
-    </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-2xl font-medium">{value}</dd>
-    </div>
   )
 }
