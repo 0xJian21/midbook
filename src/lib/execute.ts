@@ -21,6 +21,7 @@ export type ExecuteBody = {
 // Fixed codes only. Refusals happen before anything is signed.
 export type ExecuteRefusal =
   | "forbidden"
+  | "rate_limited"
   | "unsupported_media_type"
   | "body_too_large"
   | "invalid_request"
@@ -57,6 +58,7 @@ export function executeBody(draft: Draft, scope: "demo" | "live"): ExecuteBody {
 
 const REFUSAL_WORDS: Record<ExecuteRefusal | ExchangeError, string> = {
   forbidden: "Refused: the request did not come from this console.",
+  rate_limited: "Refused: too many execute requests. Wait a minute and try again.",
   unsupported_media_type: "Refused: the request was not JSON.",
   body_too_large: "Refused: the request was too large.",
   invalid_request: "Refused: the intent's details were not valid.",

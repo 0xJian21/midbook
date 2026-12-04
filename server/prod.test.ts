@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
 import type { HcsClient } from "../src/lib/audit/client.ts"
+import { resetExecuteGuardForTests } from "./api/execute-route.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
 import { createLedger } from "./execute/ledger.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
@@ -89,7 +90,10 @@ function call(method: string, url: string, init: { headers?: Record<string, stri
 
 const json = (r: Res) => JSON.parse(r.body)
 
-beforeEach(() => resetExplainGuardForTests())
+beforeEach(() => {
+  resetExplainGuardForTests()
+  resetExecuteGuardForTests()
+})
 afterEach(async () => {
   if (server) {
     server.closeAllConnections()
@@ -550,6 +554,38 @@ describe("/api/execute", () => {
     expect(hl).not.toHaveBeenCalled()
   })
 
+  it("403s a disallowed origin before the body is read, and honours MIDBOOK_EXPLAIN_ALLOWED_ORIGINS", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://app.example" })
+    const r = await execute()
+    expect(r.status).toBe(403)
+    expect(json(r)).toEqual({ ok: false, error: "forbidden" })
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("429s over the per-IP limit with Retry-After, before any signing", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_EXECUTE_RATE_LIMIT: "2" })
+    for (let i = 0; i < 2; i++) expect((await execute()).status).toBe(409)
+    const r = await execute()
+    expect(r.status).toBe(429)
+    expect(json(r)).toEqual({ ok: false, error: "rate_limited" })
+    expect(Number(r.headers["retry-after"])).toBeGreaterThanOrEqual(1)
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+
+  it("defaults to 5 per window and keys on the socket address, ignoring X-Forwarded-For", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    for (let i = 0; i < 5; i++) expect((await execute(body, { "x-forwarded-for": `9.9.9.${i}` })).status).toBe(409)
+    expect((await execute(body, { "x-forwarded-for": "9.9.9.99" })).status).toBe(429)
+  })
+
+  it("keys on the rightmost X-Forwarded-For hop when MIDBOOK_TRUST_PROXY=1", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_TRUST_PROXY: "1", MIDBOOK_EXECUTE_RATE_LIMIT: "1" })
+    expect((await execute(body, { "x-forwarded-for": "1.1.1.1, 5.5.5.5" })).status).toBe(409)
+    // Same last hop, different client-supplied first hop: still limited.
+    expect((await execute(body, { "x-forwarded-for": "2.2.2.2, 5.5.5.5" })).status).toBe(429)
+    expect((await execute(body, { "x-forwarded-for": "1.1.1.1, 6.6.6.6" })).status).toBe(409)
+  })
+
   it("415s a bad content-type, 400s bad JSON and 405s other methods", async () => {
     await startExecute({ HL_TESTNET_AGENT_KEY: key })
     const ct = await execute(body, { "content-type": "text/plain" })
@@ -558,7 +594,7 @@ describe("/api/execute", () => {
     const bad = await postTo("/api/execute", "{not json")
     expect(bad.status).toBe(400)
     expect(json(bad)).toEqual({ ok: false, error: "invalid_request" })
-    for (const m of ["GET", "PUT", "DELETE"]) expect((await call(m, "/api/execute")).status).toBe(405)
+    for (const m of ["GET", "PUT", "DELETE"]) expect((await call(m, "/api/execute", { headers: { origin } })).status).toBe(405)
     expect(hl).not.toHaveBeenCalled()
   })
 

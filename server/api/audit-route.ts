@@ -4,7 +4,7 @@ import type { AuditService, PostError } from "../hcs/service.ts"
 
 // `close` asks the transport to send `Connection: close` and drop the request, because an unread
 // body may still be on the wire.
-export type Reply = { status: number; json: unknown; close?: true }
+export type Reply = { status: number; json: unknown; close?: true; headers?: Record<string, string> }
 
 export const MAX_BODY_BYTES = 4096
 
@@ -132,6 +132,7 @@ export async function adaptNode(req: IncomingMessage, handle: (r: AuditRequest) 
 export function sendReply(req: IncomingMessage, res: ServerResponse, reply: Reply) {
   res.statusCode = reply.status
   res.setHeader("content-type", "application/json")
+  for (const [k, v] of Object.entries(reply.headers ?? {})) res.setHeader(k, v)
   if (reply.close) {
     res.setHeader("connection", "close")
     res.end(JSON.stringify(reply.json), () => req.destroy())

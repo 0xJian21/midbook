@@ -29,7 +29,7 @@ export function auditPlugin(): Plugin {
 
       server.middlewares.use("/api/audit", (req, res) => handleAuditHttp(service, req, res, { offline }))
       server.middlewares.use("/api/execute", (req, res) =>
-        handleExecuteHttp(deps, req, res, { offline, configured: () => demoSignerConfigured() }),
+        handleExecuteHttp(deps, req, res, { offline, env, configured: () => demoSignerConfigured() }),
       )
     },
   }
