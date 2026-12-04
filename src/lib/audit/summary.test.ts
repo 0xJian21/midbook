@@ -31,4 +31,19 @@ describe("summary", () => {
       "ETH explained (rules)",
     )
   })
+  it("words an executed order", () => {
+    expect(
+      summary({
+        type: "executed",
+        intentId: "SOL-1",
+        underlying: "SOL",
+        market: "SOL",
+        side: "buy",
+        notionalUsd: 15,
+        orderId: 123,
+        fill: "filled",
+        scope: "testnet",
+      }),
+    ).toBe("SOL buy $15.00, order 123 filled")
+  })
 })

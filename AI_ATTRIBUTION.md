@@ -418,3 +418,5 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `server/hl/exchange.test.ts` | Claude Code | M7: production connectionId vector, mainnet/source/domain refusals, one test per forbidden action category, rounding, outcome mapping. |
 | `server/hl/signer.ts` | Claude Code | M7: the demo signer (option B fallback): the box testnet API wallet, key read from `process.env` at call time only. One function, so option C can replace it. |
 | `server/hl/signer.test.ts` | Claude Code | M7: signs with a key generated at test time; missing or malformed key gives a fixed code with no key text. |
+| `src/lib/audit/audit.ts`, `src/lib/audit/audit.test.ts` | Claude Code | M7: `executed` event type (intent id, underlying, market, side, notional, HL order id, fill status, scope `testnet`), closed fields only; old events still parse. |
+| `src/lib/audit/summary.ts`, `src/lib/audit/summary.test.ts`, `src/AuditLog.tsx` | Claude Code | M7: "Executed on testnet" badge and the shared summary for an executed order. |
