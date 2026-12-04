@@ -442,3 +442,4 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `docs/DEMO_SCRIPT.md`, `CLAUDE.md` | Claude Code | M7: an optional Execute on testnet demo step; the new commands in the CLAUDE.md list. |
 | `e2e/execute.spec.ts` | Claude Code | M7: poll the 390 px overflow check after a viewport resize (it raced the layout once). |
 | `server/execute/execute.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: refuse an intent with a recorded rejection, even if an approval is posted after it. |
+| `server/hl/exchange.ts`, `server/hl/exchange.test.ts`, `scripts/hl-testnet-close.ts`, `scripts/hl-testnet-close.test.ts` | Claude Code | M7 interrogate fix: a sell's worst-case notional is bounded by the mid (an IOC sell can fill above its limit), in execute and the close script; the worst case is rounded to 6 decimals so float noise never refuses an exact fit. |

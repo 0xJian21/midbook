@@ -7,6 +7,7 @@ import { MAX_ORDER_USD } from "../server/execute/ledger.ts"
 import {
   buildOrder,
   info,
+  notionalUsd,
   perpMarket,
   postExchange,
   readOrderOutcome,
@@ -14,6 +15,7 @@ import {
   SLIPPAGE,
   signL1,
   type TypedDataSigner,
+  worstFillPrice,
 } from "../server/hl/exchange.ts"
 import { demoSigner } from "../server/hl/signer.ts"
 
@@ -43,7 +45,7 @@ export async function closePosition(
   const isBuy = szi < 0
   const size = Math.abs(szi)
   const price = roundPrice(m.mid * (isBuy ? 1 + SLIPPAGE : 1 - SLIPPAGE), m.szDecimals)
-  if (size * price > MAX_ORDER_USD) return [`refused: closing costs more than the $${MAX_ORDER_USD} per-order cap`]
+  if (notionalUsd(size, worstFillPrice(m.mid, price, isBuy)) > MAX_ORDER_USD) return [`refused: closing costs more than the $${MAX_ORDER_USD} per-order cap`]
 
   const action = buildOrder({ asset: m.asset, isBuy, price, size, reduceOnly: true })
   const outcome = readOrderOutcome(await postExchange(await signL1(deps.signer, action, deps.now()), deps.fetch))

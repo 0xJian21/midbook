@@ -125,13 +125,21 @@ export function roundPrice(px: number, szDecimals: number): number {
   return Number(Number(px.toPrecision(5)).toFixed(Math.max(0, 6 - szDecimals)))
 }
 
-// Marketable IOC limit: mid +/- 1%, then size = notional / limit rounded DOWN to szDecimals.
+// The highest price an IOC can fill at: a buy's limit; for a sell, the best bid, which is at most the
+// mid (a sell fills at its limit or HIGHER, so its limit is no bound).
+export const worstFillPrice = (mid: number, limit: number, isBuy: boolean) => (isBuy ? limit : mid)
+
+// size x price in USD, without float noise: rounded to 6 decimals, the most an HL size x limit can have.
+export const notionalUsd = (size: number, price: number) => Number((size * price).toFixed(6))
+
+// Marketable IOC limit: mid +/- 1%, then size = notional / worst fill price rounded DOWN to szDecimals.
 export const SLIPPAGE = 0.01
-export function marketableOrder(mid: number, isBuy: boolean, notionalUsd: number, szDecimals: number) {
+export function marketableOrder(mid: number, isBuy: boolean, notional: number, szDecimals: number) {
   const price = roundPrice(mid * (isBuy ? 1 + SLIPPAGE : 1 - SLIPPAGE), szDecimals)
+  const worst = worstFillPrice(mid, price, isBuy)
   const scale = 10 ** szDecimals
-  const size = Math.floor((notionalUsd / price) * scale) / scale
-  return { price, size, worstCaseUsd: size * price }
+  const size = Math.floor((notional / worst) * scale) / scale
+  return { price, size, worstCaseUsd: notionalUsd(size, worst) }
 }
 
 // Minimal msgpack for the action shapes above: maps, arrays, short strings, booleans, uints.

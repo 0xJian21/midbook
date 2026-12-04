@@ -52,6 +52,8 @@ describe("hl-testnet-close", () => {
     for (const [f, user, expected] of [
       [mockFetch(null), USER, "no open SOL position"],
       [mockFetch("-10"), USER, "refused: closing costs more than the $500 per-order cap"],
+      // A sell can fill above its 99 limit, up to the 100 mid: 5.04 x 100 is over the cap.
+      [mockFetch("5.04"), USER, "refused: closing costs more than the $500 per-order cap"],
       [mockFetch("-0.15"), undefined, "refused: HL_TESTNET_MASTER_ADDRESS is not set to an address"],
     ] as const) {
       expect(await closePosition("SOL", deps(f, user))).toEqual([expected])

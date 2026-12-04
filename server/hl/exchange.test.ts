@@ -188,6 +188,20 @@ describe("price and size rules", () => {
     expect(marketableOrder(100000, true, 1, 4).size).toBe(0)
   })
 
+  it("bounds a sell's notional by the mid, since an IOC sell can fill above its limit", () => {
+    const sell = marketableOrder(100, false, 500, 2)
+    expect(sell.price).toBe(99)
+    expect(sell.size).toBe(5)
+    expect(sell.size * 100).toBeLessThanOrEqual(500)
+    expect(sell.worstCaseUsd).toBe(500)
+  })
+
+  it("keeps the worst case free of float noise, so an exact fit is not refused", () => {
+    const buy = marketableOrder(231.33864859619362, true, 186.92, 2)
+    expect([buy.price, buy.size]).toEqual([233.65, 0.8])
+    expect(buy.worstCaseUsd).toBe(186.92)
+  })
+
   it("writes canonical decimals", () => {
     expect(toWire(0.15)).toBe("0.15")
     expect(toWire(101)).toBe("101")
