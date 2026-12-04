@@ -270,10 +270,10 @@ const slides: Slide[] = [
             Public info API for positions and funding. Testnet exchange for the one approved IOC order.
           </Card>
           <Card title="Uniswap v3">
-            Read-only QuoterV2 price check for ETH (WETH/USDC 0.05%) on the intent card, served by the dev server. Nothing is swapped.
+            Read-only QuoterV2 price check for ETH (WETH/USDC 0.05%) on the intent card. Nothing is swapped.
           </Card>
           <Card title="ENS">
-            Read-only primary names, forward-checked, for watched addresses in the console (dev server) and Telegram <Code>/status</Code>.
+            Read-only primary names, forward-checked, for watched addresses in the console and Telegram <Code>/status</Code>.
           </Card>
           <Card title="MCP + x402">
             Two read-only MCP tools. <Code>/api/x402/summary</Code> answers a 402 challenge; no payment is settled.
@@ -293,7 +293,7 @@ const slides: Slide[] = [
             Watchlist, hedge groups, Explain, intents, the testnet Execute panel, a snapshot and the audit log.
           </Card>
           <Card title="Telegram bot" icon={<Bot className="mb-3 size-6 text-accent" aria-hidden />}>
-            Owner-only. <Code>/status</Code>, alerts for drift, funding flips and liquidation distance, and Approve or Reject
+            Owner-only. <Code>/status</Code>, <Code>/explain</Code>, alerts for drift, funding flips and liquidation distance, and Approve or Reject
             buttons. It never executes.
           </Card>
           <Card title="MCP server" icon={<Plug className="mb-3 size-6 text-accent" aria-hidden />}>
@@ -311,7 +311,7 @@ const slides: Slide[] = [
         <Title>Planned, not built</Title>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2">
           <Card title="Option C signing">A fresh one-time key per move, approved by your wallet, replacing the demo signer.</Card>
-          <Card title="Explain in Telegram">The same plain-words Explain next to each alert.</Card>
+          <Card title="Close from the console">One reduce-only testnet close under the same caps; today it is a CLI step.</Card>
           <Card title="x402 settlement">Paid MCP calls; today the gate only issues the challenge.</Card>
           <Card title="More Uniswap pools">Price checks beyond ETH for the spot leg.</Card>
         </ul>

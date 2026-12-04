@@ -612,3 +612,12 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `server/telegram/offset.test.ts` | Claude Code, author per commit history | Persisted getUpdates offset tests (196f3d7 "Persist the Telegram getUpdates offset atomically"); covered above only as "and tests". Backfilled on Dec 5. |
 | `server/telegram/lock.test.ts` | Claude Code, author per commit history | Poller lock tests (2f4ca1a "Add a single-instance lock file for the Telegram poller", 0368bc9 "Hold the Telegram poller lock in the Node process"). Backfilled on Dec 5. |
 | `server/telegram/pollLoop.test.ts` | Claude Code, author per commit history | Poll loop tests (23eb5eb, 311cc26, 7100ade "Dedupe Telegram updates by update_id"). Backfilled on Dec 5. |
+
+## Final docs (branch `final-docs`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-docs.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the final demo script, README and handover pass, summarised. |
+| `docs/DEMO_SCRIPT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #34: final timed recording script (about 2:30), pre-recording checklist, optional live testnet step 4b, "say this, not that" list; UI strings checked on `/app?demo=1` and `/slides`. |
+| `README.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Judge-ready top: pitch, Try it, real vs demo vs testnet, sponsor integrations with file paths, security summary, checks; the reference sections kept, the duplicate Telegram section and the stale "not deployed" line removed. |
+| `docs/HANDOVER.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Status rewritten for Dec 5 (main `bea4367`, PRs merged, public demo hosting, what is left, decisions); env names from #46 and #56 and `PW_PORT` added; prompts for closed issues removed; submission audit (#58) findings folded in and linked. |
