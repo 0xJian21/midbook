@@ -77,6 +77,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Console.tsx, e2e/portfolio.spec.ts | Claude Code | M1b: watchlist console (localStorage list, tick boxes, per-address fetch and error, aggregated view); the Load button is now Add. |
 | e2e/watchlist.spec.ts, e2e/fixtures/watchlist.ts, e2e/fixtures/mock-info.ts | Claude Code | M1b: watchlist Playwright tests; mock-info gains an optional per-user override (type-keyed use unchanged); invented fixture numbers. |
 | docs/PLAN.md | Claude Code | M1b status line. |
+| package.json, pnpm-lock.yaml | Claude Code | M1c: added recharts and @fontsource-variable/jetbrains-mono with pnpm. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
