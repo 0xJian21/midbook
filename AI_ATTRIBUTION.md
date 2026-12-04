@@ -416,3 +416,5 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `package.json`, `pnpm-lock.yaml` | Claude Code | M7: add `viem` (pinned) for keccak256 and EIP-712 signing on the server. |
 | `server/hl/exchange.ts` | Claude Code | M7: pinned-testnet HL order/cancel builder, allowlist guard, msgpack + connectionId, L1 signer call, `/exchange` POST, fixed error codes. |
 | `server/hl/exchange.test.ts` | Claude Code | M7: production connectionId vector, mainnet/source/domain refusals, one test per forbidden action category, rounding, outcome mapping. |
+| `server/hl/signer.ts` | Claude Code | M7: the demo signer (option B fallback): the box testnet API wallet, key read from `process.env` at call time only. One function, so option C can replace it. |
+| `server/hl/signer.test.ts` | Claude Code | M7: signs with a key generated at test time; missing or malformed key gives a fixed code with no key text. |
