@@ -71,6 +71,9 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
 | docs/prompts/explain-guard.md | Claude Code | Pre-deploy /api/explain rate limit and origin check prompt, verbatim. |
+| server/explain-guard.ts, server/explain-guard.test.ts | Claude Code | Pre-deploy guard: Origin/Referer allowlist (403) and in-memory per-IP rate limit (429); tests written first. |
+| server/vite-plugin.ts | Claude Code | Pre-deploy guard: runs the guard before handleExplain. |
+| .env.example, CLAUDE.md, docs/PLAN.md | Claude Code | Pre-deploy guard: three env names, Explain env bullet, M12 checklist item marked done. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
