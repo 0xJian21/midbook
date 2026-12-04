@@ -598,6 +598,8 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `docs/PLAN.md`, `docs/SPEC.md`, `docs/KEYS.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #36: stale status lines corrected against merged PRs and code (M5 live Telegram run, M7 live proof, HCS topic live, prod routes, M12 keys note and `/slides`; SPEC x402 and HCS wording; KEYS standing-key wording). |
 | `.env.example`, `deploy/midbook.env.example`, `server/env-template.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT` and `MIDBOOK_EXECUTE_PREVIEW_RATE_WINDOW_MS` added; the template test now also checks rate-limit names built from a `prefix: "MIDBOOK_…"` literal (red before the names were added). |
+| `docs/SUBMISSION_AUDIT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #43 audit: PASS/FAIL/TODO checklist, form steps, draft honesty block, findings for the README/HANDOVER/DEMO_SCRIPT owner. |
+| `docs/prompts/submission-audit.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the submission audit, summarised. |
 
 ## Backfilled rows
 
