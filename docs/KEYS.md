@@ -9,14 +9,14 @@ What Midbook does with keys today, what M7 does on testnet, and what that does a
   - `OPENROUTER_API_KEY`: Explain. Without it, Explain returns the rule-based text.
   - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_CHAT_ID`: the bot. Only the owner chat is accepted.
   - `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY`: the Hedera operator. Needed only to create the audit topic and post audit messages.
-  - `HL_TESTNET_AGENT_KEY`: M7 demo signer, an already-authorized Hyperliquid **testnet** API wallet. Read from `process.env` inside `server/hl/signer.ts` at signing time only (start the dev server with `pnpm dev:testnet` so `.env` is loaded). It never leaves the server: not in the browser bundle (a test builds the bundle and greps it for `HL_TESTNET_` and `process.env`), not in a response, a log, an error or the audit log.
+  - `HL_TESTNET_AGENT_KEY`: M7 demo signer, an already-authorized Hyperliquid **testnet** API wallet. Read from the server process env inside `server/hl/signer.ts` at signing time only (start the dev server with `pnpm dev:testnet` so `.env` is loaded; `pnpm start` reads its own process env). Leave it unset on the production deploy unless Jian decides otherwise; `/api/execute` then answers `not_configured`. It never leaves the server: not in the browser bundle (a test builds the bundle and greps it for `HL_TESTNET_` and `process.env`), not in a response, a log, an error or the audit log.
   - `HL_TESTNET_MASTER_ADDRESS`: the testnet account the API wallet trades for. Read only by `pnpm hl:close` to find the open position; never printed.
 - Hedera is testnet only. The only transactions are one topic create and audit messages. Midbook never transfers HBAR.
 
 ## M7 on testnet (built, option B fallback)
 - Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet.
 - That API wallet is a standing testnet trade key held in the server env. It is the honest gap of the demo: on testnet, every order it signs is gated by the recorded approval, M6, the $500 / $2,000 caps and one execution per intent, and it can only be asked to sign `order` or `cancel`.
-- The exchange host is pinned to `https://api.hyperliquid-testnet.xyz`; a mainnet URL, phantom-agent source `a` or a non-`Exchange`/1337 signing domain is refused before signing and before posting. Signing runs in the Vite dev middleware only until the production API server PR lands.
+- The exchange host is pinned to `https://api.hyperliquid-testnet.xyz`; a mainnet URL, phantom-agent source `a` or a non-`Exchange`/1337 signing domain is refused before signing and before posting. `/api/execute` runs on both the Vite dev server and the production server (`pnpm start`), through the same route module (`server/api/execute-route.ts`); without `HL_TESTNET_AGENT_KEY` it answers `not_configured`. The production deploy leaves `HL_TESTNET_AGENT_KEY` unset unless Jian decides otherwise.
 
 ## M7 plan (option C, not built)
 - There is no standing trade key and no standing Hyperliquid agent wallet.
