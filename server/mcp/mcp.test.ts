@@ -1,9 +1,9 @@
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { Readable } from "node:stream"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { NO_SETTLEMENT, PAYMENT_REQUIRED_HEADER, paymentRequired, paymentRequiredHeader, X402_VERSION } from "./challenge.ts"
-import { handleMcpHttp, handleX402Http } from "./http.ts"
+import { handleMcpHttp, handleX402Http, resetMcpRateLimitForTests } from "./http.ts"
 import { handleMcpRequest } from "./rpc.ts"
 import { encodeFrame, readFrames, serveStdio } from "./stdio.ts"
 import { callTool, summarise, TOOLS, viewGroup } from "./tools.ts"
@@ -57,6 +57,13 @@ describe("group_summary and explain_group", () => {
   it("maps a failed live fetch to a fixed error", async () => {
     const r = await callTool("group_summary", { address: "0x" + "ab".repeat(20) }, { fetchPortfolio: async () => Promise.reject(new Error("down")) })
     expect(r).toEqual({ ok: false, error: "Couldn't read Hyperliquid, nothing changed." })
+  })
+
+  it("rounds group_summary drift to 2 decimals", () => {
+    const sol = demoGroups.find((g) => g.underlying === "SOL")!
+    expect(String(sol.drift).length).toBeGreaterThan(6)
+    expect(viewGroup(sol).driftPct).toBe(2.91)
+    expect(viewGroup({ ...sol, drift: null }).driftPct).toBeNull()
   })
 
   it("explains the demo ETH group with the template, citing the 30% drift", async () => {
@@ -128,11 +135,12 @@ describe("stdio framing", () => {
 })
 
 describe("HTTP routes", () => {
-  const start = async () => {
+  beforeEach(() => resetMcpRateLimitForTests())
+  const start = async (env: Record<string, string | undefined> = {}) => {
     const server: Server = createServer((req, res) => {
       const path = (req.url ?? "").split("?")[0]
       if (path === "/api/x402/summary") return handleX402Http(req, res)
-      if (path === "/api/mcp") return void handleMcpHttp(req, res)
+      if (path === "/api/mcp") return void handleMcpHttp(req, res, { env })
       res.statusCode = 404
       res.end()
     })
@@ -179,6 +187,47 @@ describe("HTTP routes", () => {
       expect(JSON.parse(body.result.content[0].text).groups.some((g: { underlying: string }) => g.underlying === "SOL")).toBe(true)
     } finally {
       await stop()
+    }
+  })
+
+  const listTools = (url: (p: string) => string, headers: Record<string, string> = {}) =>
+    fetch(url("/api/mcp"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    })
+
+  it("POST /api/mcp answers 429 with Retry-After once one IP is over the limit", async () => {
+    const { url, stop } = await start({ MIDBOOK_EXPLAIN_RATE_LIMIT: "2" })
+    try {
+      expect((await listTools(url)).status).toBe(200)
+      expect((await listTools(url)).status).toBe(200)
+      const limited = await listTools(url)
+      expect(limited.status).toBe(429)
+      expect(limited.headers.get("retry-after")).toMatch(/^\d+$/)
+      expect(await limited.json()).toEqual({ error: "Rate limit exceeded." })
+    } finally {
+      await stop()
+    }
+  })
+
+  it("POST /api/mcp ignores X-Forwarded-For unless MIDBOOK_TRUST_PROXY=1, then keys on the rightmost hop", async () => {
+    const direct = await start({ MIDBOOK_EXPLAIN_RATE_LIMIT: "1" })
+    try {
+      expect((await listTools(direct.url, { "x-forwarded-for": "10.0.0.1" })).status).toBe(200)
+      // A spoofed header does not buy a fresh bucket without the proxy setting.
+      expect((await listTools(direct.url, { "x-forwarded-for": "10.0.0.2" })).status).toBe(429)
+    } finally {
+      await direct.stop()
+    }
+    resetMcpRateLimitForTests()
+    const proxied = await start({ MIDBOOK_EXPLAIN_RATE_LIMIT: "1", MIDBOOK_TRUST_PROXY: "1" })
+    try {
+      expect((await listTools(proxied.url, { "x-forwarded-for": "1.1.1.1, 10.0.0.1" })).status).toBe(200)
+      expect((await listTools(proxied.url, { "x-forwarded-for": "2.2.2.2, 10.0.0.1" })).status).toBe(429)
+      expect((await listTools(proxied.url, { "x-forwarded-for": "1.1.1.1, 10.0.0.2" })).status).toBe(200)
+    } finally {
+      await proxied.stop()
     }
   })
 })

@@ -85,7 +85,7 @@ export function viewGroup(g: HedgeGroup): GroupView {
   return {
     underlying: g.underlying,
     hedged: g.hedged,
-    driftPct: g.drift,
+    driftPct: g.drift === null ? null : Math.round(g.drift * 100) / 100,
     fundingHourlyPct: g.fundingHourlyPct,
     fundingAnnualPct: g.fundingAnnualPct,
     fundingReceivedUsd: g.fundingReceivedUsd,

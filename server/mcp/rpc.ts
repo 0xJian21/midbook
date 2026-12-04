@@ -4,7 +4,7 @@ import { callTool, MCP_PROTOCOL_VERSION, serverInfo, TOOLS, type ToolDeps } from
 export type JsonRpcReq = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
 export type JsonRpcRes = { jsonrpc: "2.0"; id: unknown; result?: unknown; error?: { code: number; message: string } }
 
-export type RpcDeps = ToolDeps & { env?: { MIDBOOK_AGENT_ENS?: string } }
+export type RpcDeps = ToolDeps & { env?: Record<string, string | undefined> }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 

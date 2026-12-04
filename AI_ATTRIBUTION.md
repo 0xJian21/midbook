@@ -455,3 +455,8 @@ See `docs/prompts/prod-server.md` for the full prompt.
 
 See `docs/prompts/trust-proxy.md` for the full prompt.
 
+## MCP polish (branch `mcp-polish`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `server/mcp/tools.ts`, `server/mcp/http.ts`, `server/mcp/rpc.ts`, `server/explain-guard.ts`, `server/mcp/mcp.test.ts`, `README.md`, `docs/DEPLOY.md` | Talos (Grok Bot) | Direct edits: group_summary drift rounded to 2 decimals; POST /api/mcp gets the /api/explain per-IP limiter (`rateLimit`, `clientIp`) with its own counter; tests for 429 and trust-proxy. |

@@ -9,7 +9,7 @@ const DEFAULT_WINDOW_MS = 60_000
 // Hard cap on tracked IPs, so unique (or spoofed) addresses cannot grow the map without bound.
 const MAX_ENTRIES = 10_000
 
-const windows = new Map<string, { start: number; count: number }>()
+const windows: RateWindows = new Map()
 
 export function resetExplainGuardForTests() {
   windows.clear()
@@ -49,6 +49,34 @@ export function clientIp(env: Env, forwardedFor: string | undefined, remoteAddre
   return ip || "unknown"
 }
 
+// Per-IP fixed-window rate limit, shared by /api/explain and POST /api/mcp (each with its own map).
+// MIDBOOK_EXPLAIN_RATE_LIMIT and MIDBOOK_EXPLAIN_RATE_WINDOW_MS set both limits.
+export type RateWindows = Map<string, { start: number; count: number }>
+
+export function rateLimit(windows: RateWindows, ip: string, env: Env, now: number): GuardResult | null {
+  const limit = positiveInt(env.MIDBOOK_EXPLAIN_RATE_LIMIT, DEFAULT_LIMIT)
+  const windowMs = positiveInt(env.MIDBOOK_EXPLAIN_RATE_WINDOW_MS, DEFAULT_WINDOW_MS)
+  // Insertion order is window-start order (a restarted window is re-inserted), so expired entries
+  // are at the front: stop at the first live one and the sweep costs only what it deletes.
+  for (const [ip, w] of windows) {
+    if (now - w.start < windowMs) break
+    windows.delete(ip)
+  }
+  let w = windows.get(ip)
+  if (!w || now - w.start >= windowMs) {
+    if (w) windows.delete(ip)
+    else if (windows.size >= MAX_ENTRIES) windows.delete(windows.keys().next().value!)
+    w = { start: now, count: 0 }
+    windows.set(ip, w)
+  }
+  w.count++
+  if (w.count > limit) {
+    const retry = Math.max(1, Math.ceil((w.start + windowMs - now) / 1000))
+    return { status: 429, json: { error: "Rate limit exceeded." }, headers: { "Retry-After": String(retry) } }
+  }
+  return null
+}
+
 export function checkExplainRequest(req: {
   origin?: string
   referer?: string
@@ -62,25 +90,5 @@ export function checkExplainRequest(req: {
     return { status: 403, json: { error: "Origin not allowed." } }
   }
 
-  const limit = positiveInt(req.env.MIDBOOK_EXPLAIN_RATE_LIMIT, DEFAULT_LIMIT)
-  const windowMs = positiveInt(req.env.MIDBOOK_EXPLAIN_RATE_WINDOW_MS, DEFAULT_WINDOW_MS)
-  // Insertion order is window-start order (a restarted window is re-inserted), so expired entries
-  // are at the front: stop at the first live one and the sweep costs only what it deletes.
-  for (const [ip, w] of windows) {
-    if (req.now - w.start < windowMs) break
-    windows.delete(ip)
-  }
-  let w = windows.get(req.ip)
-  if (!w || req.now - w.start >= windowMs) {
-    if (w) windows.delete(req.ip)
-    else if (windows.size >= MAX_ENTRIES) windows.delete(windows.keys().next().value!)
-    w = { start: req.now, count: 0 }
-    windows.set(req.ip, w)
-  }
-  w.count++
-  if (w.count > limit) {
-    const retry = Math.max(1, Math.ceil((w.start + windowMs - req.now) / 1000))
-    return { status: 429, json: { error: "Rate limit exceeded." }, headers: { "Retry-After": String(retry) } }
-  }
-  return null
+  return rateLimit(windows, req.ip, req.env, req.now)
 }
