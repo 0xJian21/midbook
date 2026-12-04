@@ -34,16 +34,16 @@ For Jian, carrying on alone after the hackathon build run. Facts here come from 
 
 Each item links to an issue; the number replaces the placeholder. The ready-to-paste prompts are at the end of this file.
 
-1. Finish and merge PR #33: {{ISSUE:hardening}}
-2. Deploy prep, VPS deploy by hand, smoke test: {{ISSUE:deploy}}
-3. Fixes from the testnet run (preview size versus live fill, dev-only notional field, bot supervisor): {{ISSUE:feedback}}
-4. Landing sections (what it is, the loop, safety caps, audit trail): {{ISSUE:landing}}
-5. Demo video script, recording and upload: {{ISSUE:demo-video}}
-6. ETHGlobal submission checklist, due 1:00 AM MYT Dec 7, 2026: {{ISSUE:submission}}
-7. Pending features (option C, wallet signing, server-side freeze, Telegram Explain, close action, x402): {{ISSUE:features}}
-8. Stale status text in docs: {{ISSUE:extra-docs-stale}}
-9. Flaky tmp dir cleanup in the prod server test: {{ISSUE:extra-prod-test-flake}}
-10. Vite config warning about extensionless imports: {{ISSUE:extra-vite-config-warning}}
+1. Finish and merge PR #33: #41
+2. Deploy prep, VPS deploy by hand, smoke test: #35
+3. Fixes from the testnet run (preview size versus live fill, dev-only notional field, bot supervisor): #40
+4. Landing sections (what it is, the loop, safety caps, audit trail): #42
+5. Demo video script, recording and upload: #34
+6. ETHGlobal submission checklist, due 1:00 AM MYT Dec 7, 2026: #43
+7. Pending features (option C, wallet signing, server-side freeze, Telegram Explain, close action, x402): #39
+8. Stale status text in docs: #36
+9. Flaky tmp dir cleanup in the prod server test: #37
+10. Vite config warning about extensionless imports: #38
 
 ## How to run, test and deploy
 
@@ -100,7 +100,7 @@ Never put values in the repo, logs or prompts. Never a `VITE_` name for a secret
 
 One per issue. Each is also in its issue body.
 
-### {{ISSUE:hardening}}: Finish and merge PR #33: server-held approval token and execute guards
+### #41: Finish and merge PR #33: server-held approval token and execute guards
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/SPEC.md (security model) and docs/PLAN.md M7 first.
@@ -111,7 +111,7 @@ Add one regression test per finding in server/api/audit-route.test.ts. Mocked fe
 Update the stale "execute has no origin allowlist or per-IP limit" lines in docs/DEPLOY.md and README.md, add AI_ATTRIBUTION.md rows, then run: pnpm typecheck && pnpm lint && pnpm build && pnpm test. Commit as the configured git user.
 ```
 
-### {{ISSUE:deploy}}: Deploy Midbook to the VPS and smoke-test it
+### #35: Deploy Midbook to the VPS and smoke-test it
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/DEPLOY.md and the deploy-prep files (systemd or pm2 unit, nginx config, env template).
@@ -120,7 +120,7 @@ Task: do a dry-run review of the deploy files against docs/DEPLOY.md: unit ExecS
 Do not ssh anywhere; Jian runs the actual deploy by hand.
 ```
 
-### {{ISSUE:feedback}}: Fixes from the Dec 4 testnet run (4:28 PM MYT) and the bot runner
+### #40: Fixes from the Dec 4 testnet run (4:28 PM MYT) and the bot runner
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/PLAN.md M7 and docs/DEMO_SCRIPT.md. Mocked or testnet only; never place orders, never read or print env values, never push, no trailers, merge commits only.
@@ -128,7 +128,7 @@ Task: fix item 1 of the issue. The intent card (src/DraftCard.tsx, src/lib/draft
 Run pnpm typecheck && pnpm lint && pnpm build && pnpm test, add AI_ATTRIBUTION.md rows, commit as the configured user.
 ```
 
-### {{ISSUE:landing}}: Landing page: what Midbook is, the loop, the safety caps, the audit trail
+### #42: Landing page: what Midbook is, the loop, the safety caps, the audit trail
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/SPEC.md, src/Landing.tsx and src/lib/policy/.
@@ -137,7 +137,7 @@ Every claim must be literally true of the code today; read the policy module and
 Verify with Playwright on a free port, save screenshots to a scratch dir outside the repo, stop the server. Run pnpm typecheck && pnpm lint && pnpm build && pnpm test. Add AI_ATTRIBUTION.md rows. Small commits, no trailers, never push.
 ```
 
-### {{ISSUE:demo-video}}: Record and upload the demo video
+### #34: Record and upload the demo video
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/DEMO_SCRIPT.md, docs/PLAN.md and README.md.
@@ -145,35 +145,35 @@ Task: rewrite docs/DEMO_SCRIPT.md into a final, timed (about 2:30) narration scr
 Run pnpm typecheck && pnpm lint && pnpm build && pnpm test, add an AI_ATTRIBUTION.md row, small commit, no trailers, never push.
 ```
 
-### {{ISSUE:submission}}: ETHGlobal Agentic Markets submission checklist (due 1:00 AM MYT, Dec 7, 2026)
+### #43: ETHGlobal Agentic Markets submission checklist (due 1:00 AM MYT, Dec 7, 2026)
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, README.md, AI_ATTRIBUTION.md and docs/HANDOVER.md.
 Task: audit submission readiness without changing code. (1) List tracked files missing from AI_ATTRIBUTION.md. (2) Grep tracked files for key-shaped strings and for the words quantum-proof and AI-proof used as claims (report file and line, never print a secret value). (3) Check the README links resolve to existing files. (4) Check that each sponsor claim (Hedera HCS, Uniswap quote, ENS, Hyperliquid, MCP/x402) matches code and tests. Write the findings as a short list; fix only broken README links and missing attribution rows, in small commits. Never push, no trailers, never read or print env values.
 ```
 
-### {{ISSUE:features}}: Pending features, ranked
+### #39: Pending features, ranked
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/SPEC.md (security model), docs/PLAN.md M7 and docs/KEYS.md.
 Task: write a design note only (no code) for option C, per-intent one-time key execution on Hyperliquid TESTNET. Cover: the approveAgent typed data the wallet signs and how to show it in words, key generation in the browser or server and why it is never stored, replacement via an unnamed agent and the shortest validUntil, how M6 and the server caps still gate the order, and which tests would prove it with mocks. List what Jian must decide. Append it to docs/PLAN.md under M7 as a short subsection and add an AI_ATTRIBUTION.md row. Do not add dependencies, do not read or print env values, never place orders, never push, no trailers.
 ```
 
-### {{ISSUE:extra-docs-stale}}: Refresh stale status text in docs
+### #36: Refresh stale status text in docs
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md. Run git log --merges --format='%h %s' and compare with the status lines in docs/PLAN.md, docs/DEMO_SCRIPT.md and README.md.
 Task: correct every stale status line (awaiting review, not yet accepted, planned not built, not on main) that the merged history or code contradicts; keep real caveats such as testnet only, option C not built, x402 settles no payment. Verify each claim in code before editing. Small commits, AI_ATTRIBUTION.md row if a new file is added, no trailers, never push. Run pnpm typecheck && pnpm lint && pnpm build && pnpm test.
 ```
 
-### {{ISSUE:extra-prod-test-flake}}: Flaky tmp dir cleanup in the prod server test
+### #37: Flaky tmp dir cleanup in the prod server test
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, server/prod.test.ts and server/static.ts.
 Task: find why a full test run once printed an unhandled rejection "ENOENT realpath /tmp/midbook-dist-*" from server/prod.test.ts. Try to reproduce with repeated runs under load. Fix the root cause (ordering of server close and tmp dir removal, or an unawaited request), with no blanket try/catch. Add a regression test only if you can make it fail first. Run pnpm typecheck && pnpm lint && pnpm build && pnpm test. Small commit, no trailers, never push.
 ```
 
-### {{ISSUE:extra-vite-config-warning}}: Vite config warns about extensionless imports
+### #38: Vite config warns about extensionless imports
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md and vite.config.ts.
