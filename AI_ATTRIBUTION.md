@@ -140,3 +140,7 @@ See `docs/prompts/m3b.md` for the full prompt.
 ### M3 formatter fix: one formatter path (Claude Code)
 
 See `docs/prompts/m3c.md` for the full prompt.
+
+### M1b multi-address watchlist (Claude Code)
+
+See `docs/prompts/m1b.md` for the full prompt.
