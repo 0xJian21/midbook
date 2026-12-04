@@ -169,6 +169,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
 | src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
+| docs/prompts/deploy-plan.md | Claude Code | Deploy-plan prompt, verbatim (docs/DEPLOY.md only; no deploy). |
+
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
 ## Prompts used
@@ -328,3 +330,7 @@ Follow-up (Dec 4): `deleteWebhook`/`hasWebhook` in the Telegram API client and f
 Follow-up (Dec 4): `server/telegram/pollLoop.ts` and tests (non-blocking getUpdates loop, offset persistence wiring, webhook clearing, error classification), and `run.ts` wired to the lock, offset and loop. Author: Claude Code.
 Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).
 Follow-up (Dec 4, Talos, after the Claude Code reliability pass): `runPollLoop` was confirming updates to Telegram (raising the getUpdates offset) before the handler finished, so a crash mid-batch could skip them. The loop now long-polls at the last *persisted* offset and ignores in-flight ids, so a slow /status does not stall new messages and a restart does not skip. Author: Talos (direct edit, Claude session at 90%).
+
+### Deploy plan (Claude Code)
+
+See `docs/prompts/deploy-plan.md` for the full prompt.
