@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronRight, CircleAlert, CircleCheck, CircleHelp, TriangleAlert } from "lucide-react"
+import { ChevronRight, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Unavailable } from "@/Unavailable"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
@@ -20,8 +20,7 @@ const CHIP: Record<Exclude<StrategyStatus, "unknown">, { text: string; icon: typ
 function StatusChip({ coin, status }: { coin: string; status: StrategyStatus }) {
   if (status === "unknown") {
     return (
-      <span data-testid={`status-${coin}`} className="inline-flex items-center gap-1 text-snapshot-leg-dim" title="Not enough data to judge this position.">
-        <CircleHelp aria-hidden="true" className="size-3.5" />
+      <span data-testid={`status-${coin}`} className="text-snapshot-leg-dim" title="Not enough data to judge this position.">
         {dash}
       </span>
     )

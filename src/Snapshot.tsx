@@ -266,7 +266,7 @@ export function Snapshot({
                 label="Unit"
                 value={unit}
                 onChange={onUnit}
-                className="order-2 justify-self-end md:order-3"
+                className="order-2 justify-self-end md:order-3 md:col-start-2"
                 options={[
                   { value: "usd", text: "$", title: "Dollars" },
                   { value: "apr", text: "APR", title: "Annualised, over today's account value" },
