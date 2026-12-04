@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { ExecuteReply } from "../../src/lib/execute.ts"
 import { executeIntent, type ExecuteDeps } from "../execute/execute.ts"
+import { marketableOrder, perpMarket } from "../hl/exchange.ts"
 import { adaptNode, fail, guardedJson, sendReply, type AuditRequest, type Reply } from "./audit-route.ts"
 
 const STATUS: Partial<Record<string, number>> = {
@@ -36,4 +37,34 @@ export async function handleExecute(
 // is one this process recorded.
 export async function handleExecuteHttp(deps: ExecuteDeps, req: IncomingMessage, res: ServerResponse, opts: ExecuteOptions) {
   sendReply(req, res, await adaptNode(req, (r) => handleExecute(r, (body) => executeIntent(body, deps), opts)))
+}
+
+export type PreviewReply = { ok: true; mid: number; size: number }
+
+// GET /api/execute-preview?market=SOL&side=sell&notional=15: the size /api/execute would order right
+// now, from the same testnet mid and the same sizing rule. Read-only: no key, no signature, no order.
+export async function handleExecutePreview(
+  req: AuditRequest & { url?: string },
+  { fetch: doFetch, offline = false }: { fetch: typeof globalThis.fetch; offline?: boolean },
+): Promise<Reply> {
+  if (req.method !== "GET") return fail(405, "method_not_allowed")
+  if (offline) return fail(503, "not_configured")
+  const q = new URL(req.url ?? "", "http://x").searchParams
+  const market = q.get("market") ?? ""
+  const side = q.get("side")
+  const notional = Number(q.get("notional"))
+  if (!/^[A-Za-z0-9]{1,12}$/.test(market) || (side !== "sell" && side !== "buy") || !(notional > 0) || !Number.isFinite(notional)) {
+    return fail(400, "invalid_request")
+  }
+  try {
+    const m = await perpMarket(market, doFetch)
+    const { size } = marketableOrder(m.mid, side === "buy", notional, m.szDecimals)
+    return { status: 200, json: { ok: true, mid: m.mid, size } satisfies PreviewReply }
+  } catch {
+    return fail(503, "market_unavailable")
+  }
+}
+
+export async function handleExecutePreviewHttp(req: IncomingMessage, res: ServerResponse, opts: { fetch: typeof globalThis.fetch; offline?: boolean }) {
+  sendReply(req, res, await adaptNode(req, (r) => handleExecutePreview({ ...r, url: req.url }, opts)))
 }

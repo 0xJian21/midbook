@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http"
 import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
-import { handleExecuteHttp } from "./api/execute-route.ts"
+import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
 import { handleExplainHttp } from "./api/explain-route.ts"
 import type { ExecuteDeps } from "./execute/execute.ts"
 import { createLedger, type Ledger } from "./execute/ledger.ts"
@@ -71,6 +71,7 @@ export function createProdServer(opts: {
       }
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
+      if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline })
       if (pathname === "/api/mcp") return await handleMcpHttp(req, res, { env })
       if (pathname === "/api/x402/summary") return handleX402Http(req, res)
       if (isApiPath(pathname)) {

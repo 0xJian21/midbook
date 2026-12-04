@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest"
 import type { ExecuteReply } from "../../src/lib/execute.ts"
 import type { AuditRequest } from "./audit-route.ts"
-import { handleExecute } from "./execute-route.ts"
+import { marketableOrder } from "../hl/exchange.ts"
+import { handleExecute, handleExecutePreview } from "./execute-route.ts"
 
 const ok = { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" }
 const req = (over: Partial<AuditRequest> = {}, body: string | null = '{"a":1}'): AuditRequest => ({
@@ -55,5 +56,46 @@ describe("handleExecute", () => {
     expect((await as("duplicate")).status).toBe(409)
     expect((await as("signer_unavailable")).status).toBe(503)
     expect((await as("internal_error")).status).toBe(500)
+  })
+})
+
+describe("handleExecutePreview", () => {
+  const hl = (mid: string) =>
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const type = JSON.parse(String(init?.body)).type
+      return new Response(JSON.stringify(type === "meta" ? { universe: [{ name: "SOL", szDecimals: 2 }] } : { SOL: mid }))
+    }) as unknown as typeof fetch
+  const get = (url: string) => ({ method: "GET", url })
+
+  it("sizes at the live testnet mid with the rule execution uses", async () => {
+    const r = await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: hl("64.928") })
+    expect(r).toEqual({ status: 200, json: { ok: true, mid: 64.928, size: 0.23 } })
+    expect(r.json).toMatchObject({ size: marketableOrder(64.928, false, 15, 2).size })
+    const buy = await handleExecutePreview(get("/?market=SOL&side=buy&notional=15"), { fetch: hl("64.928") })
+    expect(buy.json).toMatchObject({ size: marketableOrder(64.928, true, 15, 2).size })
+  })
+
+  it.each([
+    ["a missing side", "/?market=SOL&notional=15"],
+    ["a bad market", "/?market=SO%2FL&side=sell&notional=15"],
+    ["a zero notional", "/?market=SOL&side=sell&notional=0"],
+    ["a non-numeric notional", "/?market=SOL&side=sell&notional=abc"],
+  ])("refuses %s without calling Hyperliquid", async (_, url) => {
+    const f = hl("64.9")
+    expect(await handleExecutePreview(get(url), { fetch: f })).toEqual({ status: 400, json: { ok: false, error: "invalid_request" } })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it("answers market_unavailable when the price cannot be read, without echoing the error", async () => {
+    const f = vi.fn().mockRejectedValue(new Error("secret detail")) as unknown as typeof fetch
+    const r = await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: f })
+    expect(r).toEqual({ status: 503, json: { ok: false, error: "market_unavailable" } })
+  })
+
+  it("is GET only and never calls Hyperliquid offline", async () => {
+    const f = hl("64.9")
+    expect(await handleExecutePreview({ method: "POST", url: "/" }, { fetch: f })).toMatchObject({ status: 405 })
+    expect(await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: f, offline: true })).toMatchObject({ status: 503 })
+    expect(f).not.toHaveBeenCalled()
   })
 })
