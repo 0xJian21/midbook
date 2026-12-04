@@ -545,3 +545,9 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/prompts/final-deploy.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Final deploy-prep prompt, verbatim. |
 | `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |
 | `docs/prompts/final-handover-update2.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Handover update 2 prompt, verbatim, and the HANDOVER update: merge order, #33 and #46 review status, resume points. |
+
+## Issue #40 follow-ups (branch `feedback-40`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/feedback-40.md` | Claude Code (Opus) | The task prompt for #40 items 2 to 8, verbatim apart from local commit identity details. |
