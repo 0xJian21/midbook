@@ -597,3 +597,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `docs/PLAN.md`, `docs/SPEC.md`, `docs/KEYS.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #36: stale status lines corrected against merged PRs and code (M5 live Telegram run, M7 live proof, HCS topic live, prod routes, M12 keys note and `/slides`; SPEC x402 and HCS wording; KEYS standing-key wording). |
+| `.env.example`, `deploy/midbook.env.example`, `server/env-template.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT` and `MIDBOOK_EXECUTE_PREVIEW_RATE_WINDOW_MS` added; the template test now also checks rate-limit names built from a `prefix: "MIDBOOK_…"` literal (red before the names were added). |
