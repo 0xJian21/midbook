@@ -411,3 +411,5 @@ See `docs/prompts/prod-server.md` for the full prompt.
 | `server/api/explain-route.ts`, `server/api/audit-route.ts` | Claude Code | Framework-neutral explain and audit request handlers, extracted from the Vite plugins and shared with the production server. |
 | `server/api/audit-route.test.ts` | Claude Code | The audit handler tests, moved from `server/hcs/vite-plugin.test.ts` with import-path edits only. |
 | `server/vite-plugin.ts`, `server/hcs/vite-plugin.ts` | Claude Code | Reduced to thin Vite mounts of the shared route modules. |
+| `server/static.ts`, `server/prod-server.ts`, `server/prod.ts` | Claude Code | Production Node server: static `dist/` with SPA fallback, `/api/explain` and `/api/audit` through the shared route modules. `pnpm start` runs `server/prod.ts`. |
+| `server/prod.test.ts` | Claude Code | Real-HTTP tests of the production server with fake fetch, env and HCS client (no network). |
