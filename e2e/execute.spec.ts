@@ -32,9 +32,11 @@ async function approveSol(page: Page) {
   await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
 }
 
+// Polled: right after a viewport resize the layout may not have settled yet.
 async function noHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow).toBeLessThanOrEqual(0)
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+    .toBeLessThanOrEqual(0)
 }
 
 const executedRow = {
