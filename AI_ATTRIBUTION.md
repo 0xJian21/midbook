@@ -170,6 +170,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
 | docs/prompts/deploy-plan.md | Claude Code | Deploy-plan prompt, verbatim (docs/DEPLOY.md only; no deploy). |
+| docs/DEPLOY.md | Claude Code | Deploy plan for the Hostinger VPS (process manager, env names only, TLS, existing guards, bot single-instance, rollback). APIs are Vite dev middleware; a production API server is scoped as a follow-up and is not built in this PR. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
