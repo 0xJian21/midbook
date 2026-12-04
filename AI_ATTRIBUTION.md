@@ -509,3 +509,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `docs/prompts/final-feedback.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Task prompt for the feedback-loop fixes. |
+| `server/api/execute-route.ts`, `server/api/execute-route.test.ts`, `server/prod-server.ts`, `server/hcs/vite-plugin.ts`, `src/lib/executionPreview.ts`, `src/lib/executionPreview.test.ts`, `src/DraftCard.tsx`, `e2e/execute-preview.spec.ts`, `README.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Intent card previews the size at the live testnet mid via read-only `GET /api/execute-preview` (same sizing rule as execute), with a labelled demo-price fallback. |
