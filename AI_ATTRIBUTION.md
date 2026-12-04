@@ -93,6 +93,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/screenshots/m4-{approved,rejected,deny}-{1440,390}.png | Claude Code | M4: draft card screenshots at 1440 and 390px, taken by the Playwright spec. |
 | docs/screenshots/m4-allowed-{1440,390}.png | Claude Code | M4 follow-up: allowed (pre-approve) SOL demo card; m4-approved-* now come from the approved SOL demo card. |
 | docs/PLAN.md | Claude Code | M4 status line. |
+| server/telegram/api.ts, server/telegram/api.test.ts, server/telegram/fakeTelegram.ts | Claude Code | M5: Telegram Bot API client over an injected fetch (plain text, token only in the URL, errors stripped of the URL), its tests, and the in-memory fake Telegram used by the tests. |
+| tsconfig.node.json | Claude Code | M5: include `server/**/*.ts` so the Telegram files are typechecked. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
