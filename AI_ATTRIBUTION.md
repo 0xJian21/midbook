@@ -591,3 +591,10 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/prompts/tg-explain.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for Telegram Explain, recorded. |
 | `server/telegram/explain.ts`, `server/telegram/explain.test.ts`, `server/telegram/bot.ts`, `server/telegram/run.ts`, `server/telegram/status.ts`, `server/telegram/guards.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain <address> [UNDERLYING]`: the console's three-part explanation through the same `handleExplain` path (LLM with its reply guard only when a key is set, else rule-based); tests with mocked Telegram, portfolio loader and OpenRouter. |
 | `docs/PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/OPTION_C.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain` documented; M5 status and the #39 ranked list updated (Explain done, state-intent from a command still pending). |
+
+## Final docs (branch `final-docs`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-docs.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the final demo script, README and handover pass, summarised. |
+| `docs/DEMO_SCRIPT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #34: final timed recording script (about 2:30), pre-recording checklist, optional live testnet step 4b, "say this, not that" list; UI strings checked on `/app?demo=1` and `/slides`. |
