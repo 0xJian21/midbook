@@ -238,7 +238,8 @@ test("demo view: Demo data chip, populated series, no info API calls", async ({ 
 })
 
 test("a truncated fill history is stated, and fees paid in another token are flagged", async ({ page }) => {
-  const fills = Array.from({ length: 2000 }, (_, i) => ({ time: Date.parse("2026-12-20T10:00:00Z") + i * 1000, coin: "ETH", fee: "0.01", feeToken: i === 0 ? "HYPE" : "USDC" }))
+  // One fill per minute spans Dec 20 and Dec 21; the HYPE fill is the newest, inside the window that starts Dec 21.
+  const fills = Array.from({ length: 2000 }, (_, i) => ({ time: Date.parse("2026-12-20T10:00:00Z") + i * 60_000, coin: "ETH", fee: "0.01", feeToken: i === 1999 ? "HYPE" : "USDC" }))
   await mockInfo(page, defaults, { [ONE]: { ...perUser[ONE], userFills: fills } })
   await page.goto(`/app?address=${ONE}`)
   await expect(page.getByTestId("snapshot-notes")).toContainText("History starts Dec 21 (Hyperliquid returns the 2000 most recent fills)")
