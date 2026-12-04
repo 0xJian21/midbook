@@ -29,7 +29,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2 (later: badge tooltip test): Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
-| docs/PLAN.md | Claude Code | M1 status line; M2 status line. |
+| docs/PLAN.md | Claude Code | M1 status line; M2 status line; M6 status line and decisions. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 | src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
 | src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
@@ -42,6 +42,12 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844, including a visible “Demo data” label on the invented example. |
 | src/App.tsx | Claude Code | M12 part 1: placeholder landing replaced by an import of `src/Landing.tsx`. |
 | README.md, CLAUDE.md, docs/PLAN.md | Claude Code | M12 part 1: landing status and the placeholder wording. |
+| docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
+| src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
+| src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
+| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
+| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
+| src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
 | docs/SPEC.md | Claude Code | Model B docs update: security item 1 and permission tiers rewritten for per-move signed execution (decision by Jian). |
 | docs/PLAN.md | Claude Code | Model B docs update: M7 renamed to per-move signed execution; decision-log entry added. |
 | docs/prompts/docs-model-b.md | Claude Code | Verbatim prompt for the model-B docs update. |
@@ -123,6 +129,11 @@ See `docs/prompts/m2.md` for the full prompt.
 
 See `docs/prompts/m12-landing.md` for the full prompt.
 
+### M6 caps and allowlist policy (Claude Code)
+
+See `docs/prompts/m6.md` for the full prompt.
+
+Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
 ### Model B docs update (Claude Code)
 
 See `docs/prompts/docs-model-b.md` for the full prompt.
@@ -140,3 +151,5 @@ See `docs/prompts/m3b.md` for the full prompt.
 ### M3 formatter fix: one formatter path (Claude Code)
 
 See `docs/prompts/m3c.md` for the full prompt.
+
+Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet, Dec 4): attack `src/lib/policy/` (caps, venue/market/tool allowlists, fail-closed on bad state or config, freeze/reset, key/seed screen evasion, "No action taken" denies), smallest panel, one round. Two findings accepted and fixed with tests first: `evaluateOrder` denies with `invalid_data` instead of throwing when request fields can't be read (cc56598), and the key screen covers common English synonyms such as signing/wallet/agent key (58b6301). Non-English phrasing is out of scope for regex; the real defence is that no key is in the agent's reach (M7).
