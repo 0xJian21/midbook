@@ -114,7 +114,7 @@ describe("commands", () => {
     })
     await bot.handleUpdate(msg(`/status ${ADDRESS}`))
     expect(tg.of("sendMessage")[0].body.text).toBe("Couldn't read Hyperliquid, nothing changed.")
-    expect(logs).toEqual(["Hyperliquid read failed"])
+    expect(logs).toEqual(["Update received type=message", "Hyperliquid read failed"])
   })
 })
 
@@ -261,6 +261,14 @@ describe("alerts and drafts", () => {
     expect(tg.of("editMessageText")).toHaveLength(0)
   })
 
+  it("logs an accepted callback by type only, then Answered callback", async () => {
+    const { bot, draftFor, logs } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    logs.length = 0
+    await bot.handleUpdate(cb(draftFor("SOL hedge").reply_markup!.inline_keyboard[0][0].callback_data))
+    expect(logs).toEqual(["Update received type=callback_query", "Answered callback"])
+  })
+
   it("ignores callbacks from a non-owner chat or sender, with no reply", async () => {
     const { bot, draftFor, tg, events, logs } = alertSetup()
     await bot.pollOnce(ADDRESS)
@@ -362,7 +370,7 @@ describe("/status chunking", () => {
     const { tg, logs, bot } = setup()
     await bot.handleUpdate(msg("/status " + ADDRESS))
     expect(tg.of("sendMessage")).toHaveLength(1)
-    expect(logs).toEqual(["Answered /status"])
+    expect(logs).toEqual(["Update received type=message", "Answered /status"])
   })
 })
 

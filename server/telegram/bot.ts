@@ -111,15 +111,19 @@ export function createBot(deps: BotDeps) {
     return api.answerCallbackQuery(q.id, verb)
   }
 
+  // Accepted-update log lines carry the type only (no chat id, no text); their timestamps measure latency.
   async function handleUpdate(update: Update): Promise<void> {
     const m = update.message
     if (m && fromOwner(m.chat.id, m.from?.id)) {
+      log("Update received type=message")
       await onMessage(m.chat.id, m.text ?? "")
       return
     }
     const q = update.callback_query
     if (q && fromOwner(q.message?.chat.id, q.from.id)) {
+      log("Update received type=callback_query")
       await onCallback(q)
+      log("Answered callback")
       return
     }
     logIgnored(update)

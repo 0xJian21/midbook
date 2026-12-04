@@ -206,3 +206,5 @@ Follow-up (Dec 4): `sendMessage` returns the Telegram `message_id` so `run.ts` c
 Follow-up (Dec 4): persisted getUpdates offset (`server/telegram/offset.ts` and tests). Author: Claude Code. Prompt: `docs/prompts/m5-bot-reliability.md`, which is also recorded here as the prompt for all of the bot-reliability follow-up.
 
 Follow-up (Dec 4): single-instance pid lock for the poller (`server/telegram/lock.ts` and tests). Author: Claude Code.
+
+Follow-up (Dec 4): `deleteWebhook`/`hasWebhook` in the Telegram API client and fake, and type-only log lines for accepted updates and answered callbacks in `bot.ts`, with tests. Author: Claude Code.

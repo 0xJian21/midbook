@@ -56,4 +56,25 @@ describe("createTelegramApi", () => {
     const err = await wrong.sendMessage(1, "x").catch((e: Error) => e)
     expect((err as Error).message).toBe("Telegram sendMessage returned HTTP 401")
   })
+
+  it("a 409 from getUpdates surfaces as HTTP 409 without the URL or token", async () => {
+    const conflict: typeof fetch = async () => new Response("{}", { status: 409 })
+    const err = await createTelegramApi(TOKEN, conflict).getUpdates(0, 25).catch((e: Error) => e)
+    expect((err as Error).message).toBe("Telegram getUpdates returned HTTP 409")
+  })
+
+  it("deleteWebhook posts to deleteWebhook; hasWebhook reports a set webhook without exposing its URL", async () => {
+    const tg = createFakeTelegram(TOKEN, { webhookUrl: "https://example.com/hook-secret" })
+    const api = createTelegramApi(TOKEN, tg.fetch)
+    expect(await api.hasWebhook()).toBe(true)
+    await api.deleteWebhook()
+    expect(tg.of("deleteWebhook")).toHaveLength(1)
+    expect(await api.hasWebhook()).toBe(false)
+  })
+
+  it("deleteWebhook errors are stripped of the URL like every other method", async () => {
+    const leaky = new Error(`fetch failed: https://api.telegram.org/bot${TOKEN}/deleteWebhook`)
+    const err = await createTelegramApi(TOKEN, createFakeTelegram(TOKEN, { failWith: leaky }).fetch).deleteWebhook().catch((e: Error) => e)
+    expect((err as Error).message).toBe("Telegram deleteWebhook request failed")
+  })
 })

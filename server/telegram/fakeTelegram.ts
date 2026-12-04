@@ -4,10 +4,11 @@ import type { Update } from "./api.ts"
 
 export type Call = { method: string; url: string; body: Record<string, any> }
 
-export function createFakeTelegram(token: string, opts: { failWith?: Error } = {}) {
+export function createFakeTelegram(token: string, opts: { failWith?: Error; webhookUrl?: string } = {}) {
   const calls: Call[] = []
   let queue: Update[] = []
   let nextMessageId = 100
+  let webhookUrl = opts.webhookUrl ?? ""
 
   const fetchImpl: typeof fetch = async (input, init) => {
     if (opts.failWith) throw opts.failWith
@@ -20,6 +21,10 @@ export function createFakeTelegram(token: string, opts: { failWith?: Error } = {
     if (match[2] === "getUpdates") {
       result = queue.filter((u) => u.update_id >= body.offset)
       queue = queue.filter((u) => u.update_id >= body.offset)
+    } else if (match[2] === "getWebhookInfo") {
+      result = { url: webhookUrl, pending_update_count: 0 }
+    } else if (match[2] === "deleteWebhook") {
+      webhookUrl = ""
     } else if (match[2] === "sendMessage") {
       result = { message_id: nextMessageId++ }
     }

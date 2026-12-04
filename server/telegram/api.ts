@@ -23,6 +23,10 @@ export type TelegramApi = {
   sendMessage(chatId: number, text: string, keyboard?: InlineKeyboard): Promise<number>
   editMessageText(chatId: number, messageId: number, text: string): Promise<void>
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>
+  // True if a webhook is set. The webhook URL itself never leaves this module.
+  hasWebhook(): Promise<boolean>
+  // Long polling and a webhook are exclusive: a set webhook makes getUpdates fail with HTTP 409.
+  deleteWebhook(): Promise<void>
 }
 
 export const TELEGRAM_BASE_URL = "https://api.telegram.org"
@@ -69,6 +73,10 @@ export function createTelegramApi(
     },
     answerCallbackQuery: async (callbackQueryId, text) => {
       await call("answerCallbackQuery", { callback_query_id: callbackQueryId, ...(text && { text }) }, SHORT)
+    },
+    hasWebhook: async () => Boolean((await call<{ url?: string }>("getWebhookInfo", {}, SHORT)).url),
+    deleteWebhook: async () => {
+      await call("deleteWebhook", {}, SHORT)
     },
   }
 }
