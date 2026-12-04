@@ -28,10 +28,13 @@ export async function runPollLoop(deps: PollLoopDeps): Promise<void> {
   const { api, handleUpdate, loadOffset, saveOffset, log, sleep, signal } = deps
   await clearWebhook(deps)
 
-  // Next offset to ask for. Moves as soon as updates are accepted; the file moves after each is handled.
+  // Only the last fully handled update is confirmed to Telegram. Confirming earlier can skip
+  // a batch if we crash mid-handle. We still long-poll while a batch is in flight: same
+  // offset, with in-flight ids ignored, so a slow /status does not stall new messages.
   let offset = loadOffset()
-  // At most one batch is handled at a time, and at most one more waits behind it.
-  let inFlight: Promise<void> = Promise.resolve()
+  const inFlightIds = new Set<number>()
+  let queued: Update[] = []
+  let handling: Promise<void> | null = null
   let backoffMs = 1000
 
   async function handleBatch(updates: Update[]) {
@@ -41,13 +44,24 @@ export async function runPollLoop(deps: PollLoopDeps): Promise<void> {
       } catch {
         log("Update handler failed")
       }
-      // Persisted even after a handler failure, so a poison update is not replayed on every restart.
       try {
         saveOffset(update.update_id + 1)
+        offset = Math.max(offset, update.update_id + 1)
       } catch {
         log("Offset save failed")
       }
+      inFlightIds.delete(update.update_id)
     }
+  }
+
+  function startHandle() {
+    if (handling || queued.length === 0) return
+    const batch = queued
+    queued = []
+    handling = handleBatch(batch).finally(() => {
+      handling = null
+      startHandle()
+    })
   }
 
   while (!signal?.aborted) {
@@ -61,11 +75,21 @@ export async function runPollLoop(deps: PollLoopDeps): Promise<void> {
       continue
     }
     backoffMs = 1000
-    if (updates.length === 0) continue
-    // A slow /status holds only its own batch. Waiting here (not before the poll) bounds the queue.
-    await inFlight
-    offset = Math.max(offset, ...updates.map((u) => u.update_id + 1))
-    inFlight = handleBatch(updates)
+    const fresh = updates.filter((u) => !inFlightIds.has(u.update_id))
+    if (fresh.length === 0) continue
+    for (const u of fresh) inFlightIds.add(u.update_id)
+    if (!handling) {
+      queued.push(...fresh)
+      startHandle()
+    } else if (queued.length === 0) {
+      queued.push(...fresh)
+    } else {
+      // One batch running and one waiting: await to bound the queue, then enqueue.
+      queued.push(...fresh)
+      await handling
+    }
   }
-  await inFlight
+  // Drain the current batch and anything already queued behind it.
+  startHandle()
+  while (handling) await handling
 }

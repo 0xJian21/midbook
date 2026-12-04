@@ -44,36 +44,44 @@ describe("runPollLoop", () => {
   it("starts from the persisted offset, advances it, and persists after each handled update", async () => {
     const s = setup([[upd(10), upd(11)], []], { loadOffset: () => 10 })
     await runPollLoop(s.deps)
-    expect(s.offsets).toEqual([10, 12])
+    expect(s.offsets[0]).toBe(10)
     expect(s.handled).toEqual([10, 11])
     expect(s.saved).toEqual([11, 12])
   })
 
-  it("does not persist an update before its handler has finished", async () => {
+  it("does not persist an update, or confirm it to Telegram, before its handler has finished", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const s = setup([[upd(5)], []], { handleUpdate: () => gate })
     const done = runPollLoop(s.deps)
     await tick()
-    expect(s.offsets).toEqual([0, 6])
+    // Still polling with offset 0: confirming 6 now would drop update 5 if we crashed.
+    expect(s.offsets.every((o) => o === 0)).toBe(true)
     expect(s.saved).toEqual([])
     release()
     await done
     expect(s.saved).toEqual([6])
   })
 
-  it("a slow handler does not hold up the next long poll", async () => {
+  it("a slow handler does not hold up the next long poll, and does not confirm early", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    const s = setup([[upd(1)], [], [upd(2)]], { handleUpdate: (u) => (u.update_id === 1 ? gate : Promise.resolve()) })
-    s.handled.length = 0
+    const handled: number[] = []
+    const s = setup([[upd(1)], [], [upd(2)]], {
+      handleUpdate: async (u) => {
+        handled.push(u.update_id)
+        if (u.update_id === 1) await gate
+      },
+    })
     const done = runPollLoop(s.deps)
     await tick()
-    // Two polls happened while update 1 is still being handled; update 2 arrived and waits its turn.
-    expect(s.offsets).toEqual([0, 2, 2])
+    // Further polls happened while update 1 is still being handled, still at offset 0.
+    expect(s.offsets.length).toBeGreaterThanOrEqual(2)
+    expect(s.offsets.every((o) => o === 0)).toBe(true)
     expect(s.saved).toEqual([])
     release()
     await done
+    expect(handled).toEqual([1, 2])
     expect(s.saved).toEqual([2, 3])
   })
 
@@ -106,7 +114,7 @@ describe("runPollLoop", () => {
     })
     await runPollLoop(s.deps)
     expect(s.logs).toContain("Offset save failed")
-    expect(s.offsets).toEqual([0, 2])
+    expect(s.offsets).toEqual([0, 0])
   })
 })
 
