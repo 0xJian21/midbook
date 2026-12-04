@@ -166,4 +166,44 @@ describe("makeTelegramAuditOnEvent", () => {
     expect(submit.mock.calls[0][0]).toBe("0.0.123")
     expect(logs).toEqual(["Audit posted kind=drafted"])
   })
+
+  it("a missing or garbled config file is treated as not configured, not a crash", () => {
+    const logs: string[] = []
+    const throwing = () => {
+      throw Object.assign(new Error("ENOENT: no such file or directory, open hcs.config.json"), { code: "ENOENT" })
+    }
+    const hooks = makeTelegramAuditOnEvent({}, (l) => logs.push(l), { client: { submitMessage: vi.fn() }, configTopicId: throwing })
+    expect(logs).toEqual(["Audit not configured"])
+    expect(typeof hooks.onEvent).toBe("function")
+    logs.length = 0
+    const garbled = () => { throw new SyntaxError("Expected property name or '}' in JSON") }
+    makeTelegramAuditOnEvent({}, (l) => logs.push(l), { client: { submitMessage: vi.fn() }, configTopicId: garbled })
+    expect(logs).toEqual(["Audit not configured"])
+  })
+})
+
+describe("Telegram audit hook follow-ups", () => {
+  it("a live poll and a demo alert in the same millisecond keep live and demo scopes", async () => {
+    const { bot, posted, seen } = setup()
+    await bot.pollOnce(ADDRESS)
+    await bot.sendDemoAlert()
+    await flush()
+    const scopes = posted.mock.calls.map((c) => c[0]).filter((e) => e.type === "draft_event").map((e) => [e.kind, e.scope, e.eventId])
+    expect(scopes.some((s) => s[1] === "live")).toBe(true)
+    expect(scopes.some((s) => s[1] === "demo")).toBe(true)
+    const demo = seen.filter((s) => s.scope === "demo")
+    const live = seen.filter((s) => s.scope === "live")
+    expect(demo.length).toBeGreaterThan(0)
+    expect(live.length).toBeGreaterThan(0)
+    // Same clock, so draft ids may match; scope must still be distinct.
+    expect(demo.every((s) => s.scope === "demo")).toBe(true)
+    expect(live.every((s) => s.scope === "live")).toBe(true)
+  })
+
+  it("a hook that cannot map the event does not throw to the caller", async () => {
+    const logs: string[] = []
+    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "not_configured" }) }, "live", (l) => logs.push(l))
+    await expect(hook({ type: "drafted", draft: { decision: null } as never })).resolves.toBeUndefined()
+    expect(logs).toEqual(["Audit post failed error=post_threw"])
+  })
 })

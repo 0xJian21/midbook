@@ -4,7 +4,7 @@
 import type { OnDraftEvent } from "../../src/lib/draft.ts"
 import { toDraftAuditEvent } from "../../src/lib/audit/draftEvents.ts"
 import type { HcsClient } from "../../src/lib/audit/client.ts"
-import { HcsConfigError, readConfigTopicId, resolveTopicId } from "../hcs/config.ts"
+import { readConfigTopicId, resolveTopicId } from "../hcs/config.ts"
 import { createSdkClient } from "../hcs/sdk-client.ts"
 import { createAuditService, type AuditService } from "../hcs/service.ts"
 
@@ -14,12 +14,16 @@ type Env = Record<string, string | undefined>
 // Returns the post promise so a test can await it; the bot ignores it.
 export function createAuditHook(service: AuditService, scope: "demo" | "live", log: (line: string) => void): OnDraftEvent {
   return async (e) => {
-    const event = toDraftAuditEvent(e, scope)
     try {
-      const r = await service.post(event)
-      log(r.ok ? `Audit posted kind=${event.kind}` : `Audit post failed kind=${event.kind} error=${r.error}`)
+      const event = toDraftAuditEvent(e, scope)
+      try {
+        const r = await service.post(event)
+        log(r.ok ? `Audit posted kind=${event.kind}` : `Audit post failed kind=${event.kind} error=${r.error}`)
+      } catch {
+        log(`Audit post failed kind=${event.kind} error=post_threw`)
+      }
     } catch {
-      log(`Audit post failed kind=${event.kind} error=post_threw`)
+      log("Audit post failed error=post_threw")
     }
   }
 }
@@ -34,8 +38,9 @@ export function makeTelegramAuditOnEvent(
   let topicId: string | null = null
   try {
     topicId = resolveTopicId(env, (deps.configTopicId ?? readConfigTopicId)())
-  } catch (e) {
-    if (!(e instanceof HcsConfigError)) throw e
+  } catch {
+    // Missing or garbled hcs.config.json, or a malformed topic id: the bot must still start.
+    topicId = null
   }
   if (topicId === null) log("Audit not configured")
   const service = createAuditService({

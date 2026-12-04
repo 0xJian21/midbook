@@ -44,8 +44,11 @@ function parseOwner(raw: string): number | null {
 
 export function createBot(deps: BotDeps) {
   const { api, loadPortfolio, now, log } = deps
+  // Keyed by the short callback id, not draft.id, so a live and demo draft in the same millisecond
+  // cannot steal each other's scope.
   const demoIds = new Set<string>()
-  const onEvent: OnDraftEvent = (e) => (demoIds.has(e.draft.id) ? deps.onDemoEvent : deps.onEvent)?.(e)
+  const onEventFor = (callbackId: string): OnDraftEvent => (e) =>
+    (demoIds.has(callbackId) ? deps.onDemoEvent : deps.onEvent)?.(e)
   const owner = parseOwner(deps.ownerChatId)
   const waitingLogged = new Set<number>()
   const drafts = new Map<string, Draft>()
@@ -98,7 +101,7 @@ export function createBot(deps: BotDeps) {
     const draft = id === undefined ? undefined : drafts.get(id)
     if (!draft) return api.answerCallbackQuery(q.id, "Draft expired")
 
-    const next = decideAndEmit(draft, action === "a" ? "approved" : "rejected", now(), onEvent)
+    const next = decideAndEmit(draft, action === "a" ? "approved" : "rejected", now(), onEventFor(id!))
     if (next === draft) {
       return api.answerCallbackQuery(q.id, draft.status === "drafted" ? "Not allowed" : `Already ${draft.status}`)
     }
@@ -139,8 +142,12 @@ export function createBot(deps: BotDeps) {
     const id = `${now().toString(36)}${(seq++).toString(36)}`
     const stored = draft
     drafts.set(id, stored)
-    if (demo) demoIds.add(stored.id)
-    if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
+    if (demo) demoIds.add(id)
+    if (drafts.size > MAX_DRAFTS) {
+      const evicted = drafts.keys().next().value!
+      drafts.delete(evicted)
+      demoIds.delete(evicted)
+    }
     // A denied draft can only be dismissed, never approved.
     const buttons = stored.decision.kind === "allow"
       ? [{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]
@@ -153,10 +160,10 @@ export function createBot(deps: BotDeps) {
     } catch (e) {
       // Never delivered: no buttons exist, so the draft must not linger or reach the audit log.
       drafts.delete(id)
-      demoIds.delete(stored.id)
+      demoIds.delete(id)
       throw e
     }
-    onEvent?.({ type: "drafted", draft: stored })
+    onEventFor(id)?.({ type: "drafted", draft: stored })
     return messageId
   }
 
