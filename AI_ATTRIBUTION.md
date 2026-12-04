@@ -598,3 +598,15 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `docs/PLAN.md`, `docs/SPEC.md`, `docs/KEYS.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #36: stale status lines corrected against merged PRs and code (M5 live Telegram run, M7 live proof, HCS topic live, prod routes, M12 keys note and `/slides`; SPEC x402 and HCS wording; KEYS standing-key wording). |
 | `.env.example`, `deploy/midbook.env.example`, `server/env-template.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT` and `MIDBOOK_EXECUTE_PREVIEW_RATE_WINDOW_MS` added; the template test now also checks rate-limit names built from a `prefix: "MIDBOOK_…"` literal (red before the names were added). |
+
+## Backfilled rows
+
+Tracked files that had no row by path in this file, found by the submission audit (`git ls-files` against this file, backfilled on Dec 5). Every commit is by 0xJian21. The M5 Telegram follow-up notes above say Claude Code wrote the three test files ("and tests"); who wrote the two prompts is not recorded.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/tg-dedupe.md` | Prompt writer not recorded; author per commit history (0xJian21) | Prompt given to Claude Code for the Telegram dedupe fix (c13c673 "Record Telegram dedupe prompt"). Backfilled on Dec 5. |
+| `docs/prompts/tg-audit-interrogate.md` | Prompt writer not recorded; author per commit history (0xJian21) | `/pstack:interrogate` prompt given to Claude Code for the Telegram audit hook (2ddac82 "Record Telegram audit interrogate prompt"). Backfilled on Dec 5. |
+| `server/telegram/offset.test.ts` | Claude Code, author per commit history | Persisted getUpdates offset tests (196f3d7 "Persist the Telegram getUpdates offset atomically"); covered above only as "and tests". Backfilled on Dec 5. |
+| `server/telegram/lock.test.ts` | Claude Code, author per commit history | Poller lock tests (2f4ca1a "Add a single-instance lock file for the Telegram poller", 0368bc9 "Hold the Telegram poller lock in the Node process"). Backfilled on Dec 5. |
+| `server/telegram/pollLoop.test.ts` | Claude Code, author per commit history | Poll loop tests (23eb5eb, 311cc26, 7100ade "Dedupe Telegram updates by update_id"). Backfilled on Dec 5. |
