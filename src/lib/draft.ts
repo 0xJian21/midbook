@@ -109,10 +109,10 @@ export function ruleLine(decision: Decision, config: PolicyConfig = DEFAULT_POLI
   if (decision.kind === "deny") {
     // M4 display text. decision.message stays M6's verdict; the card never promises an approval path.
     if (decision.reason === "over_order_cap") {
-      return `Over the per-order cap of ${formatUsd(config.maxOrderUsd)}, so Midbook won't draft this for approval.`
+      return `Over the per-order cap of ${formatUsd(config.maxOrderUsd)}, so Midbook won't put this intent up for approval.`
     }
     if (decision.reason === "over_day_cap") {
-      return `Over the per-day cap of ${formatUsd(config.maxDayUsd)}, so Midbook won't draft this for approval.`
+      return `Over the per-day cap of ${formatUsd(config.maxDayUsd)}, so Midbook won't put this intent up for approval.`
     }
     return decision.message.replace(` ${M6_APPROVAL}`, "")
   }

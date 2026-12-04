@@ -33,7 +33,7 @@ const problems = [
 const steps = [
   { icon: Eye, title: "Read", text: "Public Hyperliquid data, grouped into hedges." },
   { icon: MessageSquareText, title: "Explain", text: "Plain words on what is off and why it matters." },
-  { icon: PenLine, title: "Draft", text: "A proposed fix with size, market and expected drift." },
+  { icon: PenLine, title: "Intent", text: "A proposed fix, stated as an intent, with size, market and expected drift. Midbook checks it against your caps." },
   { icon: Hand, title: "Approve", text: "You approve or reject. Nothing is sent without you." },
 ]
 
@@ -89,7 +89,7 @@ export default function Landing() {
           </p>
           <p className="max-w-xl text-muted-foreground">
             Midbook watches your Hyperliquid basis hedges (spot long, perp
-            short) and tells you when one is breaking. It drafts the fix. You
+            short) and tells you when one is breaking. It states the fix as an intent. You
             approve it.
           </p>
           <Button
@@ -163,7 +163,7 @@ export default function Landing() {
         </section>
 
         <section data-testid="flow" className="space-y-4">
-          <h2 className="text-xl font-semibold">Read, explain, draft, approve</h2>
+          <h2 className="text-xl font-semibold">Read, explain, state intent, approve</h2>
           <ol className="grid gap-3 sm:grid-cols-4">
             {steps.map((s, i) => (
               <li key={s.title} className="rounded-lg border bg-card p-4">
@@ -181,7 +181,7 @@ export default function Landing() {
           <h2 className="text-xl font-semibold">Security</h2>
           <p className="max-w-2xl text-muted-foreground">
             Today Midbook is read-only and holds no keys. When trading lands,
-            you approve each move: Midbook drafts it, you check it, and it
+            you approve each move: Midbook states the intent, you check it, and it
             runs with a one-time, trade-only key that can't withdraw to
             another address; Midbook uses it for that one move and never
             stores it. There's no standing trade key.

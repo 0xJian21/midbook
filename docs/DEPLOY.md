@@ -80,7 +80,7 @@ A second unit, `midbook-api.service`, with the same user, `EnvironmentFile=` and
   - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
   - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
 - **`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` must be set on any public deploy.** It is a comma-separated list of exact origins with no trailing slash (for example `https://your-site.example`). Empty means `localhost` and `127.0.0.1` only (any port), so public traffic gets 403.
-- **`TELEGRAM_DEMO_ALERT` must not be `1` on a standing production process.** `1` sends a demo draft to the owner on every start, so every restart would re-send it. Leave it unset.
+- **`TELEGRAM_DEMO_ALERT` must not be `1` on a standing production process.** `1` sends a demo intent to the owner on every start, so every restart would re-send it. Leave it unset.
 - `TELEGRAM_OWNER_CHAT_ID` empty means the bot ignores everyone and logs each chat id it sees. That is the way to find your id on first run, then set it and restart.
 - `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` are needed only to post audit messages, and Hedera is testnet only: the only transactions are one topic create and audit messages, never HBAR transfers. The bot does not need them. Do not put them in the bot's environment if you split the env files (recommended once the API server exists: one file per service, each with only the names it uses).
 - `MIDBOOK_AUDIT_OFFLINE=1` makes the audit API never touch the network (GET returns an empty mirror, POST returns 503).

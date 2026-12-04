@@ -103,3 +103,42 @@ test("page load makes no request to Hedera, HashScan or Hashgraph hosts", async 
   await expect(page.getByTestId("audit-event-12")).toBeVisible()
   expect(hosts.filter((h) => /hedera|hashscan|hashgraph/i.test(h))).toEqual([])
 })
+
+test("old on-chain event codes (draft_event, drafted, approved, rejected) render as human labels", async ({ page }) => {
+  const stored = (seq: number, kind: string, decision: string, reason: string) => ({
+    sequenceNumber: seq,
+    consensusTimestamp: `17649287${seq}.000000001`,
+    envelope: {
+      v: 1,
+      ts: "2026-12-05T09:58:00.000Z",
+      event: {
+        type: "draft_event",
+        eventId: `SOL-1764928500000:${kind}`,
+        kind,
+        underlying: "SOL",
+        market: "SOL",
+        side: "sell",
+        notionalUsd: 300,
+        decision,
+        reason,
+        scope: "live",
+      },
+    },
+  })
+  await mockAudit(page, {
+    configured: true,
+    network: "testnet",
+    topicId: "0.0.7654321",
+    events: [
+      stored(24, "rejected", "allow", "within_caps"),
+      stored(23, "approved", "allow", "within_caps"),
+      stored(22, "drafted", "allow", "within_caps"),
+    ],
+  })
+  await page.goto("/app")
+  const panel = page.getByRole("region", { name: "Audit log" })
+  await expect(panel.getByTestId("audit-event-22").getByText("Intent stated", { exact: true })).toBeVisible()
+  await expect(panel.getByTestId("audit-event-23").getByText("Approved", { exact: true })).toBeVisible()
+  await expect(panel.getByTestId("audit-event-24").getByText("Rejected", { exact: true })).toBeVisible()
+  expect(await panel.innerText()).not.toMatch(/Drafted|draft_event|drafted/)
+})
