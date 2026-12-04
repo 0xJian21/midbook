@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router"
-import { House, LayoutDashboard, X } from "lucide-react"
+import { House, LayoutDashboard, Presentation, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -238,6 +238,13 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
           >
             <House aria-hidden="true" className="size-4" />
             Overview
+          </Link>
+          <Link
+            to="/slides"
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground outline-none hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Presentation aria-hidden="true" className="size-4" />
+            Slides
           </Link>
         </nav>
       </aside>
