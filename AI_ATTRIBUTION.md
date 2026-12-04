@@ -179,3 +179,7 @@ See `docs/prompts/m1c-layout.md` for the full prompt.
 | src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c review fix: a fill outside the (clamped) window no longer raises the "fees in another token not counted" note; test written first. |
 | docs/prompts/m1c-review.md | Claude Code | M1c fresh-session code review prompt (saved verbatim, lightly reformatted). |
 | e2e/snapshot.spec.ts | Claude Code | M1c review: the other-token fee fill now sits inside the clamped window, matching the corrected note rule. |
+
+### M1c follow-up: funding windows, Iris must-fixes, Atlas live-check (Claude Code)
+
+See `docs/prompts/m1c-followup.md` for the full prompt.
