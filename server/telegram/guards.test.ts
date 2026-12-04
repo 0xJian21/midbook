@@ -45,10 +45,12 @@ describe("source guards", () => {
 
   it("the bot only imports the pure src/lib modules plus its own files", () => {
     const allowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|hedge|format|demo|hyperliquid|policy\/(config|policy))\.ts$)/
+    const auditAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|audit\/(draftEvents|client))\.ts$|\.\.\/hcs\/(config|sdk-client|service)\.ts$)/
     for (const p of bot) {
       for (const m of read(p).matchAll(/from\s+["']([^"']+)["']/g)) {
         const spec = m[1]
-        if (spec.startsWith(".")) expect(spec, `${p}`).toMatch(allowed)
+        // auditHook.ts alone may reach the audit mapper and the server-side HCS service (no keys here).
+        if (spec.startsWith(".")) expect(spec, `${p}`).toMatch(p.endsWith("auditHook.ts") ? auditAllowed : allowed)
       }
     }
   })

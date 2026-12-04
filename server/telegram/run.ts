@@ -2,6 +2,7 @@
 // The only file here without unit tests; everything it wires up is tested. One poller at a time (lock held by this process).
 import { ADDRESS_RE, fetchPortfolio } from "../../src/lib/hyperliquid.ts"
 import { createTelegramApi } from "./api.ts"
+import { makeTelegramAuditOnEvent } from "./auditHook.ts"
 import { createBot } from "./bot.ts"
 import { acquireLock, defaultLockFile } from "./lock.ts"
 import { DEFAULT_OFFSET_FILE, loadOffset, saveOffset } from "./offset.ts"
@@ -35,12 +36,14 @@ if (valid.length < watched.length) log(`Skipping ${watched.length - valid.length
 
 const pollSeconds = Math.max(15, Number(process.env.TELEGRAM_POLL_SECONDS) || 60)
 const api = createTelegramApi(token, fetch)
+const audit = makeTelegramAuditOnEvent(process.env, log)
 const bot = createBot({
   ownerChatId: process.env.TELEGRAM_OWNER_CHAT_ID ?? "",
   api,
   loadPortfolio: (address) => fetchPortfolio(address, AbortSignal.timeout(15_000)),
   now: Date.now,
   log,
+  ...audit,
 })
 
 // One-shot test hook, default off: only the exact value "1" sends a demo draft.
