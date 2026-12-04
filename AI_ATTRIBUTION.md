@@ -557,3 +557,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `README.md`, `docs/DEPLOY.md`, `docs/PLAN.md`, `docs/SPEC.md` | Claude Code (Opus) | Docs for random intent ids and token renewal; PLAN M7 open-finding line replaced; the remaining accepted limit stated. |
 | `server/static.test.ts` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Regression test: the static handler must not leave an unhandled realpath rejection when dist is gone. |
 | `docs/OPTION_C.md`, `docs/prompts/option-c-note.md` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Option C design note (testnet, per-intent one-time key), the ranked list of other pending features from #39, and the prompt, summarised. |
+| `docs/prompts/tg-explain.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for Telegram Explain, recorded. |
