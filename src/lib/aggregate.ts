@@ -60,11 +60,11 @@ function mergePositions(legs: PerpPosition[]): PerpPosition {
   const weights = legs.map((l) => Math.abs(Number(l.szi)))
   const totalWeight = weights.reduce((a, b) => a + b, 0)
   const entries = legs.map((l) => l.entryPx)
+  const sameSide = legs.every((l) => Number(l.szi) > 0) || legs.every((l) => Number(l.szi) < 0)
   const entryPx =
-    entries.every((e) => e !== null && isDecimal(e)) && totalWeight > 0
+    sameSide && entries.every((e) => e !== null && isDecimal(e)) && totalWeight > 0
       ? String(entries.reduce((s, e, i) => s + Number(e) * weights[i], 0) / totalWeight)
       : null
-  const sameLiq = legs.every((l) => l.liquidationPx !== null && l.liquidationPx === first.liquidationPx)
   const sameLev = legs.every(
     (l) => l.leverage !== null && first.leverage !== null && l.leverage.type === first.leverage.type && l.leverage.value === first.leverage.value,
   )
@@ -76,7 +76,8 @@ function mergePositions(legs: PerpPosition[]): PerpPosition {
     positionValue: sumDecimals(legs.map((l) => l.positionValue))!,
     unrealizedPnl: sumDecimals(legs.map((l) => l.unrealizedPnl))!,
     leverage: sameLev ? first.leverage : null,
-    liquidationPx: sameLiq ? first.liquidationPx : null,
+    // Each leg liquidates on its own account's margin; a combined price would be invented.
+    liquidationPx: null,
     ...(funding === null ? {} : { cumFunding: { sinceOpen: funding } }),
   }
 }

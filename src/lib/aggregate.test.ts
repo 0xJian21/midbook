@@ -155,11 +155,13 @@ describe("aggregatePortfolios positions", () => {
     expect(two({ entryPx: "100" }, { entryPx: null })[0].entryPx).toBeNull()
   })
 
-  it("liquidation price is kept only when all legs share it", () => {
-    expect(two({ liquidationPx: "200" }, { liquidationPx: "200" })[0].liquidationPx).toBe("200")
+  it("entry is null when legs have opposite sides (a net entry would be invented)", () => {
+    expect(two({ szi: "1", entryPx: "100" }, { szi: "-3", entryPx: "200" })[0].entryPx).toBeNull()
+  })
+
+  it("liquidation price is null on a merged position, even if legs happen to share it", () => {
+    expect(two({ liquidationPx: "200" }, { liquidationPx: "200" })[0].liquidationPx).toBeNull()
     expect(two({ liquidationPx: "200" }, { liquidationPx: "300" })[0].liquidationPx).toBeNull()
-    expect(two({ liquidationPx: "200" }, { liquidationPx: null })[0].liquidationPx).toBeNull()
-    expect(two({ liquidationPx: null }, { liquidationPx: null })[0].liquidationPx).toBeNull()
   })
 
   it("leverage is kept only when type and value match", () => {
