@@ -23,7 +23,6 @@ for (const s of SIZES) {
     await expect(page.getByTestId("draft-summary-SOL")).toContainText("Sell 2.31 SOL perp")
     expect(urls.length).toBeGreaterThan(0)
     expect(new URL(urls[0]).searchParams.get("side")).toBe("sell")
-    await page.screenshot({ path: `/workspace/midbook-final-shots/feedback-live-${s.name}.png`, fullPage: true })
   })
 }
 
@@ -33,5 +32,4 @@ test("intent card falls back to the labelled demo price when the live price is u
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-price-SOL")).toContainText("Size at the demo price,")
   await expect(page.getByTestId("draft-price-SOL")).toContainText("The live testnet price is unavailable.")
-  await page.screenshot({ path: "/workspace/midbook-final-shots/feedback-demo-1440.png", fullPage: true })
 })
