@@ -124,6 +124,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/audit-events.spec.ts, e2e/fixtures/mock-audit.ts, docs/screenshots/m4-deny-{1440,390}.png | Claude Code | M8 wire: Playwright spec for posted draft events (counts requests, checks bodies, reload posts nothing) with a stateful `page.route` mock; deny card screenshots retaken after the footer change. |
 | docs/PLAN.md, README.md | Claude Code | M8 wire: draft-event posting, dedupe, per-process cap and dev-only POST described. |
 | docs/prompts/m8-wire.md | Claude Code | M8 wire prompt, verbatim. |
+| docs/prompts/m8-wire-int-fixes.md | Claude Code | M8 wire interrogate-fix and panel display prompt, verbatim. |
 | server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.

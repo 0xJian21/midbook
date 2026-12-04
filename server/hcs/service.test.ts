@@ -92,6 +92,15 @@ describe("post", () => {
     expect(await svc.post(event)).toEqual({ ok: false, error: "post_cap_reached" })
     expect(client.submitMessage).toHaveBeenCalledTimes(2)
   })
+
+  it("counts submit attempts toward the cap, failed ones included", async () => {
+    const submitMessage = vi.fn().mockRejectedValue(new Error("boom"))
+    const svc = make({ client: { submitMessage }, maxPosts: 2 })
+    expect(await svc.post(event)).toEqual({ ok: false, error: "hcs_submit_failed" })
+    expect(await svc.post(event)).toEqual({ ok: false, error: "hcs_submit_failed" })
+    expect(await svc.post(event)).toEqual({ ok: false, error: "post_cap_reached" })
+    expect(submitMessage).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe("draft_event dedupe", () => {

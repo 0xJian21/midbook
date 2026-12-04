@@ -29,7 +29,9 @@ export type AuditService = {
   post(event: AuditEvent): Promise<PostResult>
 }
 
-// A per-process convenience against runaway loops, not a fee guard: it resets on restart.
+// A per-process convenience against runaway loops, not a fee guard: it resets on restart. The cap
+// counts submit attempts, failed ones included: the client never auto-retries, so a failing loop
+// is exactly what it should stop.
 const DEFAULT_MAX_POSTS = 25
 
 export function createAuditService(deps: {
