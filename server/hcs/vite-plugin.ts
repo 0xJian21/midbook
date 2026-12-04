@@ -4,7 +4,9 @@ import { HcsConfigError, readConfigTopicId, resolveTopicId } from "./config.ts"
 import { createSdkClient } from "./sdk-client.ts"
 import { createAuditService, type AuditService, type PostError } from "./service.ts"
 
-type Reply = { status: number; json: unknown }
+// `close` asks the transport to send `Connection: close` and drop the request, because an unread
+// body may still be on the wire.
+type Reply = { status: number; json: unknown; close?: true }
 
 export const MAX_BODY_BYTES = 4096
 
@@ -18,12 +20,14 @@ const POST_STATUS: Record<PostError, number> = {
 
 export type AuditRequest = {
   method: string
-  headers?: { host?: string; origin?: string; "content-type"?: string }
-  // Raw body text. null means the body was over MAX_BODY_BYTES.
-  body?: string | null
+  headers?: { host?: string; origin?: string; "content-type"?: string; "content-length"?: string }
+  // Called only after the origin, offline, content-type and declared-length checks. Resolves to the
+  // raw body text, or null when the body is over MAX_BODY_BYTES.
+  readBody?: () => Promise<string | null>
 }
 
 const fail = (status: number, error: string): Reply => ({ status, json: { ok: false, error } })
+const tooLarge = (): Reply => ({ ...fail(413, "body_too_large"), close: true })
 
 // POST can spend testnet HBAR, so a page from another origin must not be able to trigger it.
 function sameOrigin(h: AuditRequest["headers"]): boolean {
@@ -41,10 +45,13 @@ async function handlePost(service: AuditService, req: AuditRequest, offline: boo
   if (req.headers?.["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return fail(415, "unsupported_media_type")
   }
-  if (req.body === null || req.body === undefined) return fail(413, "body_too_large")
+  if (Number(req.headers?.["content-length"]) > MAX_BODY_BYTES) return tooLarge()
+  const body = await req.readBody?.()
+  if (body === null) return tooLarge()
+  if (body === undefined) return fail(400, "invalid_event")
   let event: unknown
   try {
-    event = JSON.parse(req.body)
+    event = JSON.parse(body)
   } catch {
     return fail(400, "invalid_event")
   }
@@ -74,37 +81,39 @@ export async function handleAudit(
   }
 }
 
-// Buffers at most MAX_BODY_BYTES; null when the body is bigger. An oversize body is drained, not
-// buffered, so the socket stays open for the 413 reply.
+// Buffers at most MAX_BODY_BYTES; null when the body is bigger. Reading stops at the first chunk
+// that crosses the limit (leaving the loop destroys the stream), so an oversize body is not drained.
 async function readBody(req: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = []
   let size = 0
   try {
     for await (const chunk of req) {
       size += (chunk as Buffer).length
-      if (size <= MAX_BODY_BYTES) chunks.push(chunk as Buffer)
+      if (size > MAX_BODY_BYTES) return null
+      chunks.push(chunk as Buffer)
     }
   } catch {
     throw new BodyReadError()
   }
-  return size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString("utf8")
+  return Buffer.concat(chunks).toString("utf8")
 }
 
 class BodyReadError extends Error {}
 
 // Adapts a node request. Never rejects: an aborted upload or a throwing service must not become an
-// unhandled rejection in the dev server, and no error text is echoed. The origin is checked before
-// any body is read.
+// unhandled rejection in the dev server, and no error text is echoed. The body is read only after
+// the origin, offline, content-type and content-length checks pass.
 export async function handleNodeRequest(
   service: AuditService,
   req: IncomingMessage,
   opts: { offline?: boolean } = {},
 ): Promise<Reply> {
-  const method = req.method ?? "GET"
-  const base = { method, headers: req.headers }
   try {
-    if (method !== "POST" || !sameOrigin(req.headers)) return await handleAudit(service, base, opts)
-    return await handleAudit(service, { ...base, body: await readBody(req) }, opts)
+    return await handleAudit(
+      service,
+      { method: req.method ?? "GET", headers: req.headers, readBody: () => readBody(req) },
+      opts,
+    )
   } catch (e) {
     return e instanceof BodyReadError ? fail(400, "bad_request") : fail(502, "internal_error")
   }
@@ -128,7 +137,12 @@ export function auditPlugin(): Plugin {
         const reply = await handleNodeRequest(service, req, { offline })
         res.statusCode = reply.status
         res.setHeader("content-type", "application/json")
-        res.end(JSON.stringify(reply.json))
+        if (reply.close) {
+          res.setHeader("connection", "close")
+          res.end(JSON.stringify(reply.json), () => req.destroy())
+        } else {
+          res.end(JSON.stringify(reply.json))
+        }
       })
     },
   }
