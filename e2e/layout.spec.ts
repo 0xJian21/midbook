@@ -52,3 +52,15 @@ for (const t of targets) {
     expect(m.btnWidth * 2 + 8).toBeLessThanOrEqual(m.actionsWidth)
   })
 }
+
+test("draft icon button sits in the actions column at 1440 (demo)", async ({ page }) => {
+  await page.goto("/app?demo=1")
+  const draft = page.getByTestId("draft-btn-ETH")
+  await expect(draft).toBeVisible()
+  await expect(draft).toHaveAttribute("aria-label", "Draft")
+  await expect(draft).toHaveAttribute("title", "Draft")
+  const m = await measure(page, "draft-btn-ETH")
+  expect(m.scrollWidth).toBeLessThanOrEqual(m.clientWidth)
+  expect(m.btnRight).toBeLessThanOrEqual(m.containerRight)
+  expect(m.btnWidth).toBeLessThan(48)
+})

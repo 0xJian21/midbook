@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react"
-import { Info, Sparkles } from "lucide-react"
+import { FileText, Info, Sparkles } from "lucide-react"
+import { DraftCard } from "@/DraftCard"
 import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +14,8 @@ import {
 } from "@/components/ui/table"
 import { isSmallBalance, isSmallPerp } from "@/lib/dust"
 import type { DataSource } from "@/lib/demo"
+import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
+import { loadDrafts, saveDrafts } from "@/lib/draftStore"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
@@ -54,14 +57,20 @@ export function HedgeGroups({
   source,
   showSmall,
   markets,
+  scope,
+  onDraftEvent = () => {},
 }: {
   groups: HedgeGroup[]
   account: Account
   source: DataSource
   showSmall: boolean
   markets: Record<string, Market>
+  // Address (or "demo") that decided drafts are stored under.
+  scope: string
+  onDraftEvent?: OnDraftEvent
 }) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
+  const [drafts, setDrafts] = useState(() => loadDrafts(scope))
   const controller = useRef<AbortController | null>(null)
 
   function explainGroup(g: HedgeGroup) {
@@ -82,6 +91,22 @@ export function HedgeGroups({
         })
       },
     )
+  }
+
+  function commit(next: Record<string, Draft>) {
+    setDrafts(next)
+    saveDrafts(scope, next)
+  }
+
+  function draftGroup(g: HedgeGroup) {
+    const draft = draftHedgeFix(g, undefined, undefined, Date.now())
+    if (!draft) return
+    commit({ ...drafts, [g.underlying]: draft })
+    onDraftEvent({ type: "drafted", draft })
+  }
+
+  function decideDraft(draft: Draft, to: "approved" | "rejected") {
+    commit({ ...drafts, [draft.underlying]: decideAndEmit(draft, to, Date.now(), onDraftEvent) })
   }
 
   const hedged = groups.filter((g) => g.hedged)
@@ -116,6 +141,8 @@ export function HedgeGroups({
                 g={g}
                 busy={explain?.status === "loading" && explain.underlying === g.underlying}
                 onExplain={() => explainGroup(g)}
+                drafting={drafts[g.underlying]?.status === "drafted"}
+                onDraft={() => draftGroup(g)}
               />
             ))}
           </TableBody>
@@ -127,6 +154,17 @@ export function HedgeGroups({
         </p>
       )}
       {explain && <ExplainPanel state={explain} source={source} />}
+      {Object.values(drafts)
+        .filter((d) => hedged.some((g) => g.underlying === d.underlying))
+        .map((d) => (
+        <DraftCard
+          key={d.underlying}
+          draft={d}
+          source={source}
+          onApprove={() => decideDraft(d, "approved")}
+          onReject={() => decideDraft(d, "rejected")}
+        />
+      ))}
 
       {ungrouped.length > 0 && (
         <div className="space-y-2">
@@ -155,7 +193,19 @@ export function HedgeGroups({
   )
 }
 
-function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExplain: () => void }) {
+function GroupRow({
+  g,
+  busy,
+  onExplain,
+  drafting,
+  onDraft,
+}: {
+  g: HedgeGroup
+  busy: boolean
+  onExplain: () => void
+  drafting: boolean
+  onDraft: () => void
+}) {
   const u = g.underlying
   const alert = isDriftAlert(g.drift)
   const liqAlert = isLiqAlert(g.liqDistance)
@@ -232,6 +282,19 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
           >
             <Sparkles />
           </Button>
+          {alert && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              disabled={drafting}
+              onClick={onDraft}
+              data-testid={`draft-btn-${u}`}
+              aria-label="Draft"
+              title="Draft"
+            >
+              <FileText />
+            </Button>
+          )}
         </RowActions>
       </TableCell>
     </TableRow>
@@ -240,8 +303,7 @@ function GroupRow({ g, busy, onExplain }: { g: HedgeGroup; busy: boolean; onExpl
 
 /**
  * Fixed-width actions column: sized for two icon buttons, never wraps or grows.
- * Slot: add another icon-only `<Button size="icon-sm">` (e.g. Draft) as a sibling child. Like Explain, it needs
- * an `aria-label` and a `title`, since the icon has no visible text.
+ * Each child is an icon-only `<Button size="icon-sm">` with an `aria-label` and a `title`.
  */
 function RowActions({ children }: { children: ReactNode }) {
   return <div className="flex w-[4.5rem] flex-nowrap justify-end gap-1">{children}</div>

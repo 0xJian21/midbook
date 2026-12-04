@@ -16,7 +16,8 @@ const perp = (coin: string, szi: string, positionValue: string, liquidationPx: s
 })
 
 // Invented numbers for the demo view. No real address, and nothing here comes from the API.
-// HYPE is hedged (drift 0%), ETH has drifted (+30%), SOL is near liquidation (+10%).
+// HYPE is hedged (drift 0%). ETH has drifted +30% (sell 3 = $9,000, over the $500 cap, so denied).
+// SOL is under-hedged by 3 (+2.91%, sell 3 = $300, inside the caps, so it can be approved) and near liquidation (+10%).
 export const DEMO_PORTFOLIO: Portfolio = {
   accountValue: "100000",
   totalMarginUsed: "20000",
@@ -29,7 +30,7 @@ export const DEMO_PORTFOLIO: Portfolio = {
   balances: [
     { coin: "HYPE", total: "1000", hold: "0" },
     { coin: "UETH", total: "10", hold: "0" },
-    { coin: "USOL", total: "100", hold: "0" },
+    { coin: "USOL", total: "103", hold: "0" },
   ],
   markets: {
     HYPE: { markPx: 50, funding: 0.00001 },

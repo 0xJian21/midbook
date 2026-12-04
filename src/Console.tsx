@@ -5,7 +5,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { AuditLog } from "@/AuditLog"
 import { PortfolioView } from "@/PortfolioView"
+import type { OnDraftEvent } from "@/lib/draft"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
 import { aggregatePortfolios } from "@/lib/aggregate"
 import { shortAddress } from "@/lib/format"
@@ -42,7 +44,7 @@ function initialWatchlist(paramAddress: string): WatchEntry[] {
   return added.ok ? added.list : saved
 }
 
-export function Console() {
+export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [params, setParams] = useSearchParams()
   const paramAddress = params.get("address") ?? ""
   const demo = !paramAddress && params.get("demo") === "1"
@@ -167,6 +169,10 @@ export function Console() {
   const history = demo ? DEMO_HISTORY : aggregateHistories(selected.map((s) => s.history))
   const isEmpty = view.positions.length === 0 && view.balances.length === 0
   const showChip = view.contributing.length > 0 && !isEmpty
+  const liveScope = selected
+    .map((e) => key(e.address))
+    .sort()
+    .join(",")
   const source: DataSource = demo ? "demo" : "live"
   const updatedAt = Math.max(view.fetchedAt ?? 0, history?.fetchedAt ?? 0) || null
   // Loading until a fetch has failed: the history effect starts one for any ticked address the cache does not
@@ -182,6 +188,8 @@ export function Console() {
       showChip={showChip}
       updatedAt={updatedAt}
       loading={loading}
+      scope={demo ? "demo" : liveScope}
+      onDraftEvent={onDraftEvent}
     />
   )
 
@@ -266,6 +274,7 @@ export function Console() {
             )}
           </>
         )}
+        <AuditLog />
       </main>
     </div>
   )

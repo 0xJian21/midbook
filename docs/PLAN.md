@@ -29,6 +29,7 @@ Agent explains a group's state in plain words (what is off, why it matters, what
 
 ### M4 Draft and approve
 Agent drafts a hedge fix (e.g. "sell X perp to cut drift to 0"). The user approves or rejects in the console. Still no execution; approval only records the decision.
+- Status: implemented on branch `m4-draft` (pure `src/lib/draft.ts` plus a draft card in the console); awaiting review and merge, not yet accepted. Approve and reject only record the decision (localStorage, per address); the M6 verdict is shown, an over-cap draft has no Approve, and `onDraftEvent` is the hook for M8.
 - Accept: draft shows size, market, expected drift after, and which cap or allowlist rule applies; approve/reject changes state; nothing sends an order.
 
 ### M5 Telegram bot
@@ -37,6 +38,8 @@ Same read, explain, and draft/approve flow via Telegram, with alerts for drift, 
 
 ### M6 Caps and allowlist
 Per-order and per-day caps, venue/market allowlist, fail-closed checks, tool allowlist, freeze on unexpected permission requests, refusal of key/seed requests.
+- Status: implemented on branch `m6-caps` as a pure policy module (`src/lib/policy/`) only: no UI wiring and no execution; awaiting review and merge, not yet accepted.
+- Decisions: over a cap or off the allowlist is a deny whose message says explicit human approval is needed and no action was taken; there is no auto-approve path. A permission request, an off-allowlist tool call or a key/seed request freezes the agent; every later check denies with `frozen` until an explicit `resetFreeze`. Venue, market and tool names are compared exactly with no trimming, case folding or unicode normalisation (the key/seed screen does fold case and unicode, since that only widens refusals). A zero notional is invalid data. Defaults: $500 per order, $2,000 per UTC day, Hyperliquid only; the caller passes time in and owns the day-usage state.
 - Accept: tests for over-cap, off-allowlist, timeout, and injection cases all end in no action plus an explicit refusal message.
 
 ### M7 Per-move one-time key execution
@@ -48,6 +51,7 @@ The user signs a readable approveAgent for a fresh throwaway key (unnamed agent,
 
 ### M8 Hedera HCS audit log
 Append plans, refusals, approvals, trades to an HCS topic. Show entries with HashScan links.
+- Status: implemented on branch `m8-hcs` (testnet only), not yet accepted. Done: event schema and serialiser (`src/lib/audit/`), HCS service, mirror reader and read-only (GET) `/api/audit` dev middleware (`server/hcs/`), `hcs:create-topic` and `hcs:post` scripts, read-only audit panel in the console (every HashScan link points at the topic page, because per-message pages 404 on testnet; entries show sequence number and consensus timestamp as text). All verified with mocks. Needs the live step: the operator creates the topic, commits its id in `hcs.config.json`, and posts one message by hand; only then is a message confirmed on HashScan. The M4 to M7 events are not wired to the service yet (those milestones are not built). The 25-post cap is per process and resets on restart (a runaway-loop guard, not a fee guard; testnet only).
 - Accept: each M4 to M7 event produces one HCS message visible on HashScan.
 
 ### M9 Uniswap

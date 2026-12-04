@@ -4,6 +4,7 @@ import { Positions } from "@/Positions"
 import { Snapshot } from "@/Snapshot"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
 import type { DataSource } from "@/lib/demo"
+import type { OnDraftEvent } from "@/lib/draft"
 import { dash } from "@/lib/format"
 import { smallUngrouped } from "@/lib/dust"
 import { formatUsd, groupLegs } from "@/lib/hedge"
@@ -31,6 +32,8 @@ export function PortfolioView({
   showChip,
   updatedAt,
   loading,
+  scope,
+  onDraftEvent,
 }: {
   p: AggregatedPortfolio
   history: History | null
@@ -40,6 +43,9 @@ export function PortfolioView({
   showChip: boolean
   updatedAt: number | null
   loading: boolean
+  // Address (or "demo") that decided drafts are stored under.
+  scope: string
+  onDraftEvent?: OnDraftEvent
 }) {
   const [chart, setChart] = useState<ChartKind>("cumulative")
   const [unit, setUnit] = useState<Unit>("usd")
@@ -90,7 +96,16 @@ export function PortfolioView({
         ungroupedSmall={smallUngrouped(groups.filter((g) => !g.hedged), p.markets)}
       />
       {account && p.complete && (
-        <HedgeGroups groups={groups} account={account} source={source} showSmall={showSmall} markets={p.markets} />
+        <HedgeGroups
+          key={scope}
+          groups={groups}
+          account={account}
+          source={source}
+          showSmall={showSmall}
+          markets={p.markets}
+          scope={scope}
+          onDraftEvent={onDraftEvent}
+        />
       )}
     </div>
   )
