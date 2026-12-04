@@ -1,0 +1,140 @@
+// Pure audit-event schema and serialiser. No I/O, no clock reads: the caller passes `now`.
+
+export const AUDIT_SCHEMA_VERSION = 1
+export const MAX_MESSAGE_BYTES = 1024
+
+export const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
+// Short, free-text-free strings only (enums and identifiers).
+export const SHORT_RE = /^[a-z0-9_.: -]{1,80}$/i
+const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+export type AuditEvent =
+  | {
+      type: "group_detected"
+      address: string
+      underlying: string
+      spotNotionalUsd: number
+      perpShortNotionalUsd: number
+    }
+  | { type: "drift_alert"; address: string; underlying: string; driftPct: number }
+  | { type: "explain_generated"; address: string; underlying: string; source: "llm" | "rules" }
+  | {
+      type: "policy_decision"
+      action: string
+      decision: "allow" | "deny" | "freeze"
+      reason: string
+    }
+
+export type AuditEnvelope = { v: number; ts: string; event: AuditEvent }
+
+export type AuditErrorCode = "invalid_event" | "invalid_ts" | "too_large"
+
+export class AuditError extends Error {
+  code: AuditErrorCode
+  constructor(code: AuditErrorCode) {
+    super(code)
+    this.name = "AuditError"
+    this.code = code
+  }
+}
+
+type Field = "address" | "short" | "usd" | "pct" | "llm_rules" | "decision"
+
+const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
+  group_detected: {
+    address: "address",
+    underlying: "short",
+    spotNotionalUsd: "usd",
+    perpShortNotionalUsd: "usd",
+  },
+  drift_alert: { address: "address", underlying: "short", driftPct: "pct" },
+  explain_generated: { address: "address", underlying: "short", source: "llm_rules" },
+  policy_decision: { action: "short", decision: "decision", reason: "short" },
+}
+
+// Adding 0 turns -0 into 0.
+const round2 = (x: number) => Math.round(x * 100) / 100 + 0
+
+function checkField(kind: Field, v: unknown): unknown {
+  switch (kind) {
+    case "address":
+      if (typeof v === "string" && ADDRESS_RE.test(v)) return v
+      break
+    case "short":
+      if (typeof v === "string" && SHORT_RE.test(v)) return v
+      break
+    case "usd":
+      if (typeof v === "number" && Number.isFinite(v) && v >= 0) return round2(v)
+      break
+    case "pct":
+      if (typeof v === "number" && Number.isFinite(v)) return round2(v)
+      break
+    case "llm_rules":
+      if (v === "llm" || v === "rules") return v
+      break
+    case "decision":
+      if (v === "allow" || v === "deny" || v === "freeze") return v
+      break
+  }
+  throw new AuditError("invalid_event")
+}
+
+// Validates an untrusted object against the schema and returns a normalised copy.
+function validateEvent(input: unknown): AuditEvent {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new AuditError("invalid_event")
+  }
+  const obj = input as Record<string, unknown>
+  const type = obj.type
+  if (typeof type !== "string" || !Object.hasOwn(FIELDS, type)) throw new AuditError("invalid_event")
+  const spec = FIELDS[type as AuditEvent["type"]]
+  const allowed = new Set(["type", ...Object.keys(spec)])
+  if (Object.keys(obj).some((k) => !allowed.has(k))) throw new AuditError("invalid_event")
+  const out: Record<string, unknown> = { type }
+  for (const [key, kind] of Object.entries(spec)) out[key] = checkField(kind, obj[key])
+  return out as AuditEvent
+}
+
+function sortKeys(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(sortKeys)
+  if (typeof x === "object" && x !== null) {
+    return Object.fromEntries(
+      Object.entries(x)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, v]) => [k, sortKeys(v)]),
+    )
+  }
+  return x
+}
+
+export function assertMessageSize(text: string): void {
+  if (new TextEncoder().encode(text).length > MAX_MESSAGE_BYTES) throw new AuditError("too_large")
+}
+
+export function serializeAuditEvent(event: AuditEvent, now: Date): string {
+  const valid = validateEvent(event)
+  if (Number.isNaN(now.getTime())) throw new AuditError("invalid_ts")
+  const text = JSON.stringify(sortKeys({ v: AUDIT_SCHEMA_VERSION, ts: now.toISOString(), ...valid }))
+  assertMessageSize(text)
+  return text
+}
+
+// Untrusted text in, envelope or null out. Never throws.
+export function parseAuditMessage(text: string): AuditEnvelope | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null
+  const { v, ts, ...rest } = raw as Record<string, unknown>
+  if (v !== AUDIT_SCHEMA_VERSION) return null
+  if (typeof ts !== "string" || !TS_RE.test(ts) || Number.isNaN(Date.parse(ts))) return null
+  try {
+    return { v, ts, event: validateEvent(rest) }
+  } catch (e) {
+    if (e instanceof AuditError) return null
+    throw e
+  }
+}

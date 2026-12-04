@@ -1,0 +1,121 @@
+// Pure hedge-fix drafts. A draft is a proposal plus the M6 policy verdict on it.
+// Nothing here executes, reads the clock or does I/O. Approving only records a decision.
+import { size as formatSize, pct } from "./format"
+import { driftPct, formatUsd, type HedgeGroup } from "./hedge"
+import { DEFAULT_POLICY_CONFIG, type PolicyConfig } from "./policy/config"
+import { INITIAL_POLICY_STATE, evaluateOrder, type Decision, type PolicyState } from "./policy/policy"
+
+export type DraftStatus = "drafted" | "approved" | "rejected"
+
+export type Draft = {
+  id: string
+  underlying: string
+  // "sell" adds to the perp short. "buy" reduces it (reduce-only).
+  side: "sell" | "buy"
+  // Coin units, rounded to the market's size precision.
+  size: number
+  market: string
+  notionalUsd: number
+  driftBefore: number
+  driftAfter: number
+  decision: Decision
+  status: DraftStatus
+  createdAt: number
+  // Set when approved or rejected. Missing on drafted drafts and on older stored records.
+  decidedAt?: number
+}
+
+export type DraftEvent = { type: DraftStatus; draft: Draft }
+
+// The hook point for the M8 audit log. Called on draft, approve and reject.
+export type OnDraftEvent = (e: DraftEvent) => void
+
+// Used when the market carries no szDecimals. M7 must re-round to the market's szDecimals.
+const FALLBACK_SZ_DECIMALS = 4
+
+const round = (x: number, decimals: number) => Number(x.toFixed(decimals))
+
+export function draftHedgeFix(
+  group: HedgeGroup,
+  config: PolicyConfig = DEFAULT_POLICY_CONFIG,
+  policyState: PolicyState = INITIAL_POLICY_STATE,
+  now: number,
+): Draft | null {
+  if (!group.hedged || group.drift === null || !group.spot || !group.perp || group.mark === null) return null
+  const spotTotal = Number(group.spot.total)
+  const perpShort = Math.abs(Number(group.perp.szi))
+  const mark = group.mark
+  if (![spotTotal, perpShort, mark, group.drift].every(Number.isFinite) || mark <= 0) return null
+
+  // Positive gap: under-hedged, sell more perp. Negative: over-hedged, buy back.
+  const gap = spotTotal - perpShort
+  const sizeCoins = round(Math.abs(gap), group.szDecimals ?? FALLBACK_SZ_DECIMALS)
+  if (sizeCoins === 0) return null
+
+  const side = gap > 0 ? "sell" : "buy"
+  const newShort = side === "sell" ? perpShort + sizeCoins : perpShort - sizeCoins
+  const driftAfter = driftPct(spotTotal * mark, newShort * mark)
+  if (driftAfter === null || !Number.isFinite(driftAfter)) return null
+
+  const notionalUsd = sizeCoins * mark
+  const { decision } = evaluateOrder(policyState, config, {
+    status: "ok",
+    venue: "hyperliquid",
+    market: group.underlying,
+    notionalUsd,
+    now,
+  })
+  return {
+    id: `${group.underlying}-${now}`,
+    underlying: group.underlying,
+    side,
+    size: sizeCoins,
+    market: group.underlying,
+    notionalUsd,
+    driftBefore: group.drift,
+    driftAfter,
+    decision,
+    status: "drafted",
+    createdAt: now,
+  }
+}
+
+// Only a drafted draft with an allow decision can be approved. Anything else comes back unchanged.
+export function decide(draft: Draft, to: "approved" | "rejected", now: number): Draft {
+  if (draft.status !== "drafted") return draft
+  if (to === "approved" && draft.decision.kind !== "allow") return draft
+  return { ...draft, status: to, decidedAt: now }
+}
+
+export function decideAndEmit(draft: Draft, to: "approved" | "rejected", now: number, onEvent?: OnDraftEvent): Draft {
+  const next = decide(draft, to, now)
+  if (next !== draft) onEvent?.({ type: next.status, draft: next })
+  return next
+}
+
+const M6_APPROVAL = "It needs explicit human approval."
+
+const usd0 = (x: number) => "$" + x.toLocaleString("en-US")
+
+export function ruleLine(decision: Decision, config: PolicyConfig = DEFAULT_POLICY_CONFIG): string {
+  if (decision.kind === "deny") {
+    // M4 display text. decision.message stays M6's verdict; the card never promises an approval path.
+    if (decision.reason === "over_order_cap") {
+      return `Over the per-order cap of ${formatUsd(config.maxOrderUsd)}, so Midbook won't draft this for approval.`
+    }
+    if (decision.reason === "over_day_cap") {
+      return `Over the per-day cap of ${formatUsd(config.maxDayUsd)}, so Midbook won't draft this for approval.`
+    }
+    return decision.message.replace(` ${M6_APPROVAL}`, "")
+  }
+  if (decision.rule === "within_caps") {
+    return `Allowed by: within caps (${usd0(config.maxOrderUsd)} per order, ${usd0(config.maxDayUsd)} per day)`
+  }
+  return `Allowed by: ${decision.rule}`
+}
+
+export function describeDraft(d: Draft): string {
+  const verb = d.side === "sell" ? "Sell" : "Buy"
+  const reduce = d.side === "buy" ? " (reduce-only)" : ""
+  return `${verb} ${formatSize(d.size)} ${d.market} perp${reduce}, about ${formatUsd(d.notionalUsd)}, to cut drift from ${pct(d.driftBefore)} to ${pct(d.driftAfter)}`
+}

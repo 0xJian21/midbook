@@ -29,7 +29,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M2 (later: badge tooltip test): Playwright tests for hedge groups with mocked info API; invented fixture numbers. |
 | e2e/smoke.spec.ts | Claude Code | M1: asserts on the address field and heading instead of the old placeholder. |
 | docs/prompts/m1.md | Claude Code | M1 prompt, verbatim. |
-| docs/PLAN.md | Claude Code | M1 status line; M2 status line. |
+| docs/PLAN.md | Claude Code | M1 status line; M2 status line; M6 status line and decisions. |
 | docs/prompts/m2.md | Claude Code | M2 prompt, verbatim. |
 | src/lib/hedge.test.ts | Claude Code | M2: Vitest unit tests for the hedge formulas (written first, red before green). |
 | src/HedgeGroups.tsx | Claude Code | M2: hedge-group table, badges, and ungrouped legs. |
@@ -37,6 +37,27 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/hyperliquid.ts, src/Console.tsx | Claude Code | M2: metaAndAssetCtxs fetch, cumFunding type, `fetchedAt`, last-updated line, `formatPrice` in price columns. |
 | src/lib/hedge.ts | Claude Code | M2: pure hedge-group formulas and grouping. |
 | vite.config.ts, CLAUDE.md, package.json | Claude Code | M2: vitest config (unit tests only under `src/`), `test:unit`, `test` runs unit then Playwright. |
+| docs/prompts/m8.md | Claude Code | M8 prompt, verbatim. |
+| package.json, pnpm-lock.yaml | Claude Code | M8: `pnpm add @hashgraph/sdk` (server-side only, testnet). |
+| src/lib/audit/audit.test.ts | Claude Code | M8: Vitest tests for the audit event module (written first, red before green). |
+| server/hcs/service.test.ts, server/hcs/config.test.ts | Claude Code | M8: Vitest tests for the audit service and topic config, mock client and mock fetch (written first). |
+| server/hcs/config.ts, server/hcs/mirror.ts, server/hcs/service.ts | Claude Code | M8: topic id resolution, mirror-node reader with untrusted-message validation, audit service with post cap and fixed error set. |
+| server/hcs/sdk-client.ts, server/hcs/sdk-client.test.ts | Claude Code | M8: lazy `@hashgraph/sdk` testnet client (submit message, create topic); tests cover env errors only, never real keys. |
+| server/hcs/sdk-client.create-topic.test.ts | Claude Code | M8 review fix: Vitest test (SDK mocked, no network) that `createTopic` rethrows a fixed code without the SDK message (written first). |
+| server/hcs/mirror.test.ts | Claude Code | M8 review fix: Vitest tests for mirror-node message validation (sequence, timestamp) and the fetch timeout (written first). |
+| server/hcs/vite-plugin.test.ts | Claude Code | M8: Vitest tests for the `/api/audit` request handler (written first). |
+| server/hcs/vite-plugin.ts, vite.config.ts, playwright.config.ts | Claude Code | M8: dev-server-only read-only `/api/audit` middleware (GET only, other methods 405), registered in Vite; Playwright server runs with `MIDBOOK_AUDIT_OFFLINE=1`. |
+| scripts/hcs-create-topic.ts | Claude Code | M8: idempotent one-time testnet topic creation (submit key = operator key, no admin key). Not run by the agent. |
+| scripts/hcs-post.ts, scripts/hcs-post.test.ts | Claude Code | M8: posts one `group_detected` event from CLI flags; tests cover flag parsing only. Not run by the agent. |
+| package.json | Claude Code | M8: `hcs:create-topic` and `hcs:post` scripts. |
+| e2e/audit.spec.ts, e2e/fixtures/mock-audit.ts | Claude Code | M8: Playwright tests for the audit log panel with `page.route` mocks of `/api/audit` (written first); invented fixture data. |
+| src/AuditLog.tsx, src/lib/audit/fixtures.ts, src/Console.tsx | Claude Code | M8: read-only audit log panel in the console (Live / Demo data, HashScan links, unavailable alert); demo fixture events with invented values. |
+| .env.example, CLAUDE.md, README.md, docs/PLAN.md | Claude Code | M8: Hedera env names (testnet, server-side), commands and rule, audit log line, M8 status. |
+| hcs.config.json | Claude Code | M8: public testnet topic id config (null until the operator creates the topic). |
+| server/hcs/tripwire.test.ts | Claude Code | M8: fails if `src/` imports the SDK, `server/` or `scripts/`, or mentions the Hedera key. |
+| vite.config.ts, tsconfig.node.json | Claude Code | M8: vitest also picks up `server/` and `scripts/` tests; typecheck covers them. |
+| src/lib/audit/audit.ts | Claude Code | M8: audit event schema, deterministic serialiser, untrusted-message parser. |
+| src/lib/audit/client.ts | Claude Code | M8: `HcsClient` interface, API response types, HashScan URL helpers (no SDK import). |
 | docs/prompts/m12-landing.md | Claude Code | M12 part 1 (landing page) prompt, verbatim. |
 | src/Landing.tsx | Claude Code | M12 part 1: landing page at `/` (hero, problem, flow, security). Dark theme via the `dark` class on its root. Invented HYPE example figures are labelled “Demo data”. |
 | e2e/landing.spec.ts | Claude Code | M12 part 1: Playwright tests for the landing page at 1280x800 and 390x844, including a visible “Demo data” label on the invented example. |
@@ -57,6 +78,18 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/Landing.tsx, e2e/landing.spec.ts | Claude Code | M12 part 2: security copy updated to the one-time, trade-only key model (option C): no standing key; each approved move gets a key that can't withdraw and is discarded. Later: audience eyebrow removed; muted "under-hedged" text added next to the Drifting chip. |
 | src/Landing.tsx, e2e/landing.spec.ts, docs/screenshots/midbook-landing-desktop.png, docs/screenshots/midbook-landing-mobile.png | Cursor agent | Accuracy follow-up: one-time, trade-only key that can't withdraw to another address; Midbook uses it for that one move and never stores it. Tests and screenshots updated. |
 | docs/screenshots/midbook-landing-desktop.png, midbook-landing-mobile.png | Claude Code | M12 part 2: full-page landing screenshots at 1280 and 390px, committed so the PR can embed them. |
+| docs/prompts/m6.md | Claude Code | M6 prompt, verbatim. |
+| src/lib/policy/screen.test.ts | Claude Code | M6: unit tests for the key/seed request screen (written first, red before green). |
+| src/lib/policy/policy.test.ts | Claude Code | M6: unit tests for order caps, allowlists, fail-closed, freeze, tool calls and injection cases (written first, red before green). |
+| src/lib/policy/config.ts | Claude Code | M6: typed policy config and DEFAULT_POLICY_CONFIG (caps, venue/market/tool allowlists). |
+| src/lib/policy/policy.ts | Claude Code | M6: pure order and tool-call checks with typed decisions, caller-owned state, freeze and reset. No execution. |
+| src/lib/policy/screen.ts | Claude Code | M6: conservative, case-insensitive pattern screen for key/seed/mnemonic/API-secret requests. |
+| src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
+| src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. |
+| server/explain.ts, server/explain.test.ts, server/vite-plugin.ts | Claude Code | M3: framework-agnostic /api/explain handler (OpenRouter, template fallback), its tests (written first), and the Vite plugin that mounts it in dev and preview. |
+| vite.config.ts, tsconfig.node.json, .env.example | Claude Code | M3: explainPlugin, vitest includes server tests, server files typechecked, OPENROUTER_API_KEY and MIDBOOK_LLM_MODEL names. |
+| src/ExplainPanel.tsx, src/HedgeGroups.tsx, e2e/explain.spec.ts | Claude Code | M3: Explain button per hedged group, explanation panel (plain text), browser template fallback, Playwright tests with a mocked /api/explain. |
+| src/lib/audit/client.ts, src/lib/audit/client.test.ts, src/AuditLog.tsx, scripts/hcs-post.ts, e2e/audit.spec.ts, docs/PLAN.md | human (by hand, no Claude) | M8 fix: per-message HashScan links 404 in a real browser, so all links now point at the topic page and entries show sequence number and consensus timestamp as text. Test and edits written by hand. |
 | src/lib/hedge.ts, src/lib/hedge.test.ts, src/HedgeGroups.tsx, e2e/hedge.spec.ts, e2e/fixtures/hedge.ts | Claude Code | M3: spot dust ratio, absurd liq distance note and footnote, DOGE fixture. |
 | src/lib/explain.ts, src/lib/explain.test.ts | Claude Code | M3: pure explain logic (input, prompt, template, reply guard) and unit tests, tests written first. Formatter fix: displayOf strings only to the model, template on shared formatters, %/$ figure reply guard. |
 | src/lib/format.ts, src/lib/format.test.ts | Claude Code | M3 formatter fix: the single pure number formatter (pct, signed, signedUsd, size, dash) shared by the console and the explain path; tests written first. |
@@ -74,6 +107,19 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/explain-guard.ts, server/explain-guard.test.ts | Claude Code | Pre-deploy guard: Origin/Referer allowlist (403) and in-memory per-IP rate limit (429); tests written first. |
 | server/vite-plugin.ts | Claude Code | Pre-deploy guard: runs the guard before handleExplain. |
 | .env.example, CLAUDE.md, docs/PLAN.md | Claude Code | Pre-deploy guard: three env names, Explain env bullet, M12 checklist item marked done. |
+| docs/prompts/m4.md | Claude Code | M4 prompt, verbatim. |
+| docs/prompts/m4b.md | Claude Code | M4 follow-up prompt, verbatim. |
+| src/lib/hedge.ts, src/lib/hedge.test.ts, src/lib/hyperliquid.ts | Claude Code | M4: optional `szDecimals` on `Market` and `HedgeGroup`, filled from `meta.universe`; test written first. |
+| src/lib/draft.test.ts | Claude Code | M4: unit tests for drafting, size/rounding, policy decisions, decide, the event hook and the no-exchange guard (written first, red before green). |
+| src/lib/draft.ts | Claude Code | M4: pure hedge-fix drafts (size, side, rounding, expected drift, M6 verdict), `decide`, `describeDraft`, `ruleLine` and the `OnDraftEvent` hook type. No execution. |
+| src/lib/draftStore.ts, src/lib/draftStore.test.ts | Claude Code | M4: decided drafts in localStorage (`midbook.drafts.v1`), validated on read; unit tests. |
+| src/DraftCard.tsx, src/HedgeGroups.tsx, src/Console.tsx | Claude Code | M4: Draft button on drifted groups, draft card with Approve/Reject (Approve hidden when denied), `onDraftEvent` prop passed through. |
+| src/Console.tsx | Claude Code | M4: `min-w-0` on main and the placeholder sidebar hidden below md, so the console no longer overflows horizontally at 390px. |
+| e2e/draft.spec.ts, e2e/fixtures/draft.ts | Claude Code | M4: Playwright tests for the draft card (cap deny, approve, reject, reload, per-address, corrupt storage, zero /exchange requests); small-drift fixture with invented numbers. |
+| docs/screenshots/m4-{approved,rejected,deny}-{1440,390}.png | Claude Code | M4: draft card screenshots at 1440 and 390px, taken by the Playwright spec. |
+| docs/screenshots/m4-allowed-{1440,390}.png | Claude Code | M4 follow-up: allowed (pre-approve) SOL demo card; m4-approved-* now come from the approved SOL demo card. |
+| docs/PLAN.md | Claude Code | M4 status line. |
+| .env.example, CLAUDE.md | Grok Bot (by hand, Claude Code capped) | Merge of origin/main into explain-guard: mechanical both-sides conflict resolution only (kept the explain-guard env names and the Hedera env names and rule). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -123,6 +169,9 @@ See `docs/prompts/m1.md` for the full prompt.
 
 See `docs/prompts/m2.md` for the full prompt.
 
+### M8 Hedera HCS audit log, testnet (Claude Code)
+
+See `docs/prompts/m8.md` for the full prompt.
 ### M12 landing page, part 1 (Claude Code)
 
 See `docs/prompts/m12-landing.md` for the full prompt.
@@ -133,6 +182,11 @@ See `docs/prompts/docs-model-b.md` for the full prompt.
 ### M12 landing, part 2 (Claude Code)
 
 See `docs/prompts/m12-landing-iris.md` for the full prompt.
+### M6 caps and allowlist policy (Claude Code)
+
+See `docs/prompts/m6.md` for the full prompt.
+
+Follow-up review prompt (Claude Code, Dec 4): adversarially review `src/lib/policy/` (fail-open paths, allowlist and freeze bypass, key-screen evasion, injection via names/args, cap arithmetic, state/purity) and fix real findings as small commits, each with a test.
 ### M3 explain (Claude Code)
 
 See `docs/prompts/m3.md` for the full prompt.
@@ -141,6 +195,14 @@ See `docs/prompts/m3.md` for the full prompt.
 
 See `docs/prompts/m3b.md` for the full prompt.
 
+### M4 draft and approve (Claude Code)
+
+See `docs/prompts/m4.md` for the full prompt.
+
+### M4 follow-up: under-cap demo, deny copy, decision time (Claude Code)
+
+See `docs/prompts/m4b.md` for the full prompt.
+
 ### M3 formatter fix: one formatter path (Claude Code)
 
 See `docs/prompts/m3c.md` for the full prompt.
@@ -148,3 +210,5 @@ See `docs/prompts/m3c.md` for the full prompt.
 ### /api/explain rate limit and origin check (Claude Code)
 
 See `docs/prompts/explain-guard.md` for the full prompt.
+Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.
+Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).

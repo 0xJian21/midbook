@@ -3,14 +3,15 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { auditPlugin } from './server/hcs/vite-plugin.ts'
 import { explainPlugin } from './server/vite-plugin.ts'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), explainPlugin()],
-  test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts'] },
+  plugins: [react(), tailwindcss(), explainPlugin(), auditPlugin()],
+  test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.ts'] },
   resolve: {
     alias: {
       '@': path.resolve(rootDir, './src'),

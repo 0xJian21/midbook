@@ -278,3 +278,16 @@ describe("isLiqDistanceAbsurd", () => {
     expect(isLiqDistanceAbsurd(null)).toBe(false)
   })
 })
+
+describe("groupLegs szDecimals", () => {
+  it("carries the market's szDecimals onto the group", () => {
+    const [g] = groupLegs([], [{ coin: "HYPE", total: "5", hold: "0" }], {
+      HYPE: { markPx: 10, funding: 0, szDecimals: 2 },
+    })
+    expect(g.szDecimals).toBe(2)
+  })
+  it("leaves it undefined when the market does not carry it", () => {
+    const [g] = groupLegs([], [{ coin: "HYPE", total: "5", hold: "0" }], { HYPE: { markPx: 10, funding: 0 } })
+    expect(g.szDecimals).toBeUndefined()
+  })
+})
