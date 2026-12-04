@@ -82,6 +82,7 @@ A small MCP server exposes two read-only tools: `group_summary` and `explain_gro
 - [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md): what Midbook is, the security model, and the milestones.
 - [docs/KEYS.md](docs/KEYS.md): keys and secrets.
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): a 2-3 minute demo outline.
+- [docs/HANDOVER.md](docs/HANDOVER.md): current state, what is left, how to run and deploy, and Claude Code prompts.
 
 ## Starter kits and libraries
 - Vite, React, TypeScript
