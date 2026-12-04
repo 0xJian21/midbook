@@ -504,3 +504,16 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `server/mcp/tools.ts`, `server/mcp/http.ts`, `server/mcp/rpc.ts`, `server/explain-guard.ts`, `server/mcp/mcp.test.ts`, `README.md`, `docs/DEPLOY.md` | Talos (Grok Bot) | Direct edits: group_summary drift rounded to 2 decimals; POST /api/mcp gets the /api/explain per-IP limiter (`rateLimit`, `clientIp`) with its own counter; tests for 429 and trust-proxy. |
 | `docs/prompts/final-extra.md`, `docs/PLAN.md`, `docs/DEMO_SCRIPT.md`, `README.md` | Talos (Grok Bot) | Prompt for the extra small win run; Claude Code edits: stale status lines (merged PRs, Telegram audit wiring, built-but-limited MCP/x402, Uniswap, ENS) corrected in PLAN, DEMO_SCRIPT and README. |
+
+## Final handover (branch `final-handover`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-handover.md`, `docs/HANDOVER.md`, `README.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Prompt for the handover run; the handover doc (state, done, left, run, env names, workflow notes, prompts per issue); README link to it. |
+| `docs/prompts/final-handover-status.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Prompt for the handover status update run; HANDOVER now lists the open PRs #44 to #48 with CI state and next steps. |
+## Final deploy prep (branch `final-deploy-prep`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-deploy.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Final deploy-prep prompt, verbatim. |
+| `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |

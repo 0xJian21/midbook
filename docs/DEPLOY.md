@@ -23,71 +23,95 @@ Nothing here has been deployed or tested on the VPS.
 
 ## Process manager: systemd
 
-Use system units (not Docker). Two services (API and bot), each `Restart=on-failure`. Create a dedicated unprivileged user (name is your choice; `midbook` below is a placeholder) that owns the checkout and has no login shell.
+Use system units (not Docker). Two services (API and bot), each `Restart=on-failure` (units in `deploy/`). Create a dedicated unprivileged user (name is your choice; `midbook` below is a placeholder) that owns the checkout and has no login shell.
 
 Prerequisites to confirm on the box, not assumed: a Node version that satisfies the repo and runs `tsx`, and pnpm. `tsx` and `vite` are devDependencies, so install with a full `pnpm install` (not `--prod`), or neither `pnpm start` nor the bot will start.
 
-### Bot unit (deployable now)
-
-Sketch, with placeholder paths. Check the real node, pnpm and checkout locations first.
-
-```ini
-# /etc/systemd/system/midbook-bot.service
-[Unit]
-Description=Midbook Telegram bot (long polling, single instance)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=midbook
-WorkingDirectory=/srv/midbook
-EnvironmentFile=/etc/midbook/midbook.env
-# Directories systemd creates for us, owned by User:
-RuntimeDirectory=midbook
-StateDirectory=midbook
-Environment=TELEGRAM_LOCK_FILE=/run/midbook/telegram.lock
-Environment=TELEGRAM_OFFSET_FILE=/var/lib/midbook/telegram-offset
-ExecStart=/usr/bin/env pnpm bot
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
+The unit files are in `deploy/`: `midbook-api.service`, `midbook-bot.service`, `midbook.nginx.conf` and the env template `midbook.env.example`. The numbered steps are in "Copy-paste deploy" below.
 
 Notes:
 
 - `pnpm bot` runs `tsx server/telegram/run.ts`. The bot reads `process.env` only (it does not load `.env` itself), so the env must come from `EnvironmentFile=`. Do not rely on a `.env` in the checkout.
-- `RuntimeDirectory=midbook` creates `/run/midbook` before start, which satisfies "the lock path's directory exists". It is cleared on reboot, so a lock never outlives a reboot, while the offset lives under `StateDirectory` and persists.
-- The `Environment=` lines for the lock and offset paths are absolute on purpose; see the next section.
+- `RuntimeDirectory=midbook` creates `/run/midbook` before start, which satisfies "the lock path's directory exists". It is cleared on reboot, so a lock never outlives a reboot, while the offset lives under `StateDirectory` and persists. The env template points `TELEGRAM_LOCK_FILE` and `TELEGRAM_OFFSET_FILE` at them.
 - On a signal the bot exits at once and its exit hook frees the lock, so `systemctl restart` is safe. An update cut short by the exit is replayed (at-least-once).
+- Run `pnpm build` before (re)starting the API: it serves whatever is in `dist/` and refuses to start without `dist/index.html`. Keep it on a loopback host. Do not use `pnpm dev` or `vite preview` for a public site.
 
-### API unit
+## Copy-paste deploy
 
-Sketch, with placeholder paths and port. Same user, `EnvironmentFile=` and `Restart=on-failure` as the bot. Check the real node, pnpm and checkout locations first.
+Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbook`, repo URL `<REPO_URL>`. Change them everywhere (the files in `deploy/` use the same names). Run as a sudo-capable admin on a fresh Debian or Ubuntu VPS. Nothing here has been run on the real box.
 
-```ini
-# /etc/systemd/system/midbook-api.service
-[Unit]
-Description=Midbook site and API (node:http)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=midbook
-WorkingDirectory=/srv/midbook
-EnvironmentFile=/etc/midbook/midbook.env
-Environment=MIDBOOK_SERVER_HOST=127.0.0.1
-Environment=MIDBOOK_SERVER_PORT=3000
-ExecStart=/usr/bin/env pnpm start
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Run `pnpm build` before (re)starting: the server serves whatever is in `dist/` and refuses to start without `dist/index.html`. Keep it on a loopback host. Do not use `pnpm dev` or `vite preview` for a public site.
+1. DNS: point an A (and AAAA) record for `midbook.example.com` at the VPS. Open only 22, 80 and 443 in the firewall.
+2. Packages (Node 22 to match CI; check `node -v`):
+   ```bash
+   sudo apt update && sudo apt install -y nginx certbot python3-certbot-nginx git curl
+   # Node 22 from NodeSource or nvm, then:
+   sudo npm install -g pnpm@10.34.6
+   ```
+3. User and checkout (no login shell, owns the checkout):
+   ```bash
+   sudo useradd --system --create-home --shell /usr/sbin/nologin midbook
+   sudo mkdir -p /srv/midbook && sudo chown midbook:midbook /srv/midbook
+   sudo -u midbook git clone <REPO_URL> /srv/midbook
+   ```
+4. Install and build (a full install: `tsx` and `vite` are devDependencies):
+   ```bash
+   cd /srv/midbook
+   sudo -u midbook pnpm install --frozen-lockfile
+   sudo -u midbook pnpm build
+   ```
+5. Env file, filled by hand (never paste values into chat or this repo). Set `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS=https://midbook.example.com` and leave `HL_TESTNET_AGENT_KEY` unset:
+   ```bash
+   sudo install -d -m 0750 -o root -g midbook /etc/midbook
+   sudo install -m 0640 -o root -g midbook /srv/midbook/deploy/midbook.env.example /etc/midbook/midbook.env
+   sudoedit /etc/midbook/midbook.env
+   ```
+   One file feeds both services, so the bot also sees the API's names. Leave the Hedera and Explain values empty if you do not need them, or split the file per service.
+6. systemd:
+   ```bash
+   sudo cp /srv/midbook/deploy/midbook-api.service /srv/midbook/deploy/midbook-bot.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now midbook-api
+   journalctl -u midbook-api -n 20 --no-pager   # "Midbook server listening on 127.0.0.1:3000"
+   ```
+   Start the bot only once `TELEGRAM_BOT_TOKEN` is set: `sudo systemctl enable --now midbook-bot`, then look for "Midbook Telegram bot started". With `TELEGRAM_OWNER_CHAT_ID` empty it logs the chat ids it sees: write yours into the env file and `sudo systemctl restart midbook-bot`.
+7. nginx, first with HTTP only so certbot can validate:
+   ```bash
+   sudo cp /srv/midbook/deploy/midbook.nginx.conf /etc/nginx/sites-available/midbook
+   sudo sed -i 's/midbook.example.com/<YOUR_DOMAIN>/g' /etc/nginx/sites-available/midbook
+   ```
+   Comment out the whole `listen 443` server block (it needs certificates that do not exist yet), then:
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/midbook /etc/nginx/sites-enabled/midbook
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+8. certbot (issues the certificate and renews it on a timer):
+   ```bash
+   sudo certbot certonly --nginx -d <YOUR_DOMAIN>
+   ```
+   Uncomment the `listen 443` block, then `sudo nginx -t && sudo systemctl reload nginx`.
+9. Smoke tests (replace the domain). `MIDBOOK_TRUST_PROXY=1` is already in the env template:
+   ```bash
+   D=https://midbook.example.com
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/"                 # 200
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/app"              # 200 (SPA fallback)
+   curl -s -o /dev/null -w '%{http_code}\n' "http://midbook.example.com/"  # 301 to https
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/nope"         # 404 JSON
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/audit"        # 200 (503 if the audit is offline or unconfigured)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/x402/summary" # 402
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST "$D/api/explain" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'                    # 400 (origin accepted, body invalid)
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST "$D/api/explain" -H 'Content-Type: application/json' -H 'Origin: https://evil.example' -d '{}' # 403
+   curl -s -w ' %{http_code}\n' -X POST "$D/api/execute" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'  # 503 not_configured while HL_TESTNET_AGENT_KEY is unset
+   ```
+   The `/api/explain` 400 for `{}` is the expected answer to an invalid body; the point is that it is not 403. For the 429, send more than `MIDBOOK_EXPLAIN_RATE_LIMIT` (default 30) requests in a window and expect `Retry-After`. Then check that `journalctl -u midbook-api` shows no secret values.
+10. Update:
+    ```bash
+    cd /srv/midbook
+    sudo -u midbook git fetch && sudo -u midbook git pull --ff-only
+    sudo -u midbook pnpm install --frozen-lockfile
+    sudo -u midbook pnpm build
+    sudo systemctl restart midbook-api midbook-bot
+    ```
+11. Rollback: see "Rollback" below. In short: `git log --oneline -5`, `sudo -u midbook git checkout <previous-commit>`, rerun step 10 from `pnpm install`, and re-run the smoke tests.
 
 ## Env and secret handling (names only)
 
@@ -154,7 +178,7 @@ The cap resets on a process restart. It is a runaway guard on testnet, not a quo
 The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller may run.
 
 - **Lock file** (`TELEGRAM_LOCK_FILE`, default `./.midbook-telegram.lock`): an exclusive pid file. A second poller exits with "Another Midbook Telegram poller is already running". A lock whose pid is dead or unreadable is stolen.
-- **The default is cwd-relative.** A second process started from another directory would use a different lock file and miss the first one. Set an absolute path on the VPS (the unit above does) and use the same value for every way the bot could be started, including manual runs.
+- **The default is cwd-relative.** A second process started from another directory would use a different lock file and miss the first one. Set an absolute path on the VPS (the env template does) and use the same value for every way the bot could be started, including manual runs.
 - **Offset file** (`TELEGRAM_OFFSET_FILE`, default `./.midbook-telegram-offset`): the next `getUpdates` offset, written after each handled update, so a restart does not skip updates and replays at most the update that was in flight. Keep it somewhere that survives reboots, and use an absolute path.
 - **Webhook cleared at startup.** The loop calls `deleteWebhook` before polling. If something else (another host, a leftover test process, a webhook set elsewhere) is also polling, Telegram answers HTTP 409 to one of them. 409 in the logs means a second consumer exists somewhere; find and stop it. Do not just restart in a loop.
 - The unit uses `Restart=on-failure`. A start that fails because the lock is held exits non-zero and will be retried every `RestartSec`; that is correct while a genuine instance runs, but it is a sign to check for a stray manual `pnpm bot`.
@@ -192,4 +216,4 @@ Keep the previous built `dist/` (for example as a dated directory with a symlink
 - The domain, DNS and the exact public origin to put in `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`.
 - Firewall tooling and what the Hostinger panel exposes. This document makes no claim about hPanel.
 - Service user name and checkout path (placeholders above).
-- The API unit and the proxy rules are untested sketches: nothing has run on the VPS. Confirm the proxy passes `Host` and appends to `X-Forwarded-For` (`$proxy_add_x_forwarded_for`) and that `MIDBOOK_TRUST_PROXY=1` is set, as described above.
+- The units, the nginx config and the steps are untested: nothing has run on the VPS. Confirm the proxy passes `Host` and appends to `X-Forwarded-For` (`$proxy_add_x_forwarded_for`) and that `MIDBOOK_TRUST_PROXY=1` is set, as described above.
