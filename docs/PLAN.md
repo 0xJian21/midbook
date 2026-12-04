@@ -69,7 +69,7 @@ Real landing at `/`, name/logo, demo video, "keys and quantum" note, README poli
 - Status: part 1 (the landing page only) implemented on branch `m12-landing`; the demo video and the keys/quantum note are not in this PR; awaiting review and merge, not yet accepted.
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
 - Pre-deploy checklist:
-  - [ ] Pre-deploy: /api/explain needs a rate limit and an origin check before any public deploy.
+  - [x] Pre-deploy: /api/explain needs a rate limit and an origin check before any public deploy. Status: implemented on branch `explain-guard` (`server/explain-guard.ts`), awaiting review and merge; not a public deploy. A deploy must set `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`.
 
 ## Day targets
 - **Dec 4**: M0 to M3 (read-only skeleton and explain). Stretch: start M4.
