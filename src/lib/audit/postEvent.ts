@@ -61,6 +61,9 @@ const approvalTokens = new Map<string, string>()
 // True when a drafted intent cannot be approved any more: its token never arrived or was lost.
 export const approvalLost = (draftId: string) => !approvalTokens.has(draftId) && !inFlight.has(`${draftId}:drafted`)
 
+// True when the server recorded this intent's approval. Execute is refused without it.
+export const approvalRecorded = (draftId: string) => loadPostedIds().includes(`${draftId}:approved`)
+
 function toItem(body: unknown): AuditListItem | null {
   if (typeof body !== "object" || body === null) return null
   const b = body as Record<string, unknown>

@@ -91,6 +91,9 @@ test("a failed post shows a small line and does not break the console", async ({
   await expect(page.getByTestId("draft-status-SOL")).toHaveText("Intent stated")
   await page.getByTestId("draft-approve-SOL").click()
   await expect(page.getByTestId("draft-status-SOL")).toHaveText("Approved")
+  // The server recorded nothing, so the card must not offer Execute.
+  await expect(page.getByTestId("draft-unrecorded-SOL")).toBeVisible()
+  await expect(page.getByTestId("exec-panel-SOL")).toHaveCount(0)
 })
 
 test("approve sends the server's token in a header, not in the event, and a lost token says so", async ({ page }) => {

@@ -18,7 +18,7 @@ import { isSmallBalance, isSmallPerp } from "@/lib/dust"
 import type { DataSource } from "@/lib/demo"
 import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
 import { loadDrafts, saveDrafts } from "@/lib/draftStore"
-import { approvalLost, getPosted, subscribePosted } from "@/lib/audit/postEvent"
+import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
 import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
@@ -199,7 +199,14 @@ export function HedgeGroups({
               The approval token is missing (page reloaded or the post failed). State the intent again to approve it.
             </p>
           )}
-          {d.status === "approved" && d.decision.kind === "allow" && <ExecutePanel draft={d} source={source} />}
+          {d.status === "approved" && d.decision.kind === "allow" &&
+            (approvalRecorded(d.id) ? (
+              <ExecutePanel draft={d} source={source} />
+            ) : (
+              <p className="text-sm text-muted-foreground" data-testid={`draft-unrecorded-${d.underlying}`}>
+                The server did not record this approval, so Execute is unavailable. State the intent again.
+              </p>
+            ))}
         </DraftCard>
       ))}
 
