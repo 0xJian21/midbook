@@ -5,6 +5,7 @@ import { Snapshot } from "@/Snapshot"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
 import type { DataSource } from "@/lib/demo"
 import type { OnDraftEvent } from "@/lib/draft"
+import { postDraftEvent } from "@/lib/audit/postEvent"
 import { dash } from "@/lib/format"
 import { smallUngrouped } from "@/lib/dust"
 import { formatUsd, groupLegs } from "@/lib/hedge"
@@ -104,7 +105,7 @@ export function PortfolioView({
           showSmall={showSmall}
           markets={p.markets}
           scope={scope}
-          onDraftEvent={onDraftEvent}
+          onDraftEvent={onDraftEvent ?? ((e) => void postDraftEvent(e, source === "demo" ? "demo" : "live"))}
         />
       )}
     </div>
