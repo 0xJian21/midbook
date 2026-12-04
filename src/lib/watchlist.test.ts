@@ -61,4 +61,9 @@ describe("parseWatchlist", () => {
     ])
     expect(parseWatchlist(raw)).toEqual([{ address: A, included: true }])
   })
+  it("stores the trimmed address, never the padded stored string", () => {
+    expect(parseWatchlist(JSON.stringify([{ address: ` ${A}\n`, included: false }]))).toEqual([
+      { address: A, included: false },
+    ])
+  })
 })

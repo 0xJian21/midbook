@@ -37,7 +37,7 @@ export function parseWatchlist(raw: string | null): WatchEntry[] {
   for (const e of data) {
     if (typeof e?.address !== "string" || typeof e?.included !== "boolean") continue
     const r = addAddress(list, e.address)
-    if (r.ok && r.list.length > list.length) list = [...list, { address: e.address, included: e.included }]
+    if (r.ok && r.list.length > list.length) list = [...list, { address: e.address.trim(), included: e.included }]
   }
   return list
 }
