@@ -202,3 +202,7 @@ See `docs/prompts/m5.md` for the full prompt.
 Follow-up prompt (Claude Code, Dec 4): chunk `/status` under 4096 characters and add the env-gated one-shot demo drift alert. See `docs/prompts/m5-status-chunk.md` for the full prompt.
 
 Follow-up (Dec 4): `sendMessage` returns the Telegram `message_id` so `run.ts` can log `Demo alert delivered message_id=…` (no chat id, no text). `/status` logs `Answered /status` after every chunk is sent. Author: Claude Code / Talos, on the M5 branch.
+
+Follow-up (Dec 4): persisted getUpdates offset (`server/telegram/offset.ts` and tests). Author: Claude Code. Prompt: `docs/prompts/m5-bot-reliability.md`, which is also recorded here as the prompt for all of the bot-reliability follow-up.
+
+Follow-up (Dec 4): single-instance pid lock for the poller (`server/telegram/lock.ts` and tests). Author: Claude Code.
