@@ -1,8 +1,11 @@
 // Entry point: `pnpm bot`. Long polling, no webhook, so it needs an always-on Node host.
-// The only file here without unit tests; everything it wires up is tested.
+// The only file here without unit tests; everything it wires up is tested. One poller at a time (lock file).
 import { ADDRESS_RE, fetchPortfolio } from "../../src/lib/hyperliquid.ts"
 import { createTelegramApi } from "./api.ts"
 import { createBot } from "./bot.ts"
+import { acquireLock, DEFAULT_LOCK_FILE } from "./lock.ts"
+import { DEFAULT_OFFSET_FILE, loadOffset, saveOffset } from "./offset.ts"
+import { runPollLoop } from "./pollLoop.ts"
 
 const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -12,6 +15,16 @@ if (!token) {
   console.error("TELEGRAM_BOT_TOKEN is not set. See .env.example.")
   process.exit(1)
 }
+
+// One getUpdates consumer only: a second one would get HTTP 409 and split the updates.
+let lock: ReturnType<typeof acquireLock>
+try {
+  lock = acquireLock(process.env.TELEGRAM_LOCK_FILE || DEFAULT_LOCK_FILE)
+} catch (e) {
+  log(e instanceof Error ? e.message : "Could not take the lock file")
+  process.exit(1)
+}
+process.on("exit", () => lock.release())
 
 const watched = (process.env.TELEGRAM_WATCH_ADDRESSES ?? "")
   .split(",")
@@ -55,26 +68,17 @@ async function pollAlerts() {
 }
 
 log(`Midbook Telegram bot started. Watching ${valid.length} address(es) every ${pollSeconds}s.`)
-void pollAlerts()
+void pollAlerts() // own timer, never awaited by the getUpdates loop
 setInterval(pollAlerts, pollSeconds * 1000)
 
-let offset = 0
-let backoffMs = 1000
-while (true) {
-  try {
-    const updates = await api.getUpdates(offset, 25)
-    backoffMs = 1000
-    for (const update of updates) {
-      offset = update.update_id + 1
-      try {
-        await bot.handleUpdate(update)
-      } catch {
-        log("Update handler failed")
-      }
-    }
-  } catch {
-    log(`getUpdates failed, retrying in ${backoffMs / 1000}s`)
-    await sleep(backoffMs)
-    backoffMs = Math.min(backoffMs * 2, 60_000)
-  }
-}
+// Exit now on a signal; the exit hook frees the lock. A cut-short update replays (at-least-once).
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => process.exit(0))
+const offsetFile = process.env.TELEGRAM_OFFSET_FILE || DEFAULT_OFFSET_FILE
+await runPollLoop({
+  api,
+  handleUpdate: bot.handleUpdate,
+  loadOffset: () => loadOffset(offsetFile),
+  saveOffset: (n) => saveOffset(offsetFile, n),
+  log,
+  sleep,
+})
