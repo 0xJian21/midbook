@@ -273,6 +273,24 @@ describe("/api/audit", () => {
     expect(client.submitMessage).not.toHaveBeenCalled()
   })
 
+  it("refuses an approved or rejected record for an M6-denied intent, as live seq 6 and 9 were", async () => {
+    const client = fakeClient()
+    await start(online(realService(client)))
+    for (const kind of ["approved", "rejected"]) {
+      const denied = { ...draft(2), eventId: `ETH-2:${kind}`, kind, notionalUsd: 9000, decision: "deny", reason: "over_order_cap" }
+      const r = await post(JSON.stringify(denied))
+      expect(r.status).toBe(400)
+      expect(json(r)).toEqual({ ok: false, error: "invalid_event" })
+      // A forged allow on an over-cap notional is refused too.
+      const forged = { ...denied, eventId: `ETH-3:${kind}`, decision: "allow", reason: "within_caps" }
+      expect((await post(JSON.stringify(forged))).status).toBe(400)
+    }
+    expect(client.submitMessage).not.toHaveBeenCalled()
+    const ok = await post(JSON.stringify({ ...draft(4), eventId: "ETH-4:rejected", kind: "rejected" }))
+    expect(ok.status).toBe(200)
+    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+  })
+
   it("415s a bad content-type", async () => {
     await start(online(realService(fakeClient())))
     const r = await post(JSON.stringify(draft()), { "content-type": "text/plain" })

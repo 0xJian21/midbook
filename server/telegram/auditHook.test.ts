@@ -85,6 +85,19 @@ describe("Telegram audit hook", () => {
     expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Not allowed")
   })
 
+  it("dismissing a denied intent posts no approved or rejected record", async () => {
+    const { tg, bot, posted, seen, buttons } = setup()
+    await bot.pollOnce(ADDRESS)
+    await flush()
+    const denied = seen.findIndex((s) => s.e.draft.decision.kind === "deny")
+    const before = posted.mock.calls.length
+    await bot.handleUpdate(cb(buttons(denied)[0].callback_data))
+    await flush()
+    expect(seen.at(-1)!.e.draft.status).toBe("rejected")
+    expect(posted).toHaveBeenCalledTimes(before)
+    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Rejected")
+  })
+
   it("a second press posts nothing more", async () => {
     const { bot, posted, buttons } = setup()
     await bot.sendDemoAlert()
