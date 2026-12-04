@@ -106,6 +106,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5 review: owner id must be digits with no leading zero, so a typo like `01001` is fail-closed instead of silently becoming 1001; tests added. |
 | server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5 review: a draft is emitted as drafted only after Telegram accepted the message, and is dropped from memory if the send fails, so a retry no longer leaves orphan drafts or duplicate drafted audit events; test fails without the fix. |
 | server/telegram/status.ts, server/telegram/status.test.ts, server/telegram/fixtures.ts, server/telegram/bot.ts, server/telegram/bot.test.ts | Claude Code | M5: `chunkText` packs the `/status` reply on line boundaries (hard-splits an over-long line) and the bot sends the chunks one by one, each within Telegram's 4096 limit; a failed later chunk throws instead of looking delivered. Tests use 90 cloned groups and a long single line. |
+| server/telegram/bot.ts, server/telegram/bot.test.ts, server/telegram/run.ts, .env.example | Claude Code | M5: `sendDemoAlert` posts one SOL demo-fixture drift draft (labelled Demo data, Approve and Reject) to the owner; `run.ts` calls it once at startup only when `TELEGRAM_DEMO_ALERT` is exactly `1`. No-op without an owner. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

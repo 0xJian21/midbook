@@ -1,7 +1,9 @@
 // The Telegram bot core. Pure of I/O: the API, the portfolio loader, the clock and the log are
 // all injected. Read-only: nothing here signs, holds a key or talks to the exchange.
+import { DEMO_PORTFOLIO, DATA_SOURCE_LABEL } from "../../src/lib/demo.ts"
+import { pct } from "../../src/lib/format.ts"
 import { decideAndEmit, describeDraft, draftHedgeFix, ruleLine, type Draft, type OnDraftEvent } from "../../src/lib/draft.ts"
-import { groupLegs } from "../../src/lib/hedge.ts"
+import { DRIFT_ALERT_PCT, groupLegs } from "../../src/lib/hedge.ts"
 import { ADDRESS_RE, type Portfolio } from "../../src/lib/hyperliquid.ts"
 import { DEFAULT_POLICY_CONFIG } from "../../src/lib/policy/config.ts"
 import { INITIAL_POLICY_STATE } from "../../src/lib/policy/policy.ts"
@@ -158,5 +160,15 @@ export function createBot(deps: BotDeps) {
     alertState = next
   }
 
-  return { handleUpdate, pollOnce }
+  // Test hook for `pnpm bot`: one demo-fixture drift draft to the owner, so Approve and Reject work
+  // against this process's in-memory drafts. Labelled as demo data; never read from the exchange.
+  async function sendDemoAlert(): Promise<void> {
+    if (owner === null) return
+    const group = groupLegs(DEMO_PORTFOLIO.positions, DEMO_PORTFOLIO.balances, DEMO_PORTFOLIO.markets).find((g) => g.underlying === "SOL")
+    const draft = group && draftHedgeFix(group, DEFAULT_POLICY_CONFIG, INITIAL_POLICY_STATE, now())
+    if (!group || group.drift === null || !draft) throw new Error("Demo SOL fixture no longer yields a draft")
+    await postDraft(owner, `${DATA_SOURCE_LABEL.demo}: SOL hedge drift is ${pct(group.drift)}, over the ${DRIFT_ALERT_PCT}% alert threshold.`, draft)
+  }
+
+  return { handleUpdate, pollOnce, sendDemoAlert }
 }

@@ -30,6 +30,15 @@ const bot = createBot({
   log,
 })
 
+// One-shot test hook, default off: only the exact value "1" sends a demo draft.
+if (process.env.TELEGRAM_DEMO_ALERT === "1") {
+  try {
+    await bot.sendDemoAlert()
+  } catch {
+    log("Demo alert failed")
+  }
+}
+
 let polling = false
 async function pollAlerts() {
   if (polling) return

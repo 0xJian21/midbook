@@ -3,6 +3,7 @@ import type { Update } from "./api"
 import { createTelegramApi } from "./api"
 import { createBot } from "./bot"
 import { createFakeTelegram } from "./fakeTelegram"
+import { DEMO_PORTFOLIO } from "../../src/lib/demo"
 import { groupLegs } from "../../src/lib/hedge"
 import { chunkText, formatStatus } from "./status"
 import { ADDRESS, bigPortfolio, demoPortfolio } from "./fixtures"
@@ -361,5 +362,39 @@ describe("/status chunking", () => {
     const { tg, bot } = setup()
     await bot.handleUpdate(msg("/status " + ADDRESS))
     expect(tg.of("sendMessage")).toHaveLength(1)
+  })
+})
+
+describe("demo alert", () => {
+  it("sends one labelled demo draft with Approve and Reject, under the cap, to the owner", async () => {
+    const { tg, bot } = setup()
+    await bot.sendDemoAlert()
+    const calls = tg.of("sendMessage")
+    expect(calls).toHaveLength(1)
+    const { text, chat_id, reply_markup } = calls[0].body
+    expect(chat_id).toBe(OWNER)
+    expect(text).toContain("Demo data")
+    expect(text).not.toContain("Live")
+    expect(text).toContain("Draft: Sell 3 SOL perp, about $300.00")
+    expect(text).toContain("Allowed by: within caps")
+    expect(reply_markup.inline_keyboard.flat().map((b: { text: string }) => b.text)).toEqual(["Approve", "Reject"])
+    expect(DEMO_PORTFOLIO.positions.some((p) => p.coin === "SOL")).toBe(true)
+  })
+
+  it("its Approve button works in the same process", async () => {
+    const { tg, bot } = setup()
+    await bot.sendDemoAlert()
+    const data = tg.of("sendMessage")[0].body.reply_markup.inline_keyboard[0][0].callback_data
+    await bot.handleUpdate({
+      update_id: 2,
+      callback_query: { id: "q1", from: { id: OWNER }, data, message: { message_id: 100, chat: { id: OWNER, type: "private" } } },
+    } as Update)
+    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Approved")
+  })
+
+  it("is a no-op when the owner is unset", async () => {
+    const { tg, bot } = setup({ owner: "" })
+    await bot.sendDemoAlert()
+    expect(tg.calls).toEqual([])
   })
 })
