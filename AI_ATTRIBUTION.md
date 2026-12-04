@@ -381,3 +381,12 @@ See `docs/prompts/m12-docs.md` for the full prompt.
 See `docs/prompts/chart-polish.md` for the full prompt.
 | src/lib/history.ts, src/lib/history.test.ts, src/Snapshot.tsx, e2e/snapshot.spec.ts | Claude Code | Chart polish: y-ticks skip a non-zero tick within 15% of the span of $0 (or reading the same as the zero label) with the domain taken from the data, and the x-axis always labels the final day; unit and Playwright tests updated. |
 | src/lib/history.test.ts | Claude Code | Chart polish: tests that All starts on the earliest first event day, for a young account and across aggregated addresses. |
+### Telegram audit hook (Claude Code)
+
+See `docs/prompts/tg-audit-hcs.md` for the full prompt.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `server/telegram/auditHook.ts` | Claude Code | Posts Telegram draft events through the shared `AuditService` and `toDraftAuditEvent`. |
+| `server/telegram/auditHook.test.ts` | Claude Code | Mocked-service tests: approve, reject, denied, non-owner, post failure. |
+Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet): three verified findings fixed with tests. (1) `makeTelegramAuditOnEvent` now treats a missing or garbled `hcs.config.json` as `Audit not configured` and still starts the bot. (2) `demoIds` is keyed by the short callback id so a live and demo draft in the same millisecond keep their scopes; evicted drafts drop their demo flag. (3) `toDraftAuditEvent` runs inside the hook's try so a mapping failure cannot become an unhandled rejection. Author: Talos (direct edit after the TUI).
