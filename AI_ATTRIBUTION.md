@@ -172,6 +172,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | README.md | Claude Code | M12 docs: rewritten to cover status (Phase 1 read-only default, M7 not built, MCP/x402, Uniswap and ENS planned), the security model in SPEC's wording, how to run, and the dev-server-only `/api/explain` and `/api/audit`. |
 | docs/KEYS.md | Claude Code | M12 docs: how keys and secrets are handled today, the M7 plan (not built), and what the key model does and does not protect. |
 | docs/prompts/m5-review.md | Claude Code | M5 fresh-session review prompt (`git diff origin/m4-draft..HEAD`, server/telegram/, run.ts, docs), saved verbatim; added to the repo in `cd956e7`. The fixes it led to are the "M5 review" rows above. |
+| docs/DEMO_SCRIPT.md | Claude Code | M12 docs: 2-3 minute demo outline for `/app?demo=1`, checked against the running dev server; flags the audit posting and Telegram steps that were not live-checked. |
 | docs/prompts/m12-docs.md | Claude Code | M12 docs prompt, verbatim (README, keys note, demo script, attribution completeness). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
