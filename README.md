@@ -15,7 +15,7 @@ Built and on main: the console, hedge groups, Explain (rule-based, with an optio
 ## Telegram bot
 `pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision; nothing is sent to the exchange.
 
-Not built: M7 live execution (nothing is ever sent to the exchange). Planned, not shipped: the MCP/x402 API and ENS identity. See [docs/PLAN.md](docs/PLAN.md).
+Not built: M7 live execution (nothing is ever sent to the exchange). Planned, not shipped: the MCP/x402 API. See [docs/PLAN.md](docs/PLAN.md).
 
 Try it without an address: open `/app?demo=1` (all figures are invented and labelled "Demo data"). A walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
@@ -50,6 +50,9 @@ Environment variables are listed by name only in [.env.example](.env.example). V
 
 ### Uniswap price check (M9, read-only)
 The intent card shows a spot price check from one Uniswap v3 QuoterV2 `eth_call` on Ethereum (ETH via the WETH/USDC 0.05% pool; other underlyings say no pool is configured). It is not a swap: nothing is signed or sent. `/api/quote` is mounted on the Vite dev server only (not preview). The call uses a keyless public RPC by default; `MIDBOOK_ETH_RPC_URL` (name only in `.env.example`) overrides it. Tests mock the endpoint; `pnpm quote:smoke` is an opt-in live check that quotes 1 WETH to USDC once and is never run by `pnpm test`.
+
+### ENS identity (M10, read-only)
+Read-only. Watchlist rows in the console and Telegram `/status` show an address's primary ENS name (and a small avatar in the console) when it resolves and still points back at that address; otherwise they show the short address. Set `MIDBOOK_AGENT_ENS` to show the agent's own ENS name in the console header and Telegram `/start`; unset keeps the "Midbook" label. Resolution is keyless `eth_call`s to the ENS Universal Resolver over the same public Ethereum RPC as the Uniswap quote (`MIDBOOK_ETH_RPC_URL` to override). In the console it is served by the dev-server `/api/ens` route only, not `vite preview`. Only https avatar records are shown. `pnpm ens:smoke` is an opt-in live check (resolves vitalik.eth's address). The MCP API will publish the agent identity through `agentIdentity` when M11 lands.
 
 ### Telegram bot
 `pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision in the bot process; nothing is sent to the exchange.

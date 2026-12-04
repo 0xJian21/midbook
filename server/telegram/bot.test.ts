@@ -16,7 +16,9 @@ const msg = (text: string, chat = OWNER, from = OWNER, id = 1): Update => ({
   message: { chat: { id: chat, type: "private" }, from: { id: from }, text },
 })
 
-function setup(opts: { owner?: string; load?: () => Promise<ReturnType<typeof demoPortfolio>> } = {}) {
+function setup(
+  opts: { owner?: string; load?: () => Promise<ReturnType<typeof demoPortfolio>>; resolveName?: (a: string) => Promise<string | null>; agentName?: () => Promise<string | null> } = {},
+) {
   const tg = createFakeTelegram(TOKEN)
   const logs: string[] = []
   const loadPortfolio = vi.fn(opts.load ?? (async () => demoPortfolio()))
@@ -24,6 +26,8 @@ function setup(opts: { owner?: string; load?: () => Promise<ReturnType<typeof de
     ownerChatId: opts.owner ?? String(OWNER),
     api: createTelegramApi(TOKEN, tg.fetch),
     loadPortfolio,
+    resolveName: opts.resolveName,
+    agentName: opts.agentName,
     now: () => Date.UTC(2026, 11, 4, 9, 0, 0),
     log: (l) => logs.push(l),
   })
@@ -77,6 +81,24 @@ describe("commands", () => {
     await bot.handleUpdate(msg("/start"))
     expect(tg.of("sendMessage")[0].body.chat_id).toBe(OWNER)
     expect(tg.of("sendMessage")[0].body.text).toContain("/status <address>")
+  })
+
+  it("/start names the agent's ENS when it resolves, and keeps plain Midbook when it does not", async () => {
+    const named = setup({ agentName: async () => "midbook.eth" })
+    await named.bot.handleUpdate(msg("/start"))
+    expect(named.tg.of("sendMessage")[0].body.text).toContain("Midbook (midbook.eth) is read-only")
+    const none = setup({ agentName: async () => null })
+    await none.bot.handleUpdate(msg("/start"))
+    expect(none.tg.of("sendMessage")[0].body.text).toMatch(/^Midbook is read-only/)
+  })
+
+  it("/status shows the ENS name when resolved, and the plain address when not", async () => {
+    const named = setup({ resolveName: async () => "alice.eth" })
+    await named.bot.handleUpdate(msg(`/status ${ADDRESS}`))
+    expect(named.tg.of("sendMessage")[0].body.text).toContain("Midbook status for alice.eth (0x")
+    const none = setup({ resolveName: async () => null })
+    await none.bot.handleUpdate(msg(`/status ${ADDRESS}`))
+    expect(none.tg.of("sendMessage")[0].body.text).toContain(`Midbook status for ${ADDRESS}\n`)
   })
 
   it("anything else gets the help line and is never treated as an instruction", async () => {

@@ -1,8 +1,8 @@
 // Read-only Uniswap v3 spot price check. One QuoterV2 eth_call over a keyless public Ethereum RPC.
 // No signing, no approvals, no swap. Pure of I/O except the injected fetch.
+import { DEFAULT_ETH_RPC_URL, ethCall } from "../eth.ts"
 
 export const QUOTER_V2 = "0x61fFE014bA17989E743c5F6cB21bF9697530B21e"
-export const DEFAULT_ETH_RPC_URL = "https://ethereum-rpc.publicnode.com"
 // quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96))
 const SELECTOR = "c6a5026a"
 
@@ -74,26 +74,9 @@ export async function getQuote(
   const amountIn = toUnits(amount, pool.tokenIn.decimals)
   if (amountIn === null) return { ok: false, error: "invalid_amount" }
 
-  let json: { result?: unknown; error?: unknown }
-  try {
-    const res = await doFetch(rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "eth_call",
-        params: [{ to: QUOTER_V2, data: encodeQuoteCall(pool, amountIn) }, "latest"],
-      }),
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!res.ok) return { ok: false, error: "rpc_failed" }
-    json = (await res.json()) as typeof json
-  } catch {
-    return { ok: false, error: "rpc_failed" }
-  }
-  if (json.error !== undefined) return { ok: false, error: "rpc_failed" }
-  const out = decodeAmountOut(json.result)
+  const call = await ethCall(QUOTER_V2, encodeQuoteCall(pool, amountIn), { fetch: doFetch, rpcUrl })
+  if (!call.ok) return { ok: false, error: "rpc_failed" }
+  const out = decodeAmountOut(call.result)
   if (out === null) return { ok: false, error: "bad_response" }
 
   const amountOutUsdc = fromUnits(out, pool.tokenOut.decimals)

@@ -1,5 +1,6 @@
 import { loadEnv, type Plugin } from "vite"
-import { DEFAULT_ETH_RPC_URL, getQuote, type QuoteError } from "./quote.ts"
+import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
+import { getQuote, type QuoteError } from "./quote.ts"
 
 const STATUS: Record<QuoteError, number> = { no_pool: 404, invalid_amount: 400, rpc_failed: 502, bad_response: 502 }
 

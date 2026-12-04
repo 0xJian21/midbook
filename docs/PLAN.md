@@ -64,6 +64,7 @@ Quotes for spot leg and rebalancing in intent plans. Quote-only.
 ### M10 ENS
 ENS name for agent and user identity in console, Telegram, and MCP metadata.
 - Accept: names resolve and display; fallback is the short address.
+- Status: console and Telegram. Keyless read-only resolve of the primary name (ENS Universal Resolver `eth_call`, forward-checked) and the https avatar record, over the same RPC and `MIDBOOK_ETH_RPC_URL` as M9. Watchlist rows show the name and a small avatar (short address on a miss; full address in `title`); Telegram `/status` shows the name. Optional `MIDBOOK_AGENT_ENS` shows the agent's own name in the console header and Telegram `/start`. Served by the dev-server `/api/ens` route only. `pnpm ens:smoke` is the opt-in live check. MCP metadata is deferred to M11: `agentIdentity` in `server/ens/ens.ts` is the helper it will call.
 
 ### M11 MCP/x402
 MCP server exposing read and explain tools (and state intent, no execute); x402 payment on one endpoint.
