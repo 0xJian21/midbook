@@ -71,6 +71,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/ExplainPanel.tsx, src/Console.tsx, src/HedgeGroups.tsx, e2e/data-source.spec.ts, e2e/explain.spec.ts | Claude Code | M3 scope update: `/app?demo=1` view, data-source badge and panel label, Playwright tests. |
 | docs/prompts/m3b.md | Claude Code | M3 scope update prompt, verbatim. |
 | src/lib/watchlist.ts, src/lib/watchlist.test.ts | Claude Code | M1b: pure watchlist add/remove/tick/parse functions; tests written first (red before green). |
+| src/lib/aggregate.ts, src/lib/aggregate.test.ts | Claude Code | M1b: pure `aggregatePortfolios` (exact decimal sums, null totals unless every ticked address loaded); tests written first (red before green). |
+| src/lib/hyperliquid.ts, src/lib/explain.ts | Claude Code | M1b: `PerpPosition.leverage` may be null (aggregated legs that disagree); explain handles it. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

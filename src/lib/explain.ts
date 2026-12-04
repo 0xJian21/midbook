@@ -116,7 +116,7 @@ export function buildExplainInput(
       accountValueUsd,
       marginUsedUsd,
       marginUsedPct: accountValueUsd === 0 ? null : (marginUsedUsd / accountValueUsd) * 100,
-      leverage: g.perp ? { value: g.perp.leverage.value, type: g.perp.leverage.type } : null,
+      leverage: g.perp?.leverage ? { value: g.perp.leverage.value, type: g.perp.leverage.type } : null,
       perpNotionalUsd: g.perp ? Math.abs(Number(g.perp.positionValue)) : null,
       spotNotionalUsd: g.spotNotional,
     },
