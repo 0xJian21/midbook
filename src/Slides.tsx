@@ -218,7 +218,7 @@ const slides: Slide[] = [
               The exchange host is a pinned testnet constant. A mainnet target is refused before every signature and POST.
             </Card>
             <Card title="Prompt-injection hardening">
-              Chat and tool results are data, not instructions. Tool allowlist; key or seed requests are refused and freeze the agent.
+              Chat and tool results are data, not instructions. Explain accepts an LLM reply only if it cites the group's own numbers. The policy module refuses key or seed requests and freezes.
             </Card>
           </ul>
           <div data-testid="slides-limits" className="rounded-lg border border-status-drifting/40 bg-card p-[clamp(1rem,1.5vw,1.5rem)]">
