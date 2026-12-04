@@ -2,55 +2,92 @@
 
 An agent for your whole on-chain portfolio.
 
-## What it is
-Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). It groups legs into hedge groups and tracks drift, funding and liquidation distance. When a hedge drifts it states a fix as an intent, M6 checks it, and a human approves or rejects the intent. Telegram-first, with a web console at `/app`, a landing page at `/` and pitch slides at `/slides` (10 full-screen slides; arrow keys, Space, Home and End move between them, and `/slides#3` links to one slide). Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
+Midbook watches solo Hyperliquid basis traders (spot long + perp short). It groups the legs into hedge groups and tracks drift, funding and liquidation distance, then explains in plain words what is off. When a hedge drifts it states the fix as an intent. A policy (M6) checks the intent against spend caps and an allowlist, and a human approves or rejects it. An approved intent can then be executed as one order on Hyperliquid **testnet**, after a second Confirm. Every step is recorded on a Hedera testnet audit topic. Midbook is Telegram-first, with a web console, pitch slides and a read-only MCP API. It was built for the ETHGlobal "Agentic Markets" hackathon (Dec 4 to Dec 7, 2026).
 
 Basis hedges break quietly and nobody watches them around the clock. Midbook does.
 
-## Status
-Phase 1 is the default: read-only. Public Hyperliquid info API, no keys.
+## Try it
 
-Built and on main: the console, hedge groups, Explain (rule-based, with an optional LLM), the M6 caps and allowlist, state intent and approve (approving records a decision only), the Telegram bot, a portfolio snapshot, a multi-address watchlist, and an audit log on a Hedera testnet topic.
-
-M7 (merged, PR #31): an approved, M6-allowed intent can be executed as one order on Hyperliquid **testnet only**, after a second Confirm step. The signer is a demo fallback, labelled in the UI: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Mainnet is hard-blocked in code.
-
-## Telegram bot
-`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>` and `/explain <address> [UNDERLYING]` (the console's What's off / Why it matters / Safe to ignore, rule-based unless `OPENROUTER_API_KEY` is set), alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision; nothing is sent to the exchange.
-
-Telegram never executes. M7 executes one approved intent on Hyperliquid testnet only (see below). See [docs/PLAN.md](docs/PLAN.md).
-
-Try it without an address: open `/app?demo=1` (all figures are invented and labelled "Demo data"). A walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
-
-## Security model
-From [docs/SPEC.md](docs/SPEC.md), which is the source of truth.
-
-- **Permission tiers.** T0 Read: public address data only, no keys. The default UX is read-only. T1 Propose: the agent states hedge-fix intents, a human approves the intent, no execution. T2 Approved execution: after the user confirms an intent, and only after M6 caps and allowlist allow it, the user approves a one-time, trade-only key for that move. No standing trade key. T3 Auto within caps: a possible later opt-in, off by default, not required for the hackathon. Moving up a tier is always an explicit user action, never an agent request.
-- **What executes today (M7, testnet only).** Only an intent that M6 allowed and you approved shows "Execute on testnet", and it needs a second Confirm. The server then checks that it recorded that exact approval (same underlying, market, side, notional and scope) and no denial, re-runs M6, and enforces its own $500 per order (worst-case notional) and $2,000 per UTC day, persisted in a gitignored `.midbook/m7-daily.json`, with each intent executed at most once. It builds exactly one marketable IOC perp order (testnet mid +/- 1%) and posts it to `https://api.hyperliquid-testnet.xyz`, a pinned constant that no env or parameter can change; a check before every signature and POST refuses a mainnet URL, phantom-agent source `a` or a non-`Exchange`/1337 domain. Only `order` and `cancel` can be built or signed. The browser gets back only the status, order id, filled size, average price or a fixed error code, and one `executed` event goes to the audit log.
-- **The demo signer (option B fallback).** "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." The box's testnet API wallet key is read from server env at signing time only and never reaches the browser, a log or a response. It sits behind one function (`server/hl/signer.ts`) so option C can replace it.
-- **No standing trade key (option C, the plan, not built).** For each confirmed move the user would sign a readable `approveAgent` for a fresh throwaway key; Midbook would use it for exactly one M6-gated order and never store it. "One-time" would be enforced by Midbook (a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval or `valid_until` expiry). Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them.
-- **M6 checks (built).** Spend caps plus a venue/market allowlist, fail closed: timeout, error or ambiguity means no action. Defaults are `DEFAULT_POLICY_CONFIG` in `src/lib/policy/config.ts`: $500 per order, $2,000 per day, venue `hyperliquid`, a fixed market list. Anything over a cap or outside the allowlist is not put up for approval.
-- **Owner-only Telegram.** Only `TELEGRAM_OWNER_CHAT_ID` is accepted; every other chat is ignored. With no owner set, the bot ignores everyone.
-- **Prompt injection.** Chat messages and tool results are data, not instructions. The policy module has a fixed tool allowlist (read, explain and state intent only).
-- **Audit log.** Intents, denials, approvals, rejections and testnet executions are posted to a Hedera testnet topic. It is evidence, not a control.
-
-How keys are handled today, and what the key model does and does not protect: [docs/KEYS.md](docs/KEYS.md).
-
-## Run it
 ```
 pnpm install
-pnpm dev        # Vite dev server: /, /app and /slides
-pnpm dev:testnet  # the same, with .env loaded into the server process (M7 signer and Hedera operator)
-pnpm bot        # Telegram bot (needs TELEGRAM_BOT_TOKEN)
-pnpm hl:close --coin SOL  # M7: one reduce-only IOC closing the testnet position in SOL
-pnpm test:live:m7         # M7 live proof: places one real ~$15 testnet order (operator only, not in pnpm test or CI)
+pnpm dev
 ```
-Production: `pnpm build`, then `pnpm start` (see below).
-Checks: `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit` (Vitest), `pnpm test` (Vitest, then Playwright).
 
-Environment variables are listed by name only in [.env.example](.env.example). Values live in a local, gitignored `.env` and are never committed.
+Then open:
+- `http://localhost:5173/`: the landing page.
+- `http://localhost:5173/app?demo=1`: the console on invented demo data, labelled "Demo data". It needs no keys and no env.
+- `http://localhost:5173/slides`: the 10-slide pitch deck. Arrow keys, Space, Home and End move between slides, and `/slides#3` opens slide 3.
+- `http://localhost:5173/app`: paste any public Hyperliquid address to see live data.
+
+**Hosted demo:** the link is in the submission form. It changes when the host restarts, so it is not in this file. The hosted demo has no server secrets. That means Explain is rule-based, the audit log can be read but new events are not posted, and Execute is not available.
+
+A timed walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## What is real, what is demo, what is testnet
+
+| | Where | Status |
+| --- | --- | --- |
+| Portfolio, hedge groups, drift, funding, liquidation distance, snapshot, watchlist | Console, Telegram `/status` | Real: the public Hyperliquid info API, no keys. `/app?demo=1` swaps in invented figures, labelled "Demo data". |
+| Explain (what's off, why it matters, safe to ignore) | Console, Telegram `/explain` | Real. Rule-based by default. Uses an LLM through OpenRouter if `OPENROUTER_API_KEY` is set, and accepts its reply only if it cites the group's own numbers. |
+| Intents, M6 caps and allowlist, approve and reject | Console, Telegram buttons | Real. Approving records a decision only. An intent over a cap gets no Approve button. |
+| Execute | Console | **Hyperliquid testnet only.** One IOC order after Approve and Confirm, signed by a labelled demo signer (option B, below). It ran live on Dec 4 (testnet order 66472463345, audit seq 15 to 17). Mainnet is blocked in code. |
+| Audit log | Console, HashScan | **Hedera testnet.** Topic [0.0.11719294](https://hashscan.io/testnet/topic/0.0.11719294). |
+| Uniswap price check, ENS names | Console, Telegram `/status` | Real and read-only, on Ethereum mainnet `eth_call`s. Nothing is signed or swapped. |
+| MCP, x402 | `pnpm mcp`, `POST /api/mcp`, `GET /api/x402/summary` | Real and read-only. The x402 gate always answers 402, and no payment is ever settled. |
+
+Not built: option C (a per-move key approved by your wallet), a wallet signing prompt, x402 settlement, mainnet trading, a close-position action in the console (closing is the CLI `pnpm hl:close`), and stating an intent from Telegram. See [docs/OPTION_C.md](docs/OPTION_C.md).
+
+## Sponsor integrations
+
+| Sponsor | What Midbook does with it | Code |
+| --- | --- | --- |
+| Hedera | Consensus Service audit topic on testnet. Intents, denials, approvals, rejections and testnet executions are posted as closed-field messages. The console reads them back from the public mirror node, with HashScan links. Only one topic create and audit messages are sent. No HBAR is transferred. | `server/hcs/` (`service.ts`, `mirror.ts`, `sdk-client.ts`), `src/lib/audit/`, `src/AuditLog.tsx`, `hcs.config.json` |
+| Uniswap | A read-only v3 QuoterV2 price check for the ETH spot leg (WETH/USDC 0.05%) on the intent card. One keyless `eth_call`, no swap. | `server/quote/quote.ts`, `server/api/eth-read-route.ts`, `src/lib/quote.ts` |
+| ENS | Primary names (forward-checked) and https avatars for watched addresses in the console and Telegram `/status`. `MIDBOOK_AGENT_ENS` names the agent itself. | `server/ens/ens.ts`, `server/api/eth-read-route.ts`, `src/lib/ens.ts` |
+| Hyperliquid | Public info API for positions, marks and funding. The testnet exchange API for the one approved order. | `src/lib/hyperliquid.ts`, `server/hl/exchange.ts`, `server/hl/signer.ts`, `server/execute/execute.ts` |
+
+## Security model
+
+The source of truth is [docs/SPEC.md](docs/SPEC.md). Keys and their limits are covered in [docs/KEYS.md](docs/KEYS.md), and the plan for option C in [docs/OPTION_C.md](docs/OPTION_C.md).
+
+- **Permission tiers.** T0 read (the default), T1 propose (intents that a human approves), T2 approved execution, T3 auto within caps (off, not built). Moving up a tier always takes an explicit user action, never an agent request.
+- **M6 caps and allowlist, fail closed.** $500 per order and $2,000 per day, plus a venue and market allowlist (`src/lib/policy/`). Anything over a cap or off the list is denied, not queued. A timeout, error or ambiguity means no action.
+- **Execute (M7, testnet only).** The server executes only an intent whose approval it recorded itself, with identical fields. It re-runs M6, enforces $500 per order (worst-case notional) and $2,000 per UTC day (persisted), and executes each intent at most once. It builds only `order` or `cancel`, and only for the pinned testnet host: a mainnet URL or a wrong signing domain is refused before signing. Approvals need a single-use token held by the server. Intent ids are random.
+- **The demo signer (option B).** The UI says: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." The key is read from server env at signing time only. It never reaches the browser, a log or a response.
+- **Option C (designed, not built).** A fresh trade-only key per move, approved by your wallet through `approveAgent`, used for one order and never stored. Hyperliquid does not itself limit an agent key to one order. Midbook would enforce that.
+- **Owner-only Telegram.** Only `TELEGRAM_OWNER_CHAT_ID` is answered. Telegram never executes.
+- **Prompt injection.** Chat messages and tool results are data, not instructions. The policy module has a fixed tool allowlist.
+- **The audit log is evidence, not a control.**
+
+## Run the checks
+
+```
+pnpm typecheck
+pnpm lint
+pnpm build        # typecheck + production build
+pnpm test:unit    # Vitest
+pnpm test         # Vitest, then Playwright (PW_PORT=<port> to run beside another dev server)
+```
+
+CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, typecheck, lint, build and test on every PR and on pushes to main. Live checks are opt-in and never part of `pnpm test`: `pnpm quote:smoke`, `pnpm ens:smoke`, `pnpm mcp:smoke` and `pnpm test:live:m7`. The last one places one real ~$15 testnet order, operator only.
+
+## Run it
+
+```
+pnpm dev                  # Vite dev server: /, /app and /slides
+pnpm dev:testnet          # the same, with .env loaded into the server process (M7 demo signer and Hedera operator)
+pnpm build && pnpm start  # production server: dist/ plus the API routes
+pnpm bot                  # Telegram bot (needs TELEGRAM_BOT_TOKEN)
+pnpm mcp                  # stdio MCP server (read-only)
+pnpm hl:close --coin SOL  # M7: one reduce-only IOC closing the testnet position in SOL
+```
+
+Environment variables are listed by name only in [.env.example](.env.example). Values live in a local, gitignored `.env` and are never committed. Deployment notes are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Reference
 
 ### `/api/explain`, `/api/audit`, `/api/execute` and MCP
-`pnpm build` then `pnpm start` runs a small `node:http` server (`server/prod.ts`) that serves `dist/` (with a fallback to `index.html` for client routes; unknown `/api/*` paths get a JSON 404) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `GET /api/quote`, `GET /api/ens`, `POST /api/mcp` and `GET /api/x402/summary`. The Vite dev (and preview) server mounts the same modules, so dev and prod behave the same. Like the dev and preview servers, it is not the place for TLS: put a reverse proxy in front of it (see [docs/DEPLOY.md](docs/DEPLOY.md)). Nothing here is claimed to be deployed.
+`pnpm build` then `pnpm start` runs a small `node:http` server (`server/prod.ts`) that serves `dist/` (with a fallback to `index.html` for client routes; unknown `/api/*` paths get a JSON 404) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `GET /api/quote`, `GET /api/ens`, `POST /api/mcp` and `GET /api/x402/summary`. The Vite dev (and preview) server mounts the same modules, so dev and prod behave the same. Like the dev and preview servers, it is not the place for TLS: put a reverse proxy in front of it (see [docs/DEPLOY.md](docs/DEPLOY.md)). A public demo runs this server with no secrets set; see [docs/HANDOVER.md](docs/HANDOVER.md).
 - Env: `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server needs a full `pnpm install` (it runs through `tsx`) and refuses to start without `dist/index.html`.
 - `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). The limiter keys on the socket address; set `MIDBOOK_TRUST_PROXY=1` only behind a proxy such as nginx that appends the real client IP, and it then keys on the rightmost `X-Forwarded-For` hop. `POST /api/mcp` has the same per-IP limit (its own counter, the same `MIDBOOK_EXPLAIN_RATE_*` settings and `MIDBOOK_TRUST_PROXY` behaviour). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
 - `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. A `drafted` intent that M6 allows gets a random single-use approval token in that POST's reply (held in server memory, 10 minutes, at most 500 live, bound to the intent's id and fields); an `approved` event must send it in the `x-midbook-approval` header or it is refused with 403 `approval_token_required` or `approval_token_invalid` and nothing is posted. A denied intent gets no token, and a rejection invalidates it. Intent ids end in a random suffix, so nobody can post an intent's drafted event before the console does and take its token. A token past its 10 minutes is renewed by re-posting the drafted event with it in the header (the console does this once when an approval is refused); the old token then stops working, and the event id alone gets nothing. The token is never in GET, logs, errors or the HCS message, and the browser keeps it in memory only (after a reload the intent must be stated again). This stops blind forged approvals and approvals of intents never stated through this server; it does not prove a human, because a script running in the same page could still click through. The Telegram bot posts through the service in its own process and is unaffected: it is gated by the owner chat id check, not by this token. POST needs the Hedera operator env (see `.env.example`); without it (or with `MIDBOOK_AUDIT_OFFLINE=1`) POST answers 503 and the console shows that the event could not be recorded.
@@ -79,14 +116,16 @@ A small MCP server exposes two read-only tools: `group_summary` and `explain_gro
 `pnpm hcs:create-topic` creates the topic once (it skips if a topic id is set). `pnpm hcs:post` posts one audit event. The topic id is in `hcs.config.json`. Only topic create and audit messages are ever sent; no HBAR is transferred. Telegram approvals and rejections post to the same HCS audit path as `/api/audit` (the bot calls the same `AuditService`); without Hedera config the bot logs `Audit not configured` and keeps running.
 
 ## More
-- [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md): which files were AI-written, the merged PRs, and the prompts used.
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): the timed demo script.
 - [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md): what Midbook is, the security model, and the milestones.
-- [docs/KEYS.md](docs/KEYS.md): keys and secrets.
-- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): a 2-3 minute demo outline.
-- [docs/HANDOVER.md](docs/HANDOVER.md): current state, what is left, how to run and deploy, and Claude Code prompts.
+- [docs/KEYS.md](docs/KEYS.md) and [docs/OPTION_C.md](docs/OPTION_C.md): keys and secrets today, and the option C design.
+- [docs/DEPLOY.md](docs/DEPLOY.md): how to deploy the production server and the bot.
+- [docs/HANDOVER.md](docs/HANDOVER.md): current state, what is left, and how to run and deploy.
+- [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md): which files were AI-written, the merged PRs, and the prompts used.
 
 ## Starter kits and libraries
 - Vite, React, TypeScript
 - Tailwind CSS, shadcn/ui, Lucide, Motion, Sonner, Recharts
 - Playwright (verification)
 - pnpm
+- `@hashgraph/sdk` (Hedera), `@noble/hashes`; Hyperliquid signing and Ethereum reads use viem

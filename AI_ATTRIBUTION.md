@@ -598,3 +598,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `docs/prompts/final-docs.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the final demo script, README and handover pass, summarised. |
 | `docs/DEMO_SCRIPT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #34: final timed recording script (about 2:30), pre-recording checklist, optional live testnet step 4b, "say this, not that" list; UI strings checked on `/app?demo=1` and `/slides`. |
+| `README.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Judge-ready top: pitch, Try it, real vs demo vs testnet, sponsor integrations with file paths, security summary, checks; the reference sections kept, the duplicate Telegram section and the stale "not deployed" line removed. |
