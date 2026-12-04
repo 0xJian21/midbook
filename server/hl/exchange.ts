@@ -252,8 +252,20 @@ async function postJson(url: string, body: unknown, fetchImpl: typeof fetch, cod
 }
 
 // Read-only testnet info: the perp meta (asset index, szDecimals) and the mid for one coin.
-export async function perpMarket(coin: string, fetchImpl: typeof fetch): Promise<{ asset: number; szDecimals: number; mid: number }> {
+export async function perpMarket(coin: string, fetchImpl: typeof fetch): Promise<PerpMarket> {
+  return findPerpMarket(coin, await readPerpMarkets(fetchImpl))
+}
+
+export type PerpMarkets = { meta: unknown; mids: unknown }
+export type PerpMarket = { asset: number; szDecimals: number; mid: number }
+
+// The two coin-independent reads behind perpMarket, so a caller can cache them once for every coin.
+export async function readPerpMarkets(fetchImpl: typeof fetch): Promise<PerpMarkets> {
   const [meta, mids] = await Promise.all([info({ type: "meta" }, fetchImpl), info({ type: "allMids" }, fetchImpl)])
+  return { meta, mids }
+}
+
+export function findPerpMarket(coin: string, { meta, mids }: PerpMarkets): PerpMarket {
   const universe = (meta as { universe?: unknown })?.universe
   if (!Array.isArray(universe)) throw new HlError("market_unavailable")
   const asset = universe.findIndex((u) => (u as { name?: unknown })?.name === coin)

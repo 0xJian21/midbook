@@ -128,6 +128,15 @@ describe("handleExecutePreview", () => {
       expect(upstreamCalls(f)).toBe(2) // one meta + one mids read, not three
     })
 
+    it("serves unknown coins and case variants from the same read", async () => {
+      const f = hl("64.928")
+      const markets = ["NOPE", "NOPE", "sol", "Sol", "sOL", "SOL", "OTHER1"]
+      const replies = []
+      for (const m of markets) replies.push(await handleExecutePreview(get(`/?market=${m}&side=sell&notional=15`), { fetch: f }))
+      expect(replies.map((r) => r.status)).toEqual([503, 503, 503, 503, 503, 200, 503])
+      expect(upstreamCalls(f)).toBe(2) // one meta + one mids read for all seven
+    })
+
     it("does not cache a failed read", async () => {
       const bad = vi.fn().mockRejectedValue(new Error("down")) as unknown as typeof fetch
       expect((await handleExecutePreview(url, { fetch: bad })).status).toBe(503)

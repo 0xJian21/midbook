@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import type { ExecuteReply } from "../../src/lib/execute.ts"
 import { checkOrigin, clientIp, rateLimit, type RateWindows } from "../explain-guard.ts"
 import { executeIntent, type ExecuteDeps } from "../execute/execute.ts"
-import { marketableOrder, perpMarket } from "../hl/exchange.ts"
+import { findPerpMarket, marketableOrder, readPerpMarkets, type PerpMarkets } from "../hl/exchange.ts"
 import { adaptNode, fail, guardedJson, sendReply, type AuditRequest, type Reply } from "./audit-route.ts"
 
 const STATUS: Partial<Record<string, number>> = {
@@ -30,7 +30,7 @@ const previewWindows: RateWindows = new Map()
 export const resetExecuteGuardForTests = () => {
   executeWindows.clear()
   previewWindows.clear()
-  markets.clear()
+  markets = null
 }
 
 // Allowlist: MIDBOOK_EXPLAIN_ALLOWED_ORIGINS. Limit: MIDBOOK_EXECUTE_RATE_LIMIT (default 5) per
@@ -85,21 +85,19 @@ export async function handleExecuteHttp(deps: ExecuteDeps, req: IncomingMessage,
   sendReply(req, res, await adaptNode(req, (r) => handleExecute(r, (body) => executeIntent(body, deps), opts)))
 }
 
-// Short-lived market cache for the preview only (/api/execute always reads a fresh price). Holding the
-// promise dedupes concurrent requests; a failed read is dropped so the next request retries.
+// Short-lived market cache for the preview only (/api/execute always reads a fresh price). `meta` and
+// `allMids` cover every coin, so one entry serves any market and an unknown coin costs no extra read.
+// Holding the promise dedupes concurrent requests; a failed read is dropped so the next request retries.
 const MARKET_TTL_MS = 5000
-const MAX_MARKETS = 32
-type Market = Awaited<ReturnType<typeof perpMarket>>
-const markets = new Map<string, { at: number; read: Promise<Market> }>()
+let markets: { at: number; read: Promise<PerpMarkets> } | null = null
 
-function cachedMarket(coin: string, doFetch: typeof globalThis.fetch, now: number): Promise<Market> {
-  const hit = markets.get(coin)
-  if (hit && now - hit.at < MARKET_TTL_MS) return hit.read
-  const read = perpMarket(coin, doFetch)
-  markets.delete(coin)
-  if (markets.size >= MAX_MARKETS) markets.delete(markets.keys().next().value!)
-  markets.set(coin, { at: now, read })
-  read.catch(() => markets.get(coin)?.read === read && markets.delete(coin))
+function cachedMarkets(doFetch: typeof globalThis.fetch, now: number): Promise<PerpMarkets> {
+  if (markets && now - markets.at < MARKET_TTL_MS) return markets.read
+  const read = readPerpMarkets(doFetch)
+  markets = { at: now, read }
+  read.catch(() => {
+    if (markets?.read === read) markets = null
+  })
   return read
 }
 
@@ -121,7 +119,7 @@ export async function handleExecutePreview(
     return fail(400, "invalid_request")
   }
   try {
-    const m = await cachedMarket(market, doFetch, now())
+    const m = findPerpMarket(market, await cachedMarkets(doFetch, now()))
     const { size } = marketableOrder(m.mid, side === "buy", notional, m.szDecimals)
     return { status: 200, json: { ok: true, mid: m.mid, size } satisfies PreviewReply }
   } catch {
