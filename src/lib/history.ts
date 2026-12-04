@@ -43,9 +43,6 @@ export const FILLS_CAP = 2000
 // All pages back at most this many calls beyond the last 30 days (the 30D window itself is never capped).
 export const FILLS_MAX_PAGES = 25
 export const FILLS_LIMIT = `${FILLS_MAX_PAGES} pages of ${FILLS_CAP} fills beyond the last 30 days`
-// Hyperliquid only keeps the 10000 most recent fills for userFillsByTime.
-export const FILLS_SOURCE_MAX = 10_000
-export const FILLS_SOURCE_LIMIT = `Hyperliquid only returns the ${FILLS_SOURCE_MAX} most recent fills`
 const FILLS_WINDOW_DAYS = 30
 export const FUNDING_PAGE_SIZE = 500
 export const FUNDING_MAX_PAGES = 20
@@ -240,9 +237,9 @@ export async function collectFills(
     if (pagesLeft <= 0 && start > from) return { fills, capped: true, limit: FILLS_LIMIT }
     top = start
   }
-  return fills.length >= FILLS_SOURCE_MAX
-    ? { fills, capped: true, limit: FILLS_SOURCE_LIMIT }
-    : { fills, capped: false, limit: null }
+  // A finished walk is complete even past 10,000 fills: the info API does not stop at that count.
+  // Only a page cap sets capped.
+  return { fills, capped: false, limit: null }
 }
 
 export function buildHistory(

@@ -120,19 +120,20 @@ describe("fetchHistory by range", () => {
     expect(hAll.windowStart).toBeLessThanOrEqual(h30.windowStart)
     expect(hAll.fees.length).toBeGreaterThanOrEqual(h30.fees.length)
   })
-  it("7D/30D: userFillsByTime holds only the 10000 most recent fills, and reaching that count clips the window", async () => {
+  it("a complete 30D walk of 10000 fills is not clipped", async () => {
     const step = 38_000
     const first = new Date(2026, 11, 6).getTime()
     const all = Array.from({ length: 10_000 }, (_, i) => ({ time: first + i * step, coin: "ETH", fee: "0.01", feeToken: "USDC", tid: i }))
     vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
-      const b = JSON.parse(init.body) as { type: string; startTime: number }
-      const rows = b.type === "userFillsByTime" ? all.filter((f) => f.time >= b.startTime).slice(0, 2000) : []
+      const b = JSON.parse(init.body) as { type: string; startTime: number; endTime?: number }
+      const rows = b.type === "userFillsByTime" ? all.filter((f) => f.time >= b.startTime && f.time <= (b.endTime ?? Infinity)).slice(0, 2000) : []
       return { ok: true, json: async () => rows }
     })
+    const { rangeStart } = await import("./history")
     const h = await fetchHistory("0x1", new AbortController().signal, "30D", now)
-    expect(h.truncated.fills).toBe(true)
-    expect(h.fees.length).toBeLessThan(10_000)
-    // The oldest retained fill is on Dec 6, so fees are known from Dec 7.
-    expect(h.windowStart).toBe(new Date(2026, 11, 7).getTime())
+    expect(h.truncated.fills).toBe(false)
+    expect(h.fees).toHaveLength(10_000)
+    expect(h.windowStart).toBe(rangeStart("30D", now))
+    expect(h.firstDay).toBe(first)
   })
 })

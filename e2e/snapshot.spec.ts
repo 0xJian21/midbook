@@ -277,20 +277,21 @@ test("a funding page cap on All drops the OLDEST days; 7D and 30D stay complete 
   await expect(net(page)).toHaveText("+$60.00")
 })
 
-test("a wallet with more fills than Hyperliquid holds shows what is available on every range", async ({ page }) => {
+test("a busy wallet's 10000 fills are all counted, with no false 10000 clip", async ({ page }) => {
   await mockInfo(page, defaults, { [FOUR]: busyUser })
   await page.goto(`/app?address=${FOUR}`)
-  const limited = page.getByTestId("snapshot-limited")
-  // 30D and 7D: by-time fills start on Dec 26, so Dec 27 on.
-  await expect(limited).toHaveText("Showing Dec 27–Dec 30 (limited by available history)")
-  await expect(page.getByTestId("snapshot-notes")).toContainText("History starts Dec 27")
-  await expect(page.getByTestId("snapshot-notes")).toContainText("The selected range is limited to the history available.")
+  // 10,000 fills at $0.01 from Dec 26: a finished walk is not treated as capped, so the window
+  // starts at the range start and every fill is counted. No "limited by available history" note.
+  await expect(page.getByTestId("snapshot-fees")).toHaveText("−$100.00")
+  await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
+  await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
   await button(page, "7D").click()
-  await expect(limited).toHaveText("Showing Dec 27–Dec 30 (limited by available history)")
-  // All pages by time too, so it is no narrower than 30D, and the note names the real limit.
+  await expect(page.getByTestId("snapshot-fees")).toHaveText("−$100.00")
+  await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
   await button(page, "All").click()
-  await expect(limited).toHaveText("Showing Dec 27–Dec 30 (limited by available history)")
-  await expect(page.getByTestId("snapshot-notes")).toContainText("(fills limit: Hyperliquid only returns the 10000 most recent fills)")
+  await expect(page.getByTestId("snapshot-fees")).toHaveText("−$100.00")
+  await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
+  await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
 })
 
 test("an unclipped young account is not described as limited", async ({ page }) => {
