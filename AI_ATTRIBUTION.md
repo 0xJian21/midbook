@@ -508,4 +508,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 
 | Path | Author | Notes |
 | --- | --- | --- |
-| `docs/prompts/final-landing.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | The task prompt for the landing page sections. |
+| `docs/prompts/final-landing.md`, `src/Landing.tsx`, `e2e/landing.spec.ts` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | The task prompt, plus the what-it-is, loop, safety caps and audit trail landing sections and their e2e. |
