@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
 import type { HcsClient } from "../src/lib/audit/client.ts"
+import { resetExecuteGuardForTests } from "./api/execute-route.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
 import { createLedger } from "./execute/ledger.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
@@ -89,7 +90,10 @@ function call(method: string, url: string, init: { headers?: Record<string, stri
 
 const json = (r: Res) => JSON.parse(r.body)
 
-beforeEach(() => resetExplainGuardForTests())
+beforeEach(() => {
+  resetExplainGuardForTests()
+  resetExecuteGuardForTests()
+})
 afterEach(async () => {
   if (server) {
     server.closeAllConnections()
@@ -294,12 +298,13 @@ describe("/api/audit", () => {
     await start(online(realService(client)))
     for (const kind of ["approved", "rejected"]) {
       const denied = { ...draft(2), eventId: `ETH-2:${kind}`, kind, notionalUsd: 9000, decision: "deny", reason: "over_order_cap" }
+      // An approval has no token (a denied intent never gets one); a rejection is refused by M6.
+      const status = kind === "approved" ? 403 : 400
       const r = await post(JSON.stringify(denied))
-      expect(r.status).toBe(400)
-      expect(json(r)).toEqual({ ok: false, error: "invalid_event" })
+      expect(r.status).toBe(status)
       // A forged allow on an over-cap notional is refused too.
       const forged = { ...denied, eventId: `ETH-3:${kind}`, decision: "allow", reason: "within_caps" }
-      expect((await post(JSON.stringify(forged))).status).toBe(400)
+      expect((await post(JSON.stringify(forged))).status).toBe(status)
     }
     expect(client.submitMessage).not.toHaveBeenCalled()
     const ok = await post(JSON.stringify({ ...draft(4), eventId: "ETH-4:rejected", kind: "rejected" }))
@@ -500,19 +505,45 @@ describe("/api/execute", () => {
   const postTo = (url: string, b: string, headers: Record<string, string> = {}) =>
     call("POST", url, { headers: { origin, "content-type": "application/json", ...headers }, body: b })
   const execute = (b: unknown = body, headers: Record<string, string> = {}) => postTo("/api/execute", JSON.stringify(b), headers)
+  // Drafted, then approved with the token the drafted response carried: the real browser flow.
+  const approve = async () => {
+    const d = await postTo("/api/audit", JSON.stringify({ ...approved, kind: "drafted", eventId: "SOL-1764928800000:drafted" }))
+    const token = json(d).approvalToken as string
+    expect(token).toMatch(/^[0-9a-f]{64}$/)
+    const a = await postTo("/api/audit", JSON.stringify(approved), { "x-midbook-approval": token })
+    return { token, status: a.status }
+  }
   const exchangeCalls = () => hl.mock.calls.filter(([url]) => url === EXCHANGE)
 
   it("executes an approval recorded through this server's /api/audit, on the same AuditService", async () => {
     await startExecute({ HL_TESTNET_AGENT_KEY: key })
-    expect((await postTo("/api/audit", JSON.stringify(approved))).status).toBe(200)
+    expect((await approve()).status).toBe(200)
     const r = await execute()
     expect(r.status).toBe(200)
     expect(json(r)).toMatchObject({ ok: true, status: "filled", orderId: 123, filledSize: "0.15", avgPrice: "99.95" })
     expect(exchangeCalls()).toHaveLength(1)
-    // One approved and one executed message, both through the one service.
-    expect(client.submitMessage).toHaveBeenCalledTimes(2)
-    expect(String(client.submitMessage.mock.calls[1][1])).toContain('"type":"executed"')
+    // Drafted, approved and executed messages, all through the one service.
+    expect(client.submitMessage).toHaveBeenCalledTimes(3)
+    expect(String(client.submitMessage.mock.calls[2][1])).toContain('"type":"executed"')
     expect(r.body).not.toContain(key.slice(2))
+  })
+
+  it("refuses approved without a token over HTTP and never records it", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    const r = await postTo("/api/audit", JSON.stringify(approved))
+    expect(r.status).toBe(403)
+    expect(json(r)).toEqual({ ok: false, error: "approval_token_required" })
+    expect(client.submitMessage).not.toHaveBeenCalled()
+    expect((await execute()).status).toBe(409)
+  })
+
+  it("keeps the approval token out of the HCS messages and of GET /api/audit", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    const { token } = await approve()
+    for (const [, msg] of client.submitMessage.mock.calls) expect(String(msg)).not.toContain(token)
+    expect((await call("GET", "/api/audit")).body).not.toContain(token)
+    await execute()
+    for (const [, msg] of client.submitMessage.mock.calls) expect(String(msg)).not.toContain(token)
   })
 
   it("refuses an intent this server never recorded an approval for", async () => {
@@ -525,7 +556,7 @@ describe("/api/execute", () => {
 
   it("starts without HL_TESTNET_AGENT_KEY and answers not_configured without touching Hyperliquid", async () => {
     await startExecute({})
-    expect((await postTo("/api/audit", JSON.stringify(approved))).status).toBe(200)
+    expect((await approve()).status).toBe(200)
     const r = await execute()
     expect(r.status).toBe(503)
     expect(json(r)).toEqual({ ok: false, error: "not_configured" })
@@ -542,12 +573,44 @@ describe("/api/execute", () => {
 
   it("403s a cross-origin or missing Origin", async () => {
     await startExecute({ HL_TESTNET_AGENT_KEY: key })
-    await postTo("/api/audit", JSON.stringify(approved))
+    await approve()
     expect((await execute(body, { origin: "http://evil.example" })).status).toBe(403)
     const noOrigin = await call("POST", "/api/execute", { headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
     expect(noOrigin.status).toBe(403)
     expect(json(noOrigin)).toEqual({ ok: false, error: "forbidden" })
     expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("403s a disallowed origin before the body is read, and honours MIDBOOK_EXPLAIN_ALLOWED_ORIGINS", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_EXPLAIN_ALLOWED_ORIGINS: "https://app.example" })
+    const r = await execute()
+    expect(r.status).toBe(403)
+    expect(json(r)).toEqual({ ok: false, error: "forbidden" })
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("429s over the per-IP limit with Retry-After, before any signing", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_EXECUTE_RATE_LIMIT: "2" })
+    for (let i = 0; i < 2; i++) expect((await execute()).status).toBe(409)
+    const r = await execute()
+    expect(r.status).toBe(429)
+    expect(json(r)).toEqual({ ok: false, error: "rate_limited" })
+    expect(Number(r.headers["retry-after"])).toBeGreaterThanOrEqual(1)
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+
+  it("defaults to 5 per window and keys on the socket address, ignoring X-Forwarded-For", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    for (let i = 0; i < 5; i++) expect((await execute(body, { "x-forwarded-for": `9.9.9.${i}` })).status).toBe(409)
+    expect((await execute(body, { "x-forwarded-for": "9.9.9.99" })).status).toBe(429)
+  })
+
+  it("keys on the rightmost X-Forwarded-For hop when MIDBOOK_TRUST_PROXY=1", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_TRUST_PROXY: "1", MIDBOOK_EXECUTE_RATE_LIMIT: "1" })
+    expect((await execute(body, { "x-forwarded-for": "1.1.1.1, 5.5.5.5" })).status).toBe(409)
+    // Same last hop, different client-supplied first hop: still limited.
+    expect((await execute(body, { "x-forwarded-for": "2.2.2.2, 5.5.5.5" })).status).toBe(429)
+    expect((await execute(body, { "x-forwarded-for": "1.1.1.1, 6.6.6.6" })).status).toBe(409)
   })
 
   it("415s a bad content-type, 400s bad JSON and 405s other methods", async () => {
@@ -558,7 +621,7 @@ describe("/api/execute", () => {
     const bad = await postTo("/api/execute", "{not json")
     expect(bad.status).toBe(400)
     expect(json(bad)).toEqual({ ok: false, error: "invalid_request" })
-    for (const m of ["GET", "PUT", "DELETE"]) expect((await call(m, "/api/execute")).status).toBe(405)
+    for (const m of ["GET", "PUT", "DELETE"]) expect((await call(m, "/api/execute", { headers: { origin } })).status).toBe(405)
     expect(hl).not.toHaveBeenCalled()
   })
 
@@ -575,7 +638,7 @@ describe("/api/execute", () => {
   it("never echoes the key when it is malformed", async () => {
     const bad = `${key}ff`
     await startExecute({ HL_TESTNET_AGENT_KEY: bad })
-    await postTo("/api/audit", JSON.stringify(approved))
+    await approve()
     const r = await execute()
     expect(r.status).toBe(503)
     expect(json(r)).toEqual({ ok: false, error: "signer_unavailable" })

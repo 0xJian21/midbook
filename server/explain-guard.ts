@@ -53,8 +53,14 @@ export function clientIp(env: Env, forwardedFor: string | undefined, remoteAddre
 // MIDBOOK_EXPLAIN_RATE_LIMIT and MIDBOOK_EXPLAIN_RATE_WINDOW_MS set both limits.
 export type RateWindows = Map<string, { start: number; count: number }>
 
-export function rateLimit(windows: RateWindows, ip: string, env: Env, now: number): GuardResult | null {
-  const limit = positiveInt(env.MIDBOOK_EXPLAIN_RATE_LIMIT, DEFAULT_LIMIT)
+export function rateLimit(
+  windows: RateWindows,
+  ip: string,
+  env: Env,
+  now: number,
+  defaultLimit = DEFAULT_LIMIT,
+): GuardResult | null {
+  const limit = positiveInt(env.MIDBOOK_EXPLAIN_RATE_LIMIT, defaultLimit)
   const windowMs = positiveInt(env.MIDBOOK_EXPLAIN_RATE_WINDOW_MS, DEFAULT_WINDOW_MS)
   // Insertion order is window-start order (a restarted window is re-inserted), so expired entries
   // are at the front: stop at the first live one and the sweep costs only what it deletes.
@@ -77,6 +83,16 @@ export function rateLimit(windows: RateWindows, ip: string, env: Env, now: numbe
   return null
 }
 
+// The Origin header (or Referer, if there is no Origin) must be in MIDBOOK_EXPLAIN_ALLOWED_ORIGINS.
+export function checkOrigin(req: { origin?: string; referer?: string; env: Env }): GuardResult | null {
+  const raw = req.origin !== undefined ? req.origin : req.referer
+  const origin = raw === undefined ? undefined : originOf(raw)
+  if (origin === undefined || !originAllowed(origin, req.env)) {
+    return { status: 403, json: { error: "Origin not allowed." } }
+  }
+  return null
+}
+
 export function checkExplainRequest(req: {
   origin?: string
   referer?: string
@@ -84,11 +100,7 @@ export function checkExplainRequest(req: {
   env: Env
   now: number
 }): GuardResult | null {
-  const raw = req.origin !== undefined ? req.origin : req.referer
-  const origin = raw === undefined ? undefined : originOf(raw)
-  if (origin === undefined || !originAllowed(origin, req.env)) {
-    return { status: 403, json: { error: "Origin not allowed." } }
-  }
-
+  const refused = checkOrigin(req)
+  if (refused) return refused
   return rateLimit(windows, req.ip, req.env, req.now)
 }
