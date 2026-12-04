@@ -509,3 +509,4 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `docs/prompts/final-handover.md`, `docs/HANDOVER.md`, `README.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Prompt for the handover run; the handover doc (state, done, left, run, env names, workflow notes, prompts per issue); README link to it. |
+| `docs/prompts/final-handover-status.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Prompt for the handover status update run. |
