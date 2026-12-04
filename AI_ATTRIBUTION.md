@@ -439,3 +439,4 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | `README.md`, `package.json` | Claude Code | M7: what executes (testnet only), the demo-signer label, `/api/execute`, and the `dev:testnet`, `hl:close`, `test:live:m7` commands. |
 | `docs/SPEC.md`, `docs/PLAN.md` | Claude Code | M7 status: built as the option B fallback for the demo signer, testnet only; option C pending a wallet signature; signing in the Vite dev middleware only until the production API server PR lands; the executed audit event. |
 | `docs/KEYS.md`, `.env.example` | Claude Code | M7: `HL_TESTNET_AGENT_KEY` and `HL_TESTNET_MASTER_ADDRESS` (names only), read server-side at call time, never leave the server; the standing testnet key as the demo's honest gap. |
+| `docs/DEMO_SCRIPT.md`, `CLAUDE.md` | Claude Code | M7: an optional Execute on testnet demo step; the new commands in the CLAUDE.md list. |

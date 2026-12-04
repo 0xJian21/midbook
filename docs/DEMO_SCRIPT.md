@@ -1,6 +1,6 @@
 # Demo script (2-3 minutes)
 
-An outline for a presenter. Every figure below is invented demo data and the UI labels it "Demo data". Nothing here sends anything to the exchange.
+An outline for a presenter. Every figure below is invented demo data and the UI labels it "Demo data". Nothing here sends anything to the exchange, except step 4b, which places one real order on Hyperliquid testnet.
 
 Setup: `pnpm dev`, then open `/app?demo=1`. (On the idle `/app` page, the "Try demo data" link goes to the same view.) The landing page at `/` has the product pitch and security section if you want a 15-second opener.
 
@@ -34,6 +34,15 @@ Click State intent on SOL.
 
 Checked in the UI.
 
+## 4b. Execute on testnet (about 30 s, optional, needs Jian's OK for the run)
+Needs `pnpm dev:testnet` (loads `.env`: the Hedera operator env and `HL_TESTNET_AGENT_KEY`; names only). The server only executes an approval it recorded itself, so state and approve the intent in the same server session, with the Hedera post succeeding.
+- Before step 4, type `15` into "Dev only: state new intents at a fixed notional (USD)" (dev server only), so the SOL intent is about $15, not $300. M6 still checks it.
+- After Approve, the card shows the label "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." and an "Execute on testnet" button.
+- Click it, read the confirm line ("Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $15.00?"), then Confirm. The card shows the fill ("Filled … SOL at … on testnet, order …") or the refusal in words, and the audit log shows "Executed on testnet".
+- Clicking again on the same intent is refused ("already been executed"). Close the position afterwards with `pnpm hl:close --coin SOL`.
+
+**Not live-checked.** The flow is covered by mocked Playwright tests (`e2e/execute.spec.ts`); the live run is `pnpm test:live:m7`, run by the operator.
+
 ## 5. The audit log on HashScan (about 20 s)
 The Audit log panel below the groups lists events from the Hedera testnet topic `0.0.11719294` (from `hcs.config.json`). Every HashScan link goes to the topic page, https://hashscan.io/testnet/topic/0.0.11719294. Per-message HashScan pages 404 on testnet, so entries show their sequence number instead.
 
@@ -52,4 +61,4 @@ Start `pnpm bot` with `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` and `TELEGR
 On the same demo view, the Snapshot card shows net PnL (funding minus fees) with a "Demo data" chip. The default range is 30D: +$76.21 (funding +$88.01, fees −$11.80). There is a Cumulative/Daily chart and 7D, 30D and All range toggles (All will show a larger total). The demo view makes no Hyperliquid info API calls (`e2e/data-source.spec.ts` asserts this). Checked in the UI.
 
 ## Not part of the demo
-Live execution (M7), the MCP/x402 API, Uniswap quotes and ENS are planned, not built. Do not present them as working.
+Mainnet execution, option C (a one-time key approved by your wallet), the MCP/x402 API, Uniswap quotes and ENS are planned, not built. Do not present them as working.

@@ -14,6 +14,7 @@ Routes: `/` landing (one-page product pitch with a security section), `/app` con
 Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm install`
 - `pnpm dev`: Vite dev server
+- `pnpm dev:testnet`: the same, with `.env` loaded into the server process (M7 demo signer and Hedera operator)
 - `pnpm build`: typecheck + production build
 - `pnpm typecheck`
 - `pnpm lint`
@@ -22,6 +23,8 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm test`: Vitest, then Playwright
 - `pnpm hcs:create-topic`: create the Hedera testnet audit topic once (needs operator env; skips if a topic id is set)
 - `pnpm hcs:post --address 0x… --underlying HYPE --spot <usd> --perp <usd>`: post one audit event to the testnet topic
+- `pnpm hl:close --coin SOL`: M7, one reduce-only IOC closing the testnet position in that coin (operator only)
+- `pnpm test:live:m7`: M7 live proof, places one real ~$15 Hyperliquid testnet order (operator only, with Jian's OK; not in `pnpm test` or CI)
 
 ## Rules
 - Simple code. Subtract before adding. No speculative abstractions: build for the current milestone only.
