@@ -41,8 +41,11 @@ function originAllowed(origin: string, env: Env): boolean {
   return (u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "localhost" || u.hostname === "127.0.0.1")
 }
 
-export function clientIp(forwardedFor: string | undefined, remoteAddress: string | undefined): string {
-  const ip = (forwardedFor?.split(",")[0].trim() || remoteAddress || "").replace(/^::ffff:/i, "")
+// Behind a proxy (MIDBOOK_TRUST_PROXY=1) key on the rightmost X-Forwarded-For hop, the one the proxy
+// appended; earlier hops are client-supplied. Otherwise ignore the header and use the socket address.
+export function clientIp(env: Env, forwardedFor: string | undefined, remoteAddress: string | undefined): string {
+  const lastHop = env.MIDBOOK_TRUST_PROXY === "1" ? forwardedFor?.split(",").at(-1)?.trim() : undefined
+  const ip = (lastHop || remoteAddress || "").replace(/^::ffff:/i, "")
   return ip || "unknown"
 }
 

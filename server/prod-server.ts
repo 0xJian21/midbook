@@ -23,7 +23,7 @@ function isApiPath(pathname: string): boolean {
 
 // Production server: dist/ plus the same /api/explain and /api/audit modules the Vite plugins mount.
 // `env` is read per request for explain and once here for the audit service, like the plugins.
-// X-Forwarded-For is trusted exactly as clientIp does (first entry), so the proxy must overwrite it.
+// X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop (see clientIp).
 export function createProdServer(opts: {
   distDir: string
   env: Env
