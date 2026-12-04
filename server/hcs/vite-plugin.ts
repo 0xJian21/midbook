@@ -1,7 +1,7 @@
 import path from "node:path"
 import { loadEnv, type Plugin } from "vite"
 import { handleAuditHttp } from "../api/audit-route.ts"
-import { handleExecuteHttp } from "../api/execute-route.ts"
+import { handleExecuteHttp, handleExecutePreviewHttp } from "../api/execute-route.ts"
 import { createLedger } from "../execute/ledger.ts"
 import { demoSigner, demoSignerConfigured } from "../hl/signer.ts"
 import { readConfigTopicId, resolveTopicId } from "./config.ts"
@@ -31,6 +31,7 @@ export function auditPlugin(): Plugin {
       server.middlewares.use("/api/execute", (req, res) =>
         handleExecuteHttp(deps, req, res, { offline, env, configured: () => demoSignerConfigured() }),
       )
+      server.middlewares.use("/api/execute-preview", (req, res) => handleExecutePreviewHttp(req, res, { fetch, offline, env }))
     },
   }
 }

@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ExecuteReply } from "../../src/lib/execute.ts"
 import type { AuditRequest } from "./audit-route.ts"
+import { marketableOrder } from "../hl/exchange.ts"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { Readable } from "node:stream"
-import { beforeEach } from "vitest"
 import type { ExecuteDeps } from "../execute/execute.ts"
-import { handleExecute, handleExecuteHttp, resetExecuteGuardForTests } from "./execute-route.ts"
+import { handleExecute, handleExecuteHttp, handleExecutePreview, handleExecutePreviewHttp, resetExecuteGuardForTests } from "./execute-route.ts"
 
 const ok = { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" }
 const req = (over: Partial<AuditRequest> = {}, body: string | null = '{"a":1}'): AuditRequest => ({
@@ -59,6 +59,133 @@ describe("handleExecute", () => {
     expect((await as("duplicate")).status).toBe(409)
     expect((await as("signer_unavailable")).status).toBe(503)
     expect((await as("internal_error")).status).toBe(500)
+  })
+})
+
+describe("handleExecutePreview", () => {
+  beforeEach(resetExecuteGuardForTests)
+  const hl = (mid: string) =>
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const type = JSON.parse(String(init?.body)).type
+      return new Response(JSON.stringify(type === "meta" ? { universe: [{ name: "SOL", szDecimals: 2 }] } : { SOL: mid }))
+    }) as unknown as typeof fetch
+  const get = (url: string) => ({ method: "GET", url })
+
+  it("sizes at the live testnet mid with the rule execution uses", async () => {
+    const r = await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: hl("64.928") })
+    expect(r).toEqual({ status: 200, json: { ok: true, mid: 64.928, size: 0.23 } })
+    expect(r.json).toMatchObject({ size: marketableOrder(64.928, false, 15, 2).size })
+    const buy = await handleExecutePreview(get("/?market=SOL&side=buy&notional=15"), { fetch: hl("64.928") })
+    expect(buy.json).toMatchObject({ size: marketableOrder(64.928, true, 15, 2).size })
+  })
+
+  it.each([
+    ["a missing side", "/?market=SOL&notional=15"],
+    ["a bad market", "/?market=SO%2FL&side=sell&notional=15"],
+    ["a zero notional", "/?market=SOL&side=sell&notional=0"],
+    ["a non-numeric notional", "/?market=SOL&side=sell&notional=abc"],
+  ])("refuses %s without calling Hyperliquid", async (_, url) => {
+    const f = hl("64.9")
+    expect(await handleExecutePreview(get(url), { fetch: f })).toEqual({ status: 400, json: { ok: false, error: "invalid_request" } })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it("answers market_unavailable when the price cannot be read, without echoing the error", async () => {
+    const f = vi.fn().mockRejectedValue(new Error("secret detail")) as unknown as typeof fetch
+    const r = await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: f })
+    expect(r).toEqual({ status: 503, json: { ok: false, error: "market_unavailable" } })
+  })
+
+  it("is GET only and never calls Hyperliquid offline", async () => {
+    const f = hl("64.9")
+    expect(await handleExecutePreview({ method: "POST", url: "/" }, { fetch: f })).toMatchObject({ status: 405 })
+    expect(await handleExecutePreview(get("/?market=SOL&side=sell&notional=15"), { fetch: f, offline: true })).toMatchObject({ status: 503 })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  describe("market cache", () => {
+    const url = get("/?market=SOL&side=sell&notional=15")
+    const upstreamCalls = (f: typeof fetch) => vi.mocked(f).mock.calls.length
+
+    it("reads Hyperliquid once per TTL, then again after it expires", async () => {
+      const f = hl("64.928")
+      let t = 0
+      const opts = { fetch: f, now: () => t }
+      await handleExecutePreview(url, opts)
+      const calls = upstreamCalls(f)
+      t = 4999
+      expect(await handleExecutePreview(url, opts)).toMatchObject({ status: 200, json: { mid: 64.928 } })
+      expect(upstreamCalls(f)).toBe(calls)
+      t = 5000
+      await handleExecutePreview(url, opts)
+      expect(upstreamCalls(f)).toBe(2 * calls)
+    })
+
+    it("shares one upstream read between concurrent previews", async () => {
+      const f = hl("64.928")
+      const replies = await Promise.all([1, 2, 3].map(() => handleExecutePreview(url, { fetch: f })))
+      expect(replies.map((r) => r.status)).toEqual([200, 200, 200])
+      expect(upstreamCalls(f)).toBe(2) // one meta + one mids read, not three
+    })
+
+    it("serves unknown coins and case variants from the same read", async () => {
+      const f = hl("64.928")
+      const markets = ["NOPE", "NOPE", "sol", "Sol", "sOL", "SOL", "OTHER1"]
+      const replies = []
+      for (const m of markets) replies.push(await handleExecutePreview(get(`/?market=${m}&side=sell&notional=15`), { fetch: f }))
+      expect(replies.map((r) => r.status)).toEqual([503, 503, 503, 503, 503, 200, 503])
+      expect(upstreamCalls(f)).toBe(2) // one meta + one mids read for all seven
+    })
+
+    it("does not cache a failed read", async () => {
+      const bad = vi.fn().mockRejectedValue(new Error("down")) as unknown as typeof fetch
+      expect((await handleExecutePreview(url, { fetch: bad })).status).toBe(503)
+      expect((await handleExecutePreview(url, { fetch: hl("64.928") })).status).toBe(200)
+    })
+  })
+})
+
+// The guard in front of the preview: same allowlist and a per-IP limit of its own, before any upstream call.
+describe("handleExecutePreviewHttp guard", () => {
+  beforeEach(resetExecuteGuardForTests)
+  async function call(headers: Record<string, string>, env: Record<string, string> = {}, f: typeof fetch = vi.fn() as unknown as typeof fetch) {
+    const req = Object.assign(Readable.from([]), { method: "GET", url: "/?market=SOL&side=sell&notional=15", headers, socket: { remoteAddress: "10.0.0.1" } }) as unknown as IncomingMessage
+    const out = { status: 0, headers: {} as Record<string, string>, body: "" }
+    const res = {
+      setHeader: (k: string, v: string) => void (out.headers[k.toLowerCase()] = v),
+      end: (b: string) => void (out.body = b),
+      set statusCode(c: number) {
+        out.status = c
+      },
+    } as unknown as ServerResponse
+    await handleExecutePreviewHttp(req, res, { fetch: f, offline: true, env, now: () => 1000 })
+    return out
+  }
+  const sameOrigin = { host: ok.host, "sec-fetch-site": "same-origin" }
+
+  it("403s a foreign origin or no origin signal, without calling upstream", async () => {
+    const f = vi.fn() as unknown as typeof fetch
+    expect((await call({ host: ok.host, origin: "http://evil.example" }, {}, f)).status).toBe(403)
+    expect((await call({ host: ok.host, "sec-fetch-site": "cross-site", origin: "http://evil.example" }, {}, f)).status).toBe(403)
+    expect((await call({ host: ok.host }, {}, f)).status).toBe(403)
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it("allows a same-origin browser GET (no Origin header) and an allowed Origin", async () => {
+    // Past the guard, offline answers 503.
+    expect((await call(sameOrigin)).status).toBe(503)
+    expect((await call({ host: ok.host, origin: ok.origin })).status).toBe(503)
+  })
+
+  it("429s with Retry-After over 30 per window, MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT overrides, and /api/execute keeps its own counter", async () => {
+    for (let i = 0; i < 30; i++) expect((await call(sameOrigin)).status).toBe(503)
+    const r = await call(sameOrigin)
+    expect(r.status).toBe(429)
+    expect(r.headers["retry-after"]).toBe("60")
+    resetExecuteGuardForTests()
+    const env = { MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT: "1" }
+    expect((await call(sameOrigin, env)).status).toBe(503)
+    expect((await call(sameOrigin, env)).status).toBe(429)
   })
 })
 

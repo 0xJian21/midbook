@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { DATA_SOURCE_LABEL, type DataSource } from "@/lib/demo"
 import { describeDraft, ruleLine, type Draft, type DraftStatus } from "@/lib/draft"
 import { pct, size } from "@/lib/format"
+import { demoPreview, fetchExecutionPreview, type ExecutionPreview } from "@/lib/executionPreview"
 import { formatUsd } from "@/lib/hedge"
 import { QUOTE_TITLE, fetchQuote, type QuoteState } from "@/lib/quote"
 
@@ -31,6 +32,16 @@ export function DraftCard({
 }) {
   const u = d.underlying
   const denied = d.decision.kind === "deny"
+  // The demo-price size until the live testnet one arrives, and whenever it cannot be read. A denied intent never executes.
+  const [live, setLive] = useState<ExecutionPreview | null>(null)
+  useEffect(() => {
+    setLive(null)
+    if (denied) return
+    const ctl = new AbortController()
+    fetchExecutionPreview(d, ctl.signal).then((p) => !ctl.signal.aborted && setLive(p))
+    return () => ctl.abort()
+  }, [d.market, d.side, d.size, d.notionalUsd, denied])
+  const preview = live ?? demoPreview(d)
   return (
     <div className="min-w-0 space-y-3 rounded-md border p-4" data-testid={`draft-card-${u}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -43,15 +54,20 @@ export function DraftCard({
         </span>
       </div>
       <p className="break-words" data-testid={`draft-summary-${u}`}>
-        {describeDraft(d)}
+        {describeDraft({ ...d, size: preview.size })}
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-5">
         <Item label="Side" value={d.side === "sell" ? "Sell (add to short)" : "Buy (reduce-only)"} />
-        <Item label="Size" value={`${size(d.size)} ${d.market}`} testid={`draft-size-${u}`} />
+        <Item label="Size" value={`${size(preview.size)} ${d.market}`} testid={`draft-size-${u}`} />
         <Item label="Notional" value={formatUsd(d.notionalUsd)} />
         <Item label="Drift before" value={pct(d.driftBefore)} />
         <Item label="Drift after" value={pct(d.driftAfter)} testid={`draft-after-${u}`} />
       </dl>
+      <p className="break-words text-sm text-muted-foreground" data-testid={`draft-price-${u}`}>
+        {preview.source === "testnet"
+          ? `Size at the live testnet price, ${formatUsd(preview.mid)} per ${d.market}, the price an order would use.`
+          : `Size at the ${source === "demo" ? "demo" : "mark"} price, ${formatUsd(preview.mark)} per ${d.market}.${denied ? "" : live ? " The live testnet price is unavailable." : " Checking the live testnet price..."}`}
+      </p>
       <p className={`break-words text-sm ${denied ? "text-destructive" : ""}`} data-testid={`draft-rule-${u}`}>
         {ruleLine(d.decision)}
       </p>
