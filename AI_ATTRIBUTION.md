@@ -207,6 +207,9 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/prompts/m10-ens.md | Claude Code | M10 ENS identity prompt, verbatim (read-only names/avatars, reuse M9 RPC, console and Telegram, MCP deferred). |
 
 | docs/prompts/prod-server.md | Claude Code | Production API server prompt, verbatim (shared handler modules, node:http server, tests, docs). |
+| server/mcp/challenge.ts, server/mcp/tools.ts, server/mcp/rpc.ts, server/mcp/http.ts, server/mcp/stdio.ts, server/mcp/run.ts, server/mcp/vite-plugin.ts, server/mcp/mcp.test.ts | Cursor agent | M11 read-only MCP tools (group_summary, explain_group) and an x402 v2 402 challenge with empty accepts; stdio, HTTP, Vite and prod wiring; mocked tests. |
+| scripts/mcp-smoke.ts | Cursor agent | Opt-in live smoke: list tools, demo group_summary, GET /api/x402/summary expects 402. Not run by tests. |
+| server/prod-server.ts, server/prod.test.ts, vite.config.ts, package.json, README.md, docs/PLAN.md, CLAUDE.md, .env.example | Cursor agent | M11 docs and wiring: MCP/x402 routes on dev, preview and pnpm start; PLAN status; mcp and mcp:smoke scripts. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

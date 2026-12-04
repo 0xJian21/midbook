@@ -584,6 +584,36 @@ describe("/api/execute", () => {
   })
 })
 
+describe("/api/mcp and /api/x402/summary", () => {
+  it("POST /api/mcp lists tools and returns a demo group summary", async () => {
+    await start()
+    const list = await call("POST", "/api/mcp", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    })
+    expect(list.status).toBe(200)
+    expect(json(list).result.tools.map((t: { name: string }) => t.name)).toEqual(["group_summary", "explain_group"])
+    const summary = await call("POST", "/api/mcp", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "group_summary", arguments: { demo: true } } }),
+    })
+    const data = JSON.parse(json(summary).result.content[0].text)
+    expect(data.source).toBe("demo")
+    expect(data.groups.some((g: { underlying: string }) => g.underlying === "ETH")).toBe(true)
+  })
+
+  it("GET /api/x402/summary is 402 with an empty accepts list, and a PAYMENT-SIGNATURE does not settle it", async () => {
+    await start()
+    const r = await call("GET", "/api/x402/summary", { headers: { "PAYMENT-SIGNATURE": "not-a-payment" } })
+    expect(r.status).toBe(402)
+    expect(json(r).accepts).toEqual([])
+    const raw = r.headers["payment-required"]
+    const header = Array.isArray(raw) ? raw[0] : raw
+    expect(header).toBeTruthy()
+    expect(JSON.parse(Buffer.from(header!, "base64").toString("utf8"))).toEqual(json(r))
+  })
+})
+
 describe("one implementation", () => {
   it("the Vite plugins and the production server import the same route modules", () => {
     const read = (f: string) => readFileSync(path.resolve(f), "utf8")
@@ -593,6 +623,8 @@ describe("one implementation", () => {
     expect(read("server/prod-server.ts")).toContain("./api/audit-route.ts")
     expect(read("server/hcs/vite-plugin.ts")).toContain("../api/execute-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/execute-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./mcp/http.ts")
+    expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")
   })
 })
 

@@ -19,7 +19,9 @@
     "bot": "tsx server/telegram/run.ts",
     "start": "tsx server/prod.ts",
     "test:live:m7": "playwright test -c playwright.live.config.ts",
-    "hl:close": "node --env-file-if-exists=.env --import tsx scripts/hl-testnet-close.ts"
+    "hl:close": "node --env-file-if-exists=.env --import tsx scripts/hl-testnet-close.ts",
+    "mcp": "tsx server/mcp/run.ts",
+    "mcp:smoke": "node --import tsx --env-file-if-exists=.env scripts/mcp-smoke.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
