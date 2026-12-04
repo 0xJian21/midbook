@@ -25,7 +25,7 @@ What Midbook does with keys today, what M7 does on testnet, and what that does a
 - Only order and cancel actions are built. That limit is in Midbook's action builder, not a Hyperliquid restriction.
 
 ## What this protects
-- No standing trade key means there is no long-lived key for Midbook to leak or misuse between moves.
+- In the option C design, no standing trade key means there is no long-lived key for Midbook to leak or misuse between moves. The testnet demo signer is a standing testnet key (see above).
 - An agent key cannot withdraw or send funds to another address.
 - M6 caps ($500 per order, $2,000 per day) and the venue/market allowlist fail closed. Anything over a cap or outside the allowlist is not put up for approval (no Approve button).
 - The audit log on Hedera testnet is a record of intents and decisions.

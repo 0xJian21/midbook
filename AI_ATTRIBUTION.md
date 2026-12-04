@@ -592,6 +592,27 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `server/telegram/explain.ts`, `server/telegram/explain.test.ts`, `server/telegram/bot.ts`, `server/telegram/run.ts`, `server/telegram/status.ts`, `server/telegram/guards.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain <address> [UNDERLYING]`: the console's three-part explanation through the same `handleExplain` path (LLM with its reply guard only when a key is set, else rule-based); tests with mocked Telegram, portfolio loader and OpenRouter. |
 | `docs/PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/OPTION_C.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain` documented; M5 status and the #39 ranked list updated (Explain done, state-intent from a command still pending). |
 
+## Submission audit (branch `submission-audit`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/PLAN.md`, `docs/SPEC.md`, `docs/KEYS.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #36: stale status lines corrected against merged PRs and code (M5 live Telegram run, M7 live proof, HCS topic live, prod routes, M12 keys note and `/slides`; SPEC x402 and HCS wording; KEYS standing-key wording). |
+| `.env.example`, `deploy/midbook.env.example`, `server/env-template.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT` and `MIDBOOK_EXECUTE_PREVIEW_RATE_WINDOW_MS` added; the template test now also checks rate-limit names built from a `prefix: "MIDBOOK_…"` literal (red before the names were added). |
+| `docs/SUBMISSION_AUDIT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Issue #43 audit: PASS/FAIL/TODO checklist, form steps, draft honesty block, findings for the README/HANDOVER/DEMO_SCRIPT owner. |
+| `docs/prompts/submission-audit.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the submission audit, summarised. |
+
+## Backfilled rows
+
+Tracked files that had no row by path in this file, found by the submission audit (`git ls-files` against this file, backfilled on Dec 5). Every commit is by 0xJian21. The M5 Telegram follow-up notes above say Claude Code wrote the three test files ("and tests"); who wrote the two prompts is not recorded.
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/tg-dedupe.md` | Prompt writer not recorded; author per commit history (0xJian21) | Prompt given to Claude Code for the Telegram dedupe fix (c13c673 "Record Telegram dedupe prompt"). Backfilled on Dec 5. |
+| `docs/prompts/tg-audit-interrogate.md` | Prompt writer not recorded; author per commit history (0xJian21) | `/pstack:interrogate` prompt given to Claude Code for the Telegram audit hook (2ddac82 "Record Telegram audit interrogate prompt"). Backfilled on Dec 5. |
+| `server/telegram/offset.test.ts` | Claude Code, author per commit history | Persisted getUpdates offset tests (196f3d7 "Persist the Telegram getUpdates offset atomically"); covered above only as "and tests". Backfilled on Dec 5. |
+| `server/telegram/lock.test.ts` | Claude Code, author per commit history | Poller lock tests (2f4ca1a "Add a single-instance lock file for the Telegram poller", 0368bc9 "Hold the Telegram poller lock in the Node process"). Backfilled on Dec 5. |
+| `server/telegram/pollLoop.test.ts` | Claude Code, author per commit history | Poll loop tests (23eb5eb, 311cc26, 7100ade "Dedupe Telegram updates by update_id"). Backfilled on Dec 5. |
+
 ## Final docs (branch `final-docs`)
 
 | Path | Author | Notes |
