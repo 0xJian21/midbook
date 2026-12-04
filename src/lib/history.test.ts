@@ -427,6 +427,12 @@ describe("daily series", () => {
     // A window shorter than the range shows what exists.
     expect(dailyPoints(h, "30D")).toHaveLength(10)
   })
+  it("starts All of a young account on its first event day, not a year back", () => {
+    const young = hist({ windowStart: rangeStart("All", at(12, 10)), firstDay: at(12, 8, 0), funding: [{ time: at(12, 8), coin: "ETH", usd: 1 }] })
+    const pts = dailyPoints(young, "All")!
+    expect(pts).toHaveLength(3)
+    expect(pts[0]).toMatchObject({ day: at(12, 8, 0), funding: 1 })
+  })
   it("follows the range for totals", () => {
     expect(sumPoints(dailyPoints(h, "7D")!)).toEqual({ funding: -2, lending: null, fees: 0 })
     expect(sumPoints(dailyPoints(h, "All")!)).toEqual({ funding: 4, lending: null, fees: 1 })
@@ -469,6 +475,15 @@ describe("aggregateHistories", () => {
     expect(s.windowStart).toBe(at(12, 3, 0))
     expect(sumPoints(dailyPoints(s, "All")!)).toEqual({ funding: 11, lending: null, fees: 2 })
     expect(s.fetchedAt).toBe(9)
+  })
+  it("starts All on the earlier first event day across addresses, with no day before it", () => {
+    const early = hist({ firstDay: at(12, 4, 0), funding: [{ time: at(12, 4), coin: "ETH", usd: 1 }] })
+    const late = hist({ firstDay: at(12, 7, 0), funding: [{ time: at(12, 7), coin: "ETH", usd: 1 }] })
+    for (const order of [[early, late], [late, early]]) {
+      const pts = dailyPoints(aggregateHistories(order)!, "All")!
+      expect(pts[0].day).toBe(at(12, 4, 0))
+      expect(pts).toHaveLength(7)
+    }
   })
   it("is null when one is unavailable or when nothing is selected", () => {
     expect(aggregateHistories([a, null])).toBeNull()
