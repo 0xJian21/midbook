@@ -545,3 +545,13 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/prompts/final-deploy.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Final deploy-prep prompt, verbatim. |
 | `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |
 | `docs/prompts/final-handover-update2.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Handover update 2 prompt, verbatim, and the HANDOVER update: merge order, #33 and #46 review status, resume points. |
+
+## Approval token follow-up (branch `sec-41`, issue #41)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/sec-41.md` | Claude Code (Opus), prompted by Jian's orchestrating agent | The task prompt for interrogate findings 3 and 4, recorded. |
+| `src/lib/draft.ts`, `src/lib/draft.test.ts`, `src/lib/audit/draftEvents.test.ts`, `server/telegram/bot.ts` | Claude Code (Opus) | Finding 3: intent ids end in 53 random bits instead of the clock; regression test. |
+| `server/api/approval-tokens.ts`, `server/api/audit-route.ts`, `server/api/audit-route.test.ts` | Claude Code (Opus) | Finding 4: a repeated drafted post that presents the intent's current token (live or expired) gets a fresh one; regression test. |
+| `src/lib/audit/postEvent.ts`, `src/lib/audit/postEvent.test.ts` | Claude Code (Opus) | Finding 4: the console renews a refused token once and retries the approval; test. |
+| `README.md`, `docs/DEPLOY.md`, `docs/PLAN.md`, `docs/SPEC.md` | Claude Code (Opus) | Docs for random intent ids and token renewal; PLAN M7 open-finding line replaced; the remaining accepted limit stated. |
