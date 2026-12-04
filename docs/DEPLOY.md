@@ -1,12 +1,12 @@
 # Midbook deploy plan
 
-A plan for running `/api/explain`, `/api/audit`, `/api/execute` and the Telegram bot on a Linux VPS (the intended host is Jian's Hostinger VPS). This is a plan, not a record of a deployment. Nothing here has been run on the VPS. Its IP, OS version, existing web server config, domain and installed packages are not known to this document, so every step below is generic and must be checked on the box first.
+A plan for running `/api/explain`, `/api/audit`, `/api/execute`, `/api/quote`, `/api/ens` and the Telegram bot on a Linux VPS (the intended host is Jian's Hostinger VPS). This is a plan, not a record of a deployment. Nothing here has been run on the VPS. Its IP, OS version, existing web server config, domain and installed packages are not known to this document, so every step below is generic and must be checked on the box first.
 
 Env vars are named here, never valued. The names and their meaning are in `.env.example`.
 
 ## What runs where
 
-`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (SPA fallback to `index.html`, JSON 404 for unknown `/api/*`) and mounts `/api/explain`, `/api/audit` and `/api/execute`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`, `server/api/execute-route.ts`), so the origin check, rate limit, body caps, same-origin POST rule, audit post cap and execute guards are identical in dev and prod.
+`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (SPA fallback to `index.html`, JSON 404 for unknown `/api/*`) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `/api/quote` and `/api/ens`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`, `server/api/execute-route.ts`, `server/api/eth-read-route.ts`), so the origin check, rate limits, body caps, same-origin POST rule, audit post cap and execute guards are identical in dev and prod.
 
 It does not terminate TLS and has no proxy features: put nginx or Caddy in front (see below). `vite preview` is not a production server; use `pnpm start`.
 
@@ -16,7 +16,7 @@ Settings (names only, see `.env.example`): `MIDBOOK_SERVER_HOST` (default `127.0
 
 | Piece | Now | How |
 | --- | --- | --- |
-| Site and API (`/`, `/app`, `/api/explain`, `/api/audit`, `/api/execute`) | yes, untested on the VPS | `pnpm build`, systemd service running `pnpm start` on loopback, behind nginx or Caddy |
+| Site and API (`/`, `/app`, `/api/explain`, `/api/audit`, `/api/execute`, `/api/quote`, `/api/ens`) | yes, untested on the VPS | `pnpm build`, systemd service running `pnpm start` on loopback, behind nginx or Caddy |
 | Telegram bot | yes | systemd service running `pnpm bot` |
 
 Nothing here has been deployed or tested on the VPS.
@@ -101,6 +101,9 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
    curl -s -o /dev/null -w '%{http_code}\n' -X POST "$D/api/explain" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'                    # 400 (origin accepted, body invalid)
    curl -s -o /dev/null -w '%{http_code}\n' -X POST "$D/api/explain" -H 'Content-Type: application/json' -H 'Origin: https://evil.example' -d '{}' # 403
    curl -s -w ' %{http_code}\n' -X POST "$D/api/execute" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'  # 503 not_configured while HL_TESTNET_AGENT_KEY is unset
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/quote?underlying=ETH&amount=3" -H "Origin: $D"            # 200 (live Uniswap quote; 502 rpc_failed if the RPC is down)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/ens?address=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" -H "Origin: $D"  # 200 (name vitalik.eth)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/quote?underlying=ETH&amount=3" -H 'Origin: https://evil.example' # 403
    ```
    The `/api/explain` 400 for `{}` is the expected answer to an invalid body; the point is that it is not 403. For the 429, send more than `MIDBOOK_EXPLAIN_RATE_LIMIT` (default 30) requests in a window and expect `Retry-After`. Then check that `journalctl -u midbook-api` shows no secret values.
 10. Update:
@@ -122,6 +125,7 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
   - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
   - Server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`
   - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
+  - Uniswap quote and ENS (read-only `eth_call`): `MIDBOOK_ETH_RPC_URL` (optional; keyless public default), `MIDBOOK_AGENT_ENS` (optional), `MIDBOOK_QUOTE_RATE_LIMIT`, `MIDBOOK_QUOTE_RATE_WINDOW_MS`, `MIDBOOK_ENS_RATE_LIMIT`, `MIDBOOK_ENS_RATE_WINDOW_MS` (optional)
   - M7 execute (Hyperliquid testnet only): `MIDBOOK_EXECUTE_RATE_LIMIT`, `MIDBOOK_EXECUTE_RATE_WINDOW_MS` (optional), `HL_TESTNET_AGENT_KEY`. **Leave it unset on the production deploy unless Jian decides otherwise.** Without it the server starts normally and `POST /api/execute` answers 503 `not_configured`. It is the API unit's only, never the bot's.
 - **`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` must be set on any public deploy.** It is a comma-separated list of exact origins with no trailing slash (for example `https://your-site.example`). Empty means `localhost` and `127.0.0.1` only (any port), so public traffic gets 403.
 - **`TELEGRAM_DEMO_ALERT` must not be `1` on a standing production process.** `1` sends a demo intent to the owner on every start, so every restart would re-send it. Leave it unset.
@@ -165,6 +169,17 @@ The cap resets on a process restart. It is a runaway guard on testnet, not a quo
 - With the key: it executes only an intent whose approval this same process recorded through `/api/audit` (the server shares one AuditService between the two routes), re-runs M6, enforces $500 per order and $2,000 per UTC day and one execution per intent, and posts one order to the pinned Hyperliquid testnet host. A restart forgets recorded approvals, so it needs a fresh intent.
 - The ledger is `.midbook/m7-daily.json` under the working directory (gitignored); the service user must be able to write it. It persists the day's usage and executed intents across restarts.
 - Before those checks it applies the explain origin allowlist (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, so a public deploy must set it) and a per-IP limit with its own counter: default 5 per 60 s, `MIDBOOK_EXECUTE_RATE_LIMIT` and `MIDBOOK_EXECUTE_RATE_WINDOW_MS` (invalid or 0 uses the default), keyed like explain (`MIDBOOK_TRUST_PROXY=1` uses the rightmost `X-Forwarded-For` hop). Disallowed origin gives 403 `forbidden`, over the limit 429 `rate_limited` with `Retry-After`; neither reaches the signer, the ledger or Hyperliquid. With the same-origin rule, the recorded-approval check and the ledger caps, those are its guards.
+
+### `GET /api/quote` and `GET /api/ens` (`server/api/eth-read-route.ts`, M9 and M10, read-only)
+
+Each request costs one (quote) or up to three (ENS) keyless `eth_call`s to `MIDBOOK_ETH_RPC_URL` or the public default, so on a public host they are guarded before any RPC call:
+
+1. Origin allowlist: the explain allowlist (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`). A browser sends no `Origin` on a same-origin GET, so `Sec-Fetch-Site: same-origin` also passes (a page on another site cannot forge it). Otherwise 403 `forbidden`.
+2. Per-IP limit, one counter per route, keyed like explain (`MIDBOOK_TRUST_PROXY`): quote default 30 per 60 s (`MIDBOOK_QUOTE_RATE_LIMIT`, `MIDBOOK_QUOTE_RATE_WINDOW_MS`), ENS default 60 per 60 s (`MIDBOOK_ENS_RATE_LIMIT`, `MIDBOOK_ENS_RATE_WINDOW_MS`; one request per watchlist row). Over the limit gives 429 `rate_limited` with `Retry-After`.
+3. GET only (405). Query validation before the RPC: quote needs a known underlying (ETH only, else 404 `no_pool`) and a plain decimal amount (else 400 `invalid_amount`); ENS needs a 40-hex `address` (else 400 `invalid_address`) or `agent=1`.
+4. Fixed error codes only (`rpc_failed` 502, `bad_response` 502), never RPC error text. Successful answers are cached in memory: quotes for 15 s, ENS names for 5 minutes. `MIDBOOK_AUDIT_OFFLINE=1` answers 502 `rpc_failed` without any RPC call.
+
+No key, no signing, no approval, no swap.
 
 ## Logs
 
