@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import type { AuditEvent } from "@/lib/audit/audit"
+import type { AuditEvent, DraftEventKind } from "@/lib/audit/audit"
 import {
   hashscanTopicUrl,
   type AuditListItem,
   type AuditResponse,
 } from "@/lib/audit/client"
 import { DEMO_EVENTS } from "@/lib/audit/fixtures"
+import { getPosted, subscribePosted } from "@/lib/audit/postEvent"
+import { reasonLabel } from "@/lib/draft"
 import { formatUsd } from "@/lib/hedge"
 
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; data: AuditResponse }
@@ -17,7 +19,17 @@ const LABELS: Record<AuditEvent["type"], string> = {
   drift_alert: "Drift alert",
   explain_generated: "Explain generated",
   policy_decision: "Policy decision",
+  draft_event: "Draft event",
 }
+
+const KIND_LABELS: Record<DraftEventKind, string> = {
+  drafted: "Drafted",
+  approved: "Approved",
+  rejected: "Rejected",
+  denied: "Denied",
+}
+
+const label = (e: AuditEvent) => (e.type === "draft_event" ? KIND_LABELS[e.kind] : LABELS[e.type])
 
 function summary(e: AuditEvent): string {
   switch (e.type) {
@@ -29,14 +41,19 @@ function summary(e: AuditEvent): string {
       return `${e.underlying} explained (${e.source})`
     case "policy_decision":
       return `${e.action}: ${e.decision} (${e.reason})`
+    case "draft_event":
+      // The badge names the kind; the on-chain reason is a code, shown here as its label.
+      return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} (${reasonLabel(e.reason)})`
   }
 }
 
 const time = (ts: string) => ts.slice(0, 19).replace("T", " ") + " UTC"
 
-// Read-only: this panel only ever GETs /api/audit.
+// This panel GETs /api/audit. Events posted from this page arrive through the shared store, so they
+// show at once instead of waiting for the mirror node.
 export function AuditLog() {
   const [state, setState] = useState<State>({ status: "loading" })
+  const posted = useSyncExternalStore(subscribePosted, getPosted)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,14 +91,26 @@ export function AuditLog() {
           <AlertDescription>The console keeps working without it.</AlertDescription>
         </Alert>
       )}
-      {state.status === "ok" && <Events data={state.data} />}
+      {posted.failed && (
+        <p className="text-sm text-muted-foreground" data-testid="audit-post-failed">
+          The last event could not be recorded on Hedera. The console keeps working.
+        </p>
+      )}
+      {state.status === "ok" && <Events data={state.data} posted={posted.items} />}
     </section>
   )
 }
 
-function Events({ data }: { data: AuditResponse }) {
+// Newest first; a posted event and the same event from the mirror node (same sequence number) show once.
+function merge(posted: readonly AuditListItem[], listed: AuditListItem[]): AuditListItem[] {
+  const bySeq = new Map<number, AuditListItem>()
+  for (const item of [...listed, ...posted]) bySeq.set(item.sequenceNumber, item)
+  return [...bySeq.values()].sort((a, b) => b.sequenceNumber - a.sequenceNumber)
+}
+
+function Events({ data, posted }: { data: AuditResponse; posted: readonly AuditListItem[] }) {
   const topicId = data.configured ? data.topicId : null
-  const events: AuditListItem[] = data.configured ? data.events : DEMO_EVENTS
+  const events: AuditListItem[] = data.configured ? merge(posted, data.events) : DEMO_EVENTS
   return (
     <>
       {topicId ? (
@@ -110,12 +139,11 @@ function Events({ data }: { data: AuditResponse }) {
               <time dateTime={item.envelope.ts} className="text-muted-foreground">
                 {time(item.envelope.ts)}
               </time>
-              <Badge variant="secondary">{LABELS[item.envelope.event.type]}</Badge>
+              <Badge variant="secondary">{label(item.envelope.event)}</Badge>
               <span>{summary(item.envelope.event)}</span>
-              <span className="text-muted-foreground">#{item.sequenceNumber}</span>
-              {item.consensusTimestamp && (
-                <span className="text-muted-foreground">consensus {item.consensusTimestamp}</span>
-              )}
+              <span className="text-muted-foreground" title={item.consensusTimestamp ?? undefined}>
+                #{item.sequenceNumber}
+              </span>
               {topicId && (
                 <a
                   href={hashscanTopicUrl(topicId)}

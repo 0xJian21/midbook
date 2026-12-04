@@ -119,7 +119,19 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/screenshots/m4-{approved,rejected,deny}-{1440,390}.png | Claude Code | M4: draft card screenshots at 1440 and 390px, taken by the Playwright spec. |
 | docs/screenshots/m4-allowed-{1440,390}.png | Claude Code | M4 follow-up: allowed (pre-approve) SOL demo card; m4-approved-* now come from the approved SOL demo card. |
 | docs/PLAN.md | Claude Code | M4 status line. |
+| src/lib/audit/audit.ts, src/lib/audit/audit.test.ts, src/AuditLog.tsx | Claude Code | M8 wire: new closed `draft_event` audit type (kind, side, decision, scope enums; short ids only), tests, panel label and one-line summary. |
+| server/hcs/service.ts, server/hcs/service.test.ts | Claude Code | M8 wire: per-process eventId dedupe for `draft_event` (duplicates return the first result, use no cap); post result carries `ts` and `event`. |
+| src/lib/audit/draftEvents.ts, src/lib/audit/draftEvents.test.ts | Claude Code | M8 wire: pure mapper from M4 draft events to `draft_event` audit events (drafted with a deny verdict becomes one `denied`); tests. |
+| src/lib/audit/postEvent.ts, src/lib/audit/postEvent.test.ts | Claude Code | M8 wire: browser post path (fetch only): localStorage plus in-flight dedupe, marks posted only after a success reply, tiny shared store for the panel; tests. |
+| src/Console.tsx, src/AuditLog.tsx | Claude Code | M8 wire: Console posts draft events by default (the `onDraftEvent` prop still overrides); the panel merges posted events by sequence number via the shared store and shows a small line on failure. |
+| src/DraftCard.tsx, e2e/draft.spec.ts | Claude Code | M8 wire: denied cards say only "Nothing is sent to the exchange."; the Approve wording stays on cards that can be approved. |
+| e2e/audit-events.spec.ts, e2e/fixtures/mock-audit.ts, docs/screenshots/m4-deny-{1440,390}.png | Claude Code | M8 wire: Playwright spec for posted draft events (counts requests, checks bodies, reload posts nothing) with a stateful `page.route` mock; deny card screenshots retaken after the footer change. |
+| docs/PLAN.md, README.md | Claude Code | M8 wire: draft-event posting, dedupe, per-process cap and dev-only POST described. |
+| docs/prompts/m8-wire.md | Claude Code | M8 wire prompt, verbatim. |
+| docs/prompts/m8-wire-int-fixes.md | Claude Code | M8 wire interrogate-fix and panel display prompt, verbatim. |
+| server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
 | .env.example, CLAUDE.md | Grok Bot (by hand, Claude Code capped) | Merge of origin/main into explain-guard: mechanical both-sides conflict resolution only (kept the explain-guard env names and the Hedera env names and rule). |
+| docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 
@@ -207,6 +219,14 @@ See `docs/prompts/m4b.md` for the full prompt.
 
 See `docs/prompts/m3c.md` for the full prompt.
 
+Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet, Dec 4): attack `src/lib/policy/` (caps, venue/market/tool allowlists, fail-closed on bad state or config, freeze/reset, key/seed screen evasion, "No action taken" denies), smallest panel, one round. Two findings accepted and fixed with tests first: `evaluateOrder` denies with `invalid_data` instead of throwing when request fields can't be read (cc56598), and the key screen covers common English synonyms such as signing/wallet/agent key (58b6301). Non-English phrasing is out of scope for regex; the real defence is that no key is in the agent's reach (M7).
+
+Follow-up review prompt (Claude Code, fresh session, `/code-review`, Dec 4): review the M4 diff for wrong size/side/rounding math, approving a denied draft, trusting stale or corrupt localStorage, made-up numbers, anything that could reach the exchange or touch keys, and hollow tests; fix real findings with a test. One fix (38ec616: stored cards only render for groups still shown); the other six findings were left with reasons in the PR.
+Interrogate prompt (Claude Code TUI, `/pstack:interrogate`, Sonnet plus one Opus adversary, Dec 4): attack the server side of the HCS audit log (scripts, `server/hcs/`, `/api/audit` GET-only, tripwire, secret leakage into dist/logs/errors, the 25-post cap, testnet only). Finding 1 accepted: the tripwire missed side-effect imports, `import.meta.glob`, destructured env and non-TS files; failing tests first (7ce3632), then the scanner now checks every file under `src/` (13a8adf). Finding 2 (cap resets per `hcs:post` run) rejected as documented per-process runaway guard on testnet; PLAN now says so (e1b348d).
+
+Review prompt (Claude Code, fresh session, `/code-review` style, Dec 4): review `git diff 78543d3..HEAD` (M8 draft-event wiring) for double or missed posts, dedupe holes, `/api/audit` abuse (Origin, Host, body size, content-type), secret or error-text leaks, the `src/` tripwire, draft-to-audit mapping and hollow tests. One fix with a test first: the dev middleware now answers fixed codes instead of an unhandled rejection when an upload aborts or the service throws, and checks the origin before reading a body. Other points were left with reasons in the report.
+
+Interrogate prompt for PR #15 (Claude Code TUI, `/pstack:interrogate` typed with send-keys, two Sonnet adversaries, Dec 4; `docs/prompts/m8-wire-interrogate.md`): attack POST /api/audit check order, client input reaching the HCS message, dedupe and the 25-post cap, and a key or SDK reaching src/ or dist. Finding 1 (free text via `reason`) and finding 2 (body read before the offline and content-type checks) accepted and fixed; finding 3 (failed submits use the cap) rejected and documented.
 ### /api/explain rate limit and origin check (Claude Code)
 
 See `docs/prompts/explain-guard.md` for the full prompt.

@@ -67,7 +67,9 @@ export function DraftCard({
           </Button>
         </div>
       )}
-      <p className="text-sm text-muted-foreground">Approving records your decision only. Nothing is sent to the exchange.</p>
+      <p className="text-sm text-muted-foreground" data-testid={`draft-footer-${u}`}>
+        {denied ? "Nothing is sent to the exchange." : "Approving records your decision only. Nothing is sent to the exchange."}
+      </p>
     </div>
   )
 }
