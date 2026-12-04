@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 
 test("landing and console load", async ({ page }) => {
   await page.goto("/")
-  await expect(page.getByRole("heading", { name: "Midbook" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Midbook", exact: true })).toBeVisible()
   await expect(
     page.getByText("An agent for your whole on-chain portfolio"),
   ).toBeVisible()

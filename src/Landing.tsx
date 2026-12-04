@@ -37,6 +37,22 @@ const steps = [
   { icon: Hand, title: "Approve", text: "You approve or reject. Nothing is sent without you." },
 ]
 
+const loop = [
+  { title: "Paste an address", text: "Any Hyperliquid address. Public data only, no wallet connection." },
+  { title: "Explain", text: "Midbook groups the legs into hedges and says in plain words what is off." },
+  { title: "Intent", text: "It drafts a fix as an intent. The caps check runs before you can approve it." },
+  { title: "Testnet sign", text: "After you approve and press a second Confirm, the demo testnet wallet signs one order." },
+  { title: "Result", text: "The console shows the status, filled size and average price. The event goes to the audit trail." },
+]
+
+const caps = [
+  { title: "$500 per order", text: "Worst-case notional of a single order." },
+  { title: "$2,000 per day", text: "Total per UTC day, tracked by the server." },
+  { title: "Testnet only", text: "Orders go to Hyperliquid testnet. Mainnet is blocked in code." },
+  { title: "Human approval", text: "Every decision needs your approval. Nothing is sent without it." },
+  { title: "Denied stays denied", text: "An intent the caps check denied can't be approved, and no decision is recorded for it." },
+]
+
 const security = [
   {
     icon: KeyRound,
@@ -175,6 +191,56 @@ export default function Landing() {
               </li>
             ))}
           </ol>
+        </section>
+
+        <section data-testid="what" className="space-y-4">
+          <h2 className="text-xl font-semibold">What Midbook is</h2>
+          <p className="max-w-2xl text-muted-foreground">
+            Midbook is an agent for solo Hyperliquid basis traders (spot long,
+            perp short). It groups your legs into hedges and tracks drift,
+            funding and liquidation distance. When a hedge drifts it states the
+            fix as an intent, checks it against your caps, and a human approves
+            or rejects it. Basis hedges break quietly and nobody watches them
+            around the clock. Midbook does.
+          </p>
+        </section>
+
+        <section data-testid="loop" className="space-y-4">
+          <h2 className="text-xl font-semibold">The loop, in five steps</h2>
+          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {loop.map((s, i) => (
+              <li key={s.title} className="rounded-lg border bg-card p-4">
+                <h3 className="font-medium">
+                  {i + 1}. {s.title}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section data-testid="caps" className="space-y-4">
+          <h2 className="text-xl font-semibold">Safety caps</h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {caps.map((c) => (
+              <li key={c.title} className="rounded-lg border bg-card p-4">
+                <h3 className="font-medium">{c.title}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{c.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section data-testid="audit" className="space-y-4">
+          <h2 className="text-xl font-semibold">Audit trail on Hedera</h2>
+          <p className="max-w-2xl text-muted-foreground">
+            Every drafted, denied, approved or rejected intent, and every
+            testnet execution, is posted as a message to a Hedera testnet
+            Consensus Service (HCS) topic. To verify it, open the Audit log in
+            the console, follow its HashScan topic link, and compare the
+            messages there with what the console shows. The log is evidence,
+            not a control.
+          </p>
         </section>
 
         <section id="security" data-testid="security" className="space-y-4">

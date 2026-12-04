@@ -503,6 +503,12 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | Path | Author | Notes |
 | --- | --- | --- |
 | `server/mcp/tools.ts`, `server/mcp/http.ts`, `server/mcp/rpc.ts`, `server/explain-guard.ts`, `server/mcp/mcp.test.ts`, `README.md`, `docs/DEPLOY.md` | Talos (Grok Bot) | Direct edits: group_summary drift rounded to 2 decimals; POST /api/mcp gets the /api/explain per-IP limiter (`rateLimit`, `clientIp`) with its own counter; tests for 429 and trust-proxy. |
+
+## Landing sections (branch `final-landing-sections`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/final-landing.md`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `e2e/smoke.spec.ts` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | The task prompt, plus the what-it-is, loop, safety caps and audit trail landing sections and their e2e. |
 | `docs/prompts/final-extra.md`, `docs/PLAN.md`, `docs/DEMO_SCRIPT.md`, `README.md` | Talos (Grok Bot) | Prompt for the extra small win run; Claude Code edits: stale status lines (merged PRs, Telegram audit wiring, built-but-limited MCP/x402, Uniswap, ENS) corrected in PLAN, DEMO_SCRIPT and README. |
 
 ## Final handover (branch `final-handover`)
