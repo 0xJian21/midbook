@@ -555,3 +555,5 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `server/api/approval-tokens.ts`, `server/api/audit-route.ts`, `server/api/audit-route.test.ts` | Claude Code (Opus) | Finding 4: a repeated drafted post that presents the intent's current token (live or expired) gets a fresh one; regression test. |
 | `src/lib/audit/postEvent.ts`, `src/lib/audit/postEvent.test.ts` | Claude Code (Opus) | Finding 4: the console renews a refused token once and retries the approval; test. |
 | `README.md`, `docs/DEPLOY.md`, `docs/PLAN.md`, `docs/SPEC.md` | Claude Code (Opus) | Docs for random intent ids and token renewal; PLAN M7 open-finding line replaced; the remaining accepted limit stated. |
+| `server/static.test.ts` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Regression test: the static handler must not leave an unhandled realpath rejection when dist is gone. |
+| `docs/OPTION_C.md`, `docs/prompts/option-c-note.md` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Option C design note (testnet, per-intent one-time key), the ranked list of other pending features from #39, and the prompt, summarised. |
