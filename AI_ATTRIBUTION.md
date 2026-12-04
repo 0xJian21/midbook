@@ -436,6 +436,49 @@ See `docs/prompts/tg-audit-hcs.md` for the full prompt.
 | `server/telegram/auditHook.test.ts` | Claude Code | Mocked-service tests: approve, reject, denied, non-owner, post failure. |
 Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet): three verified findings fixed with tests. (1) `makeTelegramAuditOnEvent` now treats a missing or garbled `hcs.config.json` as `Audit not configured` and still starts the bot. (2) `demoIds` is keyed by the short callback id so a live and demo draft in the same millisecond keep their scopes; evicted drafts drop their demo flag. (3) `toDraftAuditEvent` runs inside the hook's try so a mapping failure cannot become an unhandled rejection. Author: Talos (direct edit after the TUI).
 
+## M7 testnet execution (branch `m7-execute`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/m7-execute.md` | Talos (Grok Bot) | Claude Code prompt for M7 testnet execution (option B demo signer). |
+| `package.json`, `pnpm-lock.yaml` | Claude Code | M7: add `viem` (pinned) for keccak256 and EIP-712 signing on the server. |
+| `server/hl/exchange.ts` | Claude Code | M7: pinned-testnet HL order/cancel builder, allowlist guard, msgpack + connectionId, L1 signer call, `/exchange` POST, fixed error codes. |
+| `server/hl/exchange.test.ts` | Claude Code | M7: production connectionId vector, mainnet/source/domain refusals, one test per forbidden action category, rounding, outcome mapping. |
+| `server/hl/signer.ts` | Claude Code | M7: the demo signer (option B fallback): the box testnet API wallet, key read from `process.env` at call time only. One function, so option C can replace it. |
+| `server/hl/signer.test.ts` | Claude Code | M7: signs with a key generated at test time; missing or malformed key gives a fixed code with no key text. |
+| `src/lib/audit/audit.ts`, `src/lib/audit/audit.test.ts` | Claude Code | M7: `executed` event type (intent id, underlying, market, side, notional, HL order id, fill status, scope `testnet`), closed fields only; old events still parse. |
+| `src/lib/audit/summary.ts`, `src/lib/audit/summary.test.ts`, `src/AuditLog.tsx` | Claude Code | M7: "Executed on testnet" badge and the shared summary for an executed order. |
+| `server/hcs/service.ts`, `server/hcs/service.test.ts`, `server/hcs/vite-plugin.test.ts`, `server/telegram/auditHook.test.ts` | Claude Code | M7: `AuditService.recorded(eventId)` returns a draft event this process posted, so the executor can check an approval. Test doubles updated. |
+| `server/execute/ledger.ts`, `server/execute/ledger.test.ts`, `.gitignore` | Claude Code | M7: persisted execution ledger (`.midbook/m7-daily.json`, gitignored): $500 per order on worst-case notional, $2,000 per UTC day, every executed intent id; corrupt file fails closed. |
+| `server/execute/execute.ts`, `server/execute/execute.test.ts` | Claude Code | M7: execute one approved intent: recorded-approval match, denied refusal, server-side M6 re-run, caps, duplicate refusal, one marketable IOC, testnet sign and post, one `executed` audit event, fixed codes only. |
+| `src/lib/execute.ts` | Claude Code | M7: browser request for `POST /api/execute`, shared result and refusal codes, the demo-signer label and human words for each outcome. |
+| `server/execute/http.ts`, `server/execute/http.test.ts` | Claude Code | M7: `POST /api/execute` handler: the `/api/audit` POST guards (same origin, JSON, 4 KB, fixed codes), offline never executes. |
+| `server/hcs/vite-plugin.ts` | Claude Code | M7: POST guards shared as `guardedJson`; mounts `/api/execute` on the same AuditService, ledger and demo signer (dev server only). |
+| `src/lib/policy/policy.ts` | Claude Code | M7: `.ts` extensions on two imports, since the dev server config now loads the policy for the server-side M6 re-check. |
+| `src/ExecutePanel.tsx` | Claude Code | M7: "Execute on testnet" with the demo-signer label, a Confirm/Cancel step, and the result or refusal in words. |
+| `src/DraftCard.tsx`, `src/HedgeGroups.tsx` | Claude Code | M7: the card shows the execute step for approved, allowed intents; dev-server-only notional input for new intents (still M6-checked). |
+| `src/lib/draft.ts`, `src/lib/draft.test.ts` | Claude Code | M7: optional fixed notional for a stated intent (dev only, for the live proof); M6 still decides. |
+| `src/lib/audit/postEvent.ts` | Claude Code | M7: `addPostedItem` so the executed audit row shows at once. |
+| `src/lib/execute.test.ts` | Claude Code | M7: request body, reply parsing, outcome words, exact demo-signer label. |
+| `e2e/execute.spec.ts` | Claude Code | M7: mocked `/api/execute` and `/api/audit`: Execute, Cancel, Confirm, fill, executed audit row at 1440 and 390 px, a refusal, no Execute on denied or rejected intents, the dev notional input. |
+| `server/execute/bundle.test.ts` | Claude Code | M7: builds the production bundle to a temp dir and greps it for `HL_TESTNET_`, `process.env`, signer code, the testnet exchange host and other secret env names. |
+| `scripts/hl-testnet-close.ts`, `scripts/hl-testnet-close.test.ts`, `package.json` | Claude Code | M7 live-proof support: `pnpm hl:close --coin SOL` places one reduce-only IOC closing the whole testnet position in that coin, through the same builder, signer guard and $500 cap; prints only order id, status, filled size and average price. |
+| `e2e/live/m7-live.spec.ts`, `playwright.live.config.ts`, `playwright.config.ts`, `package.json` | Claude Code | M7 live proof (operator-run, `pnpm test:live:m7`): state a $15 intent, approve, Execute, Confirm, wait for the result and the audit row, save `/workspace/midbook-m7-1440.png` and `-390.png`. Its own dev server on port 5174 with `.env` loaded; `e2e/live` is ignored by `pnpm test` and CI. |
+| `README.md`, `package.json` | Claude Code | M7: what executes (testnet only), the demo-signer label, `/api/execute`, and the `dev:testnet`, `hl:close`, `test:live:m7` commands. |
+| `docs/SPEC.md`, `docs/PLAN.md` | Claude Code | M7 status: built as the option B fallback for the demo signer, testnet only; option C pending a wallet signature; signing in the Vite dev middleware only until the production API server PR lands; the executed audit event. |
+| `docs/KEYS.md`, `.env.example` | Claude Code | M7: `HL_TESTNET_AGENT_KEY` and `HL_TESTNET_MASTER_ADDRESS` (names only), read server-side at call time, never leave the server; the standing testnet key as the demo's honest gap. |
+| `docs/DEMO_SCRIPT.md`, `CLAUDE.md` | Claude Code | M7: an optional Execute on testnet demo step; the new commands in the CLAUDE.md list. |
+| `e2e/execute.spec.ts` | Claude Code | M7: poll the 390 px overflow check after a viewport resize (it raced the layout once). |
+| `server/execute/execute.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: refuse an intent with a recorded rejection, even if an approval is posted after it. |
+| `server/hl/exchange.ts`, `server/hl/exchange.test.ts`, `scripts/hl-testnet-close.ts`, `scripts/hl-testnet-close.test.ts` | Claude Code | M7 interrogate fix: a sell's worst-case notional is bounded by the mid (an IOC sell can fill above its limit), in execute and the close script; the worst case is rounded to 6 decimals so float noise never refuses an exact fit. |
+| `server/hl/exchange.ts`, `server/execute/execute.test.ts` | Claude Code | M7 interrogate fix: every Hyperliquid info and exchange call (reply body included) gives up after 10 s with its fixed code, so a hung host never hangs `/api/execute`; a posted order stays spent. |
+| `docs/prompts/m7-merge-prod.md` | Talos (Grok Bot) | Claude Code prompt for merging main (production API server, M9, M10) into M7 and mounting `/api/execute` on the production server. |
+| `docs/PLAN.md`, `README.md`, `CLAUDE.md`, `.env.example`, `server/prod-server.ts`, `server/prod.test.ts` (M11 merge) | Talos (Grok Bot) | Resolved the merge of main (M11) by keeping both sides; recorded the M7 live proof and the open approval finding in PLAN. |
+| `package.json`, `pnpm-lock.yaml`, `.env.example`, `README.md`, `server/hcs/vite-plugin.ts`, `server/api/audit-route.ts`, `src/DraftCard.tsx`, `src/lib/policy/policy.ts`, `server/prod.test.ts`, `server/execute/execute.test.ts`, `e2e/execute.spec.ts` | Claude Code | M7 merge of main (production API server, M9, M10): conflict resolutions keeping both sides; the shared POST guards (`guardedJson`, `adaptNode`, `sendReply`) moved into `server/api/audit-route.ts`; tests updated for main's refusal to record an approval M6 denies and its hidden decision buttons on denied intents. |
+| `server/api/execute-route.ts`, `server/api/execute-route.test.ts`, `server/hcs/vite-plugin.ts`, `server/hl/signer.ts`, `server/hl/signer.test.ts` | Claude Code | M7: the `/api/execute` handler moved from `server/execute/http.ts` to a shared route module (no more import cycle with the HCS Vite plugin); answers `not_configured` without `HL_TESTNET_AGENT_KEY`; the demo signer can read a given server env object at call time. |
+| `server/prod-server.ts`, `server/prod.test.ts` | Claude Code | M7: `POST /api/execute` on the production server, sharing its AuditService with `/api/audit` and a ledger in `.midbook/m7-daily.json`; real-HTTP tests with mocked Hyperliquid and HCS, a key generated at test time, and `not_configured` without a key. |
+| `docs/DEPLOY.md`, `README.md`, `docs/PLAN.md`, `docs/KEYS.md`, `docs/SPEC.md`, `CLAUDE.md`, `.env.example` | Claude Code | M7: `/api/execute` exists on the dev and production servers, testnet only, `not_configured` without a key; the production deploy leaves `HL_TESTNET_AGENT_KEY` unset unless Jian decides otherwise; execute guards and ledger file in the deploy plan. |
+
 ### Production API server (Claude Code)
 
 See `docs/prompts/prod-server.md` for the full prompt.

@@ -20,5 +20,7 @@ export function summary(e: AuditEvent): string {
     case "draft_event":
       // The badge names the kind; the on-chain reason is a code, shown here as its label.
       return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} (${reasonLabel(e.reason)})`
+    case "executed":
+      return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)}, order ${e.orderId} ${e.fill}`
   }
 }

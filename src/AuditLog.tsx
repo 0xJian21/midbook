@@ -19,6 +19,7 @@ const LABELS: Record<AuditEvent["type"], string> = {
   explain_generated: "Explain generated",
   policy_decision: "Policy decision",
   draft_event: "Intent",
+  executed: "Executed on testnet",
 }
 
 const KIND_LABELS: Record<DraftEventKind, string> = {

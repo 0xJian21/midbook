@@ -1,9 +1,14 @@
 import { createServer, type Server } from "node:http"
+import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
+import { handleExecuteHttp } from "./api/execute-route.ts"
 import { handleExplainHttp } from "./api/explain-route.ts"
+import type { ExecuteDeps } from "./execute/execute.ts"
+import { createLedger, type Ledger } from "./execute/ledger.ts"
 import { readConfigTopicId, resolveTopicId } from "./hcs/config.ts"
 import { createSdkClient } from "./hcs/sdk-client.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
+import { demoSigner, demoSignerConfigured } from "./hl/signer.ts"
 import { handleMcpHttp, handleX402Http } from "./mcp/http.ts"
 import { createStaticHandler } from "./static.ts"
 
@@ -22,13 +27,17 @@ function isApiPath(pathname: string): boolean {
   return p === "/api" || p.startsWith("/api/")
 }
 
-// Production server: dist/ plus the same /api/explain, /api/audit, /api/mcp and /api/x402/summary modules the Vite plugins mount.
-// `env` is read per request for explain and once here for the audit service, like the plugins.
-// X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop (see clientIp).
+// Production server: dist/ plus the same /api/explain, /api/audit, /api/execute, /api/mcp and /api/x402/summary
+// modules the Vite plugins mount. `env` is read per request for explain and once here for the audit service, like the
+// plugins. X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop
+// (see clientIp). /api/execute checks approvals against the same AuditService that /api/audit posts
+// through; the testnet signer reads HL_TESTNET_AGENT_KEY from `env` at call time, and without it
+// execute answers not_configured.
 export function createProdServer(opts: {
   distDir: string
   env: Env
   auditService?: AuditService
+  ledger?: Ledger
   fetch?: typeof globalThis.fetch
   now?: () => Date
 }): Server {
@@ -44,6 +53,14 @@ export function createProdServer(opts: {
       getTopicId: () => (offline ? null : resolveTopicId(env, readConfigTopicId())),
       now,
     })
+  const execute: ExecuteDeps = {
+    audit,
+    ledger: opts.ledger ?? createLedger(path.resolve(".midbook", "m7-daily.json")),
+    signer: demoSigner(env),
+    fetch: fetchFn,
+    now: () => now().getTime(),
+  }
+  const executeOpts = { offline, configured: () => demoSignerConfigured(env) }
   const serveStatic = createStaticHandler(distDir)
 
   return createServer(async (req, res) => {
@@ -53,6 +70,7 @@ export function createProdServer(opts: {
         return await handleExplainHttp(req, res, { getEnv: () => env, fetch: fetchFn, now: () => now().getTime() })
       }
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
+      if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
       if (pathname === "/api/mcp") return await handleMcpHttp(req, res, { env })
       if (pathname === "/api/x402/summary") return handleX402Http(req, res)
       if (isApiPath(pathname)) {

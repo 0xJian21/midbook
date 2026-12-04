@@ -1,12 +1,12 @@
 # Midbook deploy plan
 
-A plan for running `/api/explain`, `/api/audit` and the Telegram bot on a Linux VPS (the intended host is Jian's Hostinger VPS). This is a plan, not a record of a deployment. Nothing here has been run on the VPS. Its IP, OS version, existing web server config, domain and installed packages are not known to this document, so every step below is generic and must be checked on the box first.
+A plan for running `/api/explain`, `/api/audit`, `/api/execute` and the Telegram bot on a Linux VPS (the intended host is Jian's Hostinger VPS). This is a plan, not a record of a deployment. Nothing here has been run on the VPS. Its IP, OS version, existing web server config, domain and installed packages are not known to this document, so every step below is generic and must be checked on the box first.
 
 Env vars are named here, never valued. The names and their meaning are in `.env.example`.
 
 ## What runs where
 
-`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (SPA fallback to `index.html`, JSON 404 for unknown `/api/*`) and mounts `/api/explain` and `/api/audit`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`), so the origin check, rate limit, body caps, same-origin POST rule and audit post cap are identical in dev and prod.
+`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (SPA fallback to `index.html`, JSON 404 for unknown `/api/*`) and mounts `/api/explain`, `/api/audit` and `/api/execute`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`, `server/api/execute-route.ts`), so the origin check, rate limit, body caps, same-origin POST rule, audit post cap and execute guards are identical in dev and prod.
 
 It does not terminate TLS and has no proxy features: put nginx or Caddy in front (see below). `vite preview` is not a production server; use `pnpm start`.
 
@@ -16,7 +16,7 @@ Settings (names only, see `.env.example`): `MIDBOOK_SERVER_HOST` (default `127.0
 
 | Piece | Now | How |
 | --- | --- | --- |
-| Site and API (`/`, `/app`, `/api/explain`, `/api/audit`) | yes, untested on the VPS | `pnpm build`, systemd service running `pnpm start` on loopback, behind nginx or Caddy |
+| Site and API (`/`, `/app`, `/api/explain`, `/api/audit`, `/api/execute`) | yes, untested on the VPS | `pnpm build`, systemd service running `pnpm start` on loopback, behind nginx or Caddy |
 | Telegram bot | yes | systemd service running `pnpm bot` |
 
 Nothing here has been deployed or tested on the VPS.
@@ -98,12 +98,13 @@ Run `pnpm build` before (re)starting: the server serves whatever is in `dist/` a
   - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
   - Server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`
   - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
+  - M7 execute (Hyperliquid testnet only): `HL_TESTNET_AGENT_KEY`. **Leave it unset on the production deploy unless Jian decides otherwise.** Without it the server starts normally and `POST /api/execute` answers 503 `not_configured`. It is the API unit's only, never the bot's.
 - **`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` must be set on any public deploy.** It is a comma-separated list of exact origins with no trailing slash (for example `https://your-site.example`). Empty means `localhost` and `127.0.0.1` only (any port), so public traffic gets 403.
 - **`TELEGRAM_DEMO_ALERT` must not be `1` on a standing production process.** `1` sends a demo intent to the owner on every start, so every restart would re-send it. Leave it unset.
 - `TELEGRAM_OWNER_CHAT_ID` empty means the bot ignores everyone and logs each chat id it sees. That is the way to find your id on first run, then set it and restart.
 - `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` are needed only to post audit messages, and Hedera is testnet only: the only transactions are one topic create and audit messages, never HBAR transfers. The bot does not need them. Do not put them in the bot's environment if you split the env files (recommended: one file per service, each with only the names it uses).
 - `MIDBOOK_AUDIT_OFFLINE=1` makes the audit API never touch the network (GET returns an empty mirror, POST returns 503).
-- No mainnet keys, seed phrases or trade keys belong on this box. Phase 1 is read-only.
+- No mainnet keys, seed phrases or mainnet trade keys belong on this box. The only trade key the code can use is the M7 testnet demo signer (`HL_TESTNET_AGENT_KEY`), and it stays unset here unless Jian decides otherwise.
 
 ## Reverse proxy and TLS
 
@@ -132,6 +133,14 @@ The limiter is per process and in memory: a restart resets it, and two processes
 - `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` if not configured or offline (without the Hedera operator env, POST returns 503). Errors are fixed codes; error text is never echoed.
 
 The cap resets on a process restart. It is a runaway guard on testnet, not a quota.
+
+### `POST /api/execute` (`server/api/execute-route.ts`, M7, Hyperliquid testnet only)
+
+- The audit POST guards, in the same order: same-origin only (`Origin` host must equal `Host`, so the proxy must pass `Host` through as above), offline gives 503 `not_configured`, `Content-Type: application/json`, body at most 4 KB, then fixed error codes only. Other methods get 405.
+- Without `HL_TESTNET_AGENT_KEY` it answers 503 `not_configured` and never calls Hyperliquid. That is the intended production state unless Jian decides otherwise.
+- With the key: it executes only an intent whose approval this same process recorded through `/api/audit` (the server shares one AuditService between the two routes), re-runs M6, enforces $500 per order and $2,000 per UTC day and one execution per intent, and posts one order to the pinned Hyperliquid testnet host. A restart forgets recorded approvals, so it needs a fresh intent.
+- The ledger is `.midbook/m7-daily.json` under the working directory (gitignored); the service user must be able to write it. It persists the day's usage and executed intents across restarts.
+- It has no origin allowlist or per-IP limit of its own (those are explain's); the same-origin rule, the recorded-approval check and the ledger caps are its guards.
 
 ## Logs
 
@@ -164,6 +173,7 @@ The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller m
 - `systemctl status midbook-bot` and `midbook-api` active; exactly one `tsx server/telegram/run.ts` process (`pgrep -af` for it); the lock file exists at the configured absolute path and holds that process's pid.
 - Site loads over HTTPS; the HTTP side redirects.
 - `/api` health (a `GET /api/audit` returning JSON; there is no dedicated health route today, so do not invent one); `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed leading `X-Forwarded-For` entry does not give a new bucket.
+- With `HL_TESTNET_AGENT_KEY` unset (the default), a same-origin `POST /api/execute` returns 503 `not_configured`.
 - No secret value appears in `journalctl` output or the nginx and Caddy logs.
 
 ## Rollback
@@ -173,7 +183,7 @@ Keep the previous built `dist/` (for example as a dated directory with a symlink
 1. Static site: repoint the symlink at the previous `dist/`, or check out the previous commit and rebuild. Reload the proxy.
 2. Bot and API: check out the previous commit, `pnpm install`, `pnpm build`, then `systemctl restart midbook-bot midbook-api`.
 3. Confirm: `/api` health; the bot is `active`; exactly one bot process holds the lock (pid in the lock file matches the running process; no stray poller); no 409s in the log.
-4. Rolling back never involves funds: Phase 1 is read-only, the audit log is testnet-only, and no mainnet trade or fund movement is part of any deploy step.
+4. Rolling back never involves funds: Phase 1 is read-only, the audit log is testnet-only, M7 execute is Hyperliquid testnet only (and off without `HL_TESTNET_AGENT_KEY`), and no mainnet trade or fund movement is part of any deploy step.
 
 ## Open items (unverified, to resolve on the box)
 

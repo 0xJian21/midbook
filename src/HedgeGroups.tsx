@@ -1,9 +1,11 @@
 import { useRef, useState, type ReactNode } from "react"
 import { FileText, Info, Sparkles } from "lucide-react"
 import { DraftCard } from "@/DraftCard"
+import { ExecutePanel } from "@/ExecutePanel"
 import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -76,6 +78,8 @@ export function HedgeGroups({
 }) {
   const [explain, setExplain] = useState<ExplainState | null>(null)
   const [drafts, setDrafts] = useState(() => loadDrafts(scope))
+  // Dev server only: a fixed notional for new intents, so the M7 live proof can state a ~$15 one.
+  const [devNotional, setDevNotional] = useState("")
   const controller = useRef<AbortController | null>(null)
 
   function explainGroup(g: HedgeGroup) {
@@ -104,7 +108,8 @@ export function HedgeGroups({
   }
 
   function draftGroup(g: HedgeGroup) {
-    const draft = draftHedgeFix(g, undefined, undefined, Date.now())
+    const fixed = import.meta.env.DEV && Number(devNotional) > 0 ? Number(devNotional) : undefined
+    const draft = draftHedgeFix(g, undefined, undefined, Date.now(), fixed)
     if (!draft) return
     commit({ ...drafts, [g.underlying]: draft })
     onDraftEvent({ type: "drafted", draft })
@@ -160,6 +165,21 @@ export function HedgeGroups({
           {LIQ_ABSURD_NOTE}
         </p>
       )}
+      {import.meta.env.DEV && hedged.length > 0 && (
+        <label className="flex max-w-xl flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          Dev only: state new intents at a fixed notional (USD), still checked by M6
+          <Input
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="w-28"
+            value={devNotional}
+            onChange={(e) => setDevNotional(e.target.value)}
+            data-testid="dev-intent-notional"
+          />
+        </label>
+      )}
       {explain && <ExplainPanel state={explain} source={source} />}
       {Object.values(drafts)
         .filter((d) => hedged.some((g) => g.underlying === d.underlying))
@@ -170,7 +190,9 @@ export function HedgeGroups({
           source={source}
           onApprove={() => decideDraft(d, "approved")}
           onReject={() => decideDraft(d, "rejected")}
-        />
+        >
+          {d.status === "approved" && d.decision.kind === "allow" && <ExecutePanel draft={d} source={source} />}
+        </DraftCard>
       ))}
 
       {ungrouped.length > 0 && (

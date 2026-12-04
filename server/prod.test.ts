@@ -3,11 +3,13 @@ import { request, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { generatePrivateKey } from "viem/accounts"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
 import type { HcsClient } from "../src/lib/audit/client.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
+import { createLedger } from "./execute/ledger.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
 import { createProdServer } from "./prod-server.ts"
 
@@ -396,7 +398,7 @@ describe("/api/audit", () => {
   })
 
   it("is offline when MIDBOOK_AUDIT_OFFLINE=1: POST 503, GET empty, service untouched", async () => {
-    const svc: AuditService = { list: vi.fn(), post: vi.fn() }
+    const svc: AuditService = { list: vi.fn(), post: vi.fn(), recorded: vi.fn() }
     await start({ auditService: svc, env: { MIDBOOK_AUDIT_OFFLINE: "1" } })
     const p = await post(JSON.stringify(draft()))
     expect(p.status).toBe(503)
@@ -436,6 +438,7 @@ describe("/api/audit", () => {
       post: async () => {
         throw new Error("SECRET=abc")
       },
+      recorded: async () => null,
     }
     await start(online(boom))
     const g = await call("GET", "/api/audit")
@@ -448,6 +451,138 @@ describe("/api/audit", () => {
   })
 })
 
+describe("/api/execute", () => {
+  const NOW = new Date("2026-12-05T10:00:00.000Z")
+  const INFO = "https://api.hyperliquid-testnet.xyz/info"
+  const EXCHANGE = "https://api.hyperliquid-testnet.xyz/exchange"
+  const body = { eventId: "SOL-1764928800000:approved", underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 15, scope: "demo" }
+  const approved = { type: "draft_event", kind: "approved", decision: "allow", reason: "within_caps", ...body }
+  const filled = { status: "ok", response: { type: "order", data: { statuses: [{ filled: { totalSz: "0.15", avgPx: "99.95", oid: 123 } }] } } }
+
+  let key: string
+  let ledgerDir: string
+  let client: { submitMessage: ReturnType<typeof vi.fn<HcsClient["submitMessage"]>> }
+  let hl: ReturnType<typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>>
+  beforeEach(() => {
+    key = generatePrivateKey()
+    ledgerDir = mkdtempSync(path.join(tmpdir(), "midbook-ledger-"))
+    let seq = 0
+    client = { submitMessage: vi.fn<HcsClient["submitMessage"]>(async () => ({ sequenceNumber: ++seq, consensusTimestamp: null })) }
+    // Mocked Hyperliquid testnet: never the network.
+    hl = vi.fn(async (url: string, init: RequestInit) => {
+      if (url === INFO) {
+        const type = JSON.parse(init.body as string).type
+        return new Response(JSON.stringify(type === "meta" ? { universe: [{ name: "SOL", szDecimals: 2 }] } : { SOL: "100" }))
+      }
+      if (url === EXCHANGE) return new Response(JSON.stringify(filled))
+      throw new Error(`unexpected ${url}`)
+    })
+  })
+  afterEach(() => rmSync(ledgerDir, { recursive: true, force: true }))
+
+  const service = () =>
+    createAuditService({
+      client,
+      fetch: vi.fn<typeof fetch>(async () => {
+        throw new Error("network is not allowed in tests")
+      }),
+      getTopicId: () => "0.0.5",
+      now: () => NOW,
+    })
+  const startExecute = (env: Record<string, string | undefined>, auditService: AuditService = service()) =>
+    start({
+      env,
+      auditService,
+      ledger: createLedger(path.join(ledgerDir, "m7-daily.json")),
+      fetch: hl as unknown as typeof fetch,
+      now: () => NOW,
+    })
+  const postTo = (url: string, b: string, headers: Record<string, string> = {}) =>
+    call("POST", url, { headers: { origin, "content-type": "application/json", ...headers }, body: b })
+  const execute = (b: unknown = body, headers: Record<string, string> = {}) => postTo("/api/execute", JSON.stringify(b), headers)
+  const exchangeCalls = () => hl.mock.calls.filter(([url]) => url === EXCHANGE)
+
+  it("executes an approval recorded through this server's /api/audit, on the same AuditService", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    expect((await postTo("/api/audit", JSON.stringify(approved))).status).toBe(200)
+    const r = await execute()
+    expect(r.status).toBe(200)
+    expect(json(r)).toMatchObject({ ok: true, status: "filled", orderId: 123, filledSize: "0.15", avgPrice: "99.95" })
+    expect(exchangeCalls()).toHaveLength(1)
+    // One approved and one executed message, both through the one service.
+    expect(client.submitMessage).toHaveBeenCalledTimes(2)
+    expect(String(client.submitMessage.mock.calls[1][1])).toContain('"type":"executed"')
+    expect(r.body).not.toContain(key.slice(2))
+  })
+
+  it("refuses an intent this server never recorded an approval for", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    const r = await execute()
+    expect(r.status).toBe(409)
+    expect(json(r)).toEqual({ ok: false, error: "not_approved" })
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+
+  it("starts without HL_TESTNET_AGENT_KEY and answers not_configured without touching Hyperliquid", async () => {
+    await startExecute({})
+    expect((await postTo("/api/audit", JSON.stringify(approved))).status).toBe(200)
+    const r = await execute()
+    expect(r.status).toBe(503)
+    expect(json(r)).toEqual({ ok: false, error: "not_configured" })
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("never executes when MIDBOOK_AUDIT_OFFLINE=1", async () => {
+    await startExecute({ MIDBOOK_AUDIT_OFFLINE: "1", HL_TESTNET_AGENT_KEY: key })
+    const r = await execute()
+    expect(r.status).toBe(503)
+    expect(json(r)).toEqual({ ok: false, error: "not_configured" })
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("403s a cross-origin or missing Origin", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    await postTo("/api/audit", JSON.stringify(approved))
+    expect((await execute(body, { origin: "http://evil.example" })).status).toBe(403)
+    const noOrigin = await call("POST", "/api/execute", { headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+    expect(noOrigin.status).toBe(403)
+    expect(json(noOrigin)).toEqual({ ok: false, error: "forbidden" })
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("415s a bad content-type, 400s bad JSON and 405s other methods", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    const ct = await execute(body, { "content-type": "text/plain" })
+    expect(ct.status).toBe(415)
+    expect(json(ct)).toEqual({ ok: false, error: "unsupported_media_type" })
+    const bad = await postTo("/api/execute", "{not json")
+    expect(bad.status).toBe(400)
+    expect(json(bad)).toEqual({ ok: false, error: "invalid_request" })
+    for (const m of ["GET", "PUT", "DELETE"]) expect((await call(m, "/api/execute")).status).toBe(405)
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("413s over 4 KB with Connection: close and drops the socket", async () => {
+    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    const r = await postTo("/api/execute", " ".repeat(4097))
+    expect(r.status).toBe(413)
+    expect(r.headers.connection).toBe("close")
+    expect(json(r)).toEqual({ ok: false, error: "body_too_large" })
+    await r.closed
+    expect(hl).not.toHaveBeenCalled()
+  })
+
+  it("never echoes the key when it is malformed", async () => {
+    const bad = `${key}ff`
+    await startExecute({ HL_TESTNET_AGENT_KEY: bad })
+    await postTo("/api/audit", JSON.stringify(approved))
+    const r = await execute()
+    expect(r.status).toBe(503)
+    expect(json(r)).toEqual({ ok: false, error: "signer_unavailable" })
+    expect(r.body).not.toContain(bad.slice(2, 40))
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+})
 
 describe("/api/mcp and /api/x402/summary", () => {
   it("POST /api/mcp lists tools and returns a demo group summary", async () => {
@@ -486,6 +621,8 @@ describe("one implementation", () => {
     expect(read("server/hcs/vite-plugin.ts")).toContain("../api/audit-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/explain-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/audit-route.ts")
+    expect(read("server/hcs/vite-plugin.ts")).toContain("../api/execute-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/execute-route.ts")
     expect(read("server/prod-server.ts")).toContain("./mcp/http.ts")
     expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")
   })

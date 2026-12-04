@@ -40,6 +40,18 @@ export type AuditEvent =
       reason: string
       scope: "demo" | "live"
     }
+  | {
+      // One M7 order placed on Hyperliquid testnet for an approved intent. Closed fields only.
+      type: "executed"
+      intentId: string
+      underlying: string
+      market: string
+      side: "sell" | "buy"
+      notionalUsd: number
+      orderId: number
+      fill: "filled" | "resting"
+      scope: "testnet"
+    }
 
 export type DraftEventKind = "drafted" | "denied" | "approved" | "rejected"
 
@@ -66,6 +78,8 @@ export const DRAFT_REASON_CODES = {
 // `<underlying>-<ms timestamp>:<kind>`, as built by the draft mapper.
 const DRAFT_ID_RE = /^[A-Za-z0-9]{1,20}-\d{1,16}:(drafted|denied|approved|rejected)$/
 const SYMBOL_RE = /^[A-Za-z0-9]{1,20}$/
+// `<underlying>-<ms timestamp>`, a draft id without its kind.
+export const INTENT_ID_RE = /^[A-Za-z0-9]{1,20}-\d{1,16}$/
 
 export type AuditEnvelope = { v: number; ts: string; event: AuditEvent }
 
@@ -94,6 +108,10 @@ type Field =
   | "side"
   | "allow_deny"
   | "scope"
+  | "intent_id"
+  | "order_id"
+  | "fill"
+  | "testnet"
 
 const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
   group_detected: {
@@ -115,6 +133,16 @@ const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
     decision: "allow_deny",
     reason: "draft_reason",
     scope: "scope",
+  },
+  executed: {
+    intentId: "intent_id",
+    underlying: "symbol",
+    market: "symbol",
+    side: "side",
+    notionalUsd: "usd",
+    orderId: "order_id",
+    fill: "fill",
+    scope: "testnet",
   },
 }
 
@@ -161,6 +189,18 @@ function checkField(kind: Field, v: unknown): unknown {
       break
     case "scope":
       if (v === "demo" || v === "live") return v
+      break
+    case "intent_id":
+      if (typeof v === "string" && INTENT_ID_RE.test(v)) return v
+      break
+    case "order_id":
+      if (Number.isSafeInteger(v) && (v as number) >= 0) return v
+      break
+    case "fill":
+      if (v === "filled" || v === "resting") return v
+      break
+    case "testnet":
+      if (v === "testnet") return v
       break
   }
   throw new AuditError("invalid_event")

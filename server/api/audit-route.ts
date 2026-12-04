@@ -4,7 +4,7 @@ import type { AuditService, PostError } from "../hcs/service.ts"
 
 // `close` asks the transport to send `Connection: close` and drop the request, because an unread
 // body may still be on the wire.
-type Reply = { status: number; json: unknown; close?: true }
+export type Reply = { status: number; json: unknown; close?: true }
 
 export const MAX_BODY_BYTES = 4096
 
@@ -24,7 +24,7 @@ export type AuditRequest = {
   readBody?: () => Promise<string | null>
 }
 
-const fail = (status: number, error: string): Reply => ({ status, json: { ok: false, error } })
+export const fail = (status: number, error: string): Reply => ({ status, json: { ok: false, error } })
 const tooLarge = (): Reply => ({ ...fail(413, "body_too_large"), close: true })
 
 // POST can spend testnet HBAR, so a page from another origin must not be able to trigger it.
@@ -37,22 +37,33 @@ function sameOrigin(h: AuditRequest["headers"]): boolean {
   }
 }
 
-async function handlePost(service: AuditService, req: AuditRequest, offline: boolean): Promise<Reply> {
-  if (!sameOrigin(req.headers)) return fail(403, "forbidden")
-  if (offline) return fail(503, "not_configured")
+// The POST guards shared by /api/audit and /api/execute, in order: same origin, offline, JSON
+// content-type, declared and actual size, then parse. `bad` is the code for an unreadable body.
+export async function guardedJson(
+  req: AuditRequest,
+  offline: boolean,
+  bad: string,
+): Promise<{ reply: Reply } | { json: unknown }> {
+  if (!sameOrigin(req.headers)) return { reply: fail(403, "forbidden") }
+  if (offline) return { reply: fail(503, "not_configured") }
   if (req.headers?.["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
-    return fail(415, "unsupported_media_type")
+    return { reply: fail(415, "unsupported_media_type") }
   }
-  if (Number(req.headers?.["content-length"]) > MAX_BODY_BYTES) return tooLarge()
+  if (Number(req.headers?.["content-length"]) > MAX_BODY_BYTES) return { reply: tooLarge() }
   const body = await req.readBody?.()
-  if (body === null) return tooLarge()
-  if (body === undefined) return fail(400, "invalid_event")
-  let event: unknown
+  if (body === null) return { reply: tooLarge() }
+  if (body === undefined) return { reply: fail(400, bad) }
   try {
-    event = JSON.parse(body)
+    return { json: JSON.parse(body) }
   } catch {
-    return fail(400, "invalid_event")
+    return { reply: fail(400, bad) }
   }
+}
+
+async function handlePost(service: AuditService, req: AuditRequest, offline: boolean): Promise<Reply> {
+  const g = await guardedJson(req, offline, "invalid_event")
+  if ("reply" in g) return g.reply
+  const event = g.json
   // The browser may only send draft events.
   if (typeof event !== "object" || event === null || (event as { type?: unknown }).type !== "draft_event") {
     return fail(400, "invalid_event")
@@ -99,32 +110,26 @@ async function readBody(req: IncomingMessage): Promise<string | null> {
 class BodyReadError extends Error {}
 
 // Adapts a node request. Never rejects: an aborted upload or a throwing service must not become an
-// unhandled rejection in the dev server, and no error text is echoed. The body is read only after
+// unhandled rejection in the server, and no error text is echoed. The body is read only after
 // the origin, offline, content-type and content-length checks pass.
 export async function handleNodeRequest(
   service: AuditService,
   req: IncomingMessage,
   opts: { offline?: boolean } = {},
 ): Promise<Reply> {
+  return adaptNode(req, (r) => handleAudit(service, r, opts))
+}
+
+export async function adaptNode(req: IncomingMessage, handle: (r: AuditRequest) => Promise<Reply>): Promise<Reply> {
   try {
-    return await handleAudit(
-      service,
-      { method: req.method ?? "GET", headers: req.headers, readBody: () => readBody(req) },
-      opts,
-    )
+    return await handle({ method: req.method ?? "GET", headers: req.headers, readBody: () => readBody(req) })
   } catch (e) {
     return e instanceof BodyReadError ? fail(400, "bad_request") : fail(502, "internal_error")
   }
 }
 
 // Writes a Reply. `close` drops the connection after the reply, since an unread body may remain.
-export async function handleAuditHttp(
-  service: AuditService,
-  req: IncomingMessage,
-  res: ServerResponse,
-  opts: { offline?: boolean } = {},
-) {
-  const reply = await handleNodeRequest(service, req, opts)
+export function sendReply(req: IncomingMessage, res: ServerResponse, reply: Reply) {
   res.statusCode = reply.status
   res.setHeader("content-type", "application/json")
   if (reply.close) {
@@ -133,4 +138,13 @@ export async function handleAuditHttp(
   } else {
     res.end(JSON.stringify(reply.json))
   }
+}
+
+export async function handleAuditHttp(
+  service: AuditService,
+  req: IncomingMessage,
+  res: ServerResponse,
+  opts: { offline?: boolean } = {},
+) {
+  sendReply(req, res, await handleNodeRequest(service, req, opts))
 }

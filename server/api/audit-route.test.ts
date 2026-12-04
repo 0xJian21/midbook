@@ -30,6 +30,7 @@ const okPost = {
 const service = (over: Partial<AuditService> = {}): AuditService => ({
   list: vi.fn(async () => ({ configured: true, network: "testnet" as const, topicId: "0.0.5", events: [] })),
   post: vi.fn(async () => okPost),
+  recorded: vi.fn(async () => null),
   ...over,
 })
 

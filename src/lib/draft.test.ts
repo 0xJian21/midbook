@@ -322,3 +322,12 @@ describe("nothing calls the exchange", () => {
     }
   })
 })
+
+describe("draftHedgeFix at a fixed notional (dev only, M7 live proof)", () => {
+  it("sizes the fix to the notional, keeps the side and still runs M6", () => {
+    const g = group({ coin: "SOL", spot: "103", short: "100", mark: 100, szDecimals: 2 })
+    const d = draftHedgeFix(g, undefined, undefined, NOW, 15)
+    expect(d).toMatchObject({ side: "sell", size: 0.15, notionalUsd: 15, decision: { kind: "allow" } })
+    expect(draftHedgeFix(g, undefined, undefined, NOW, 900)?.decision).toMatchObject({ kind: "deny", reason: "over_order_cap" })
+  })
+})

@@ -28,6 +28,9 @@ export type PostResult =
 export type AuditService = {
   list(): Promise<AuditResponse>
   post(event: AuditEvent): Promise<PostResult>
+  // The draft event this process posted under eventId, once its submit succeeded; null otherwise.
+  // M7 checks an approval against it. Forgotten on restart, so a restart needs a fresh approval.
+  recorded(eventId: string): Promise<AuditEvent | null>
 }
 
 // A per-process convenience against runaway loops, not a fee guard: it resets on restart. The cap
@@ -103,6 +106,11 @@ export function createAuditService(deps: {
         })
       }
       return submit
+    },
+
+    async recorded(eventId) {
+      const r = await seen.get(eventId)
+      return r?.ok ? r.event : null
     },
   }
 }

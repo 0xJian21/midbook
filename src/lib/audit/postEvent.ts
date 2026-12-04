@@ -45,6 +45,12 @@ export const subscribePosted = (l: () => void) => {
 }
 export const getPosted = () => state
 
+// An audit row the server posted for this page (the M7 executed event).
+export function addPostedItem(item: AuditListItem): void {
+  if (state.items.some((i) => i.sequenceNumber === item.sequenceNumber)) return
+  setState({ items: [item, ...state.items], failed: false })
+}
+
 const inFlight = new Set<string>()
 
 function toItem(body: unknown): AuditListItem | null {

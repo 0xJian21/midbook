@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DATA_SOURCE_LABEL, type DataSource } from "@/lib/demo"
@@ -20,11 +20,14 @@ export function DraftCard({
   source,
   onApprove,
   onReject,
+  children,
 }: {
   draft: Draft
   source: DataSource
   onApprove: () => void
   onReject: () => void
+  // Shown under the card's text, e.g. the M7 execute step for an approved intent.
+  children?: ReactNode
 }) {
   const u = d.underlying
   const denied = d.decision.kind === "deny"
@@ -71,6 +74,7 @@ export function DraftCard({
       <p className="text-sm text-muted-foreground" data-testid={`draft-footer-${u}`}>
         {denied ? "Nothing is sent to the exchange." : "Approving records your decision only. Nothing is sent to the exchange."}
       </p>
+      {children}
     </div>
   )
 }
