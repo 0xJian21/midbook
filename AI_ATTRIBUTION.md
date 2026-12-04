@@ -117,6 +117,8 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Claude Code | M4 status line. |
 | src/lib/audit/audit.ts, src/lib/audit/audit.test.ts, src/AuditLog.tsx | Claude Code | M8 wire: new closed `draft_event` audit type (kind, side, decision, scope enums; short ids only), tests, panel label and one-line summary. |
 | server/hcs/service.ts, server/hcs/service.test.ts | Claude Code | M8 wire: per-process eventId dedupe for `draft_event` (duplicates return the first result, use no cap); post result carries `ts` and `event`. |
+| src/lib/audit/draftEvents.ts, src/lib/audit/draftEvents.test.ts | Claude Code | M8 wire: pure mapper from M4 draft events to `draft_event` audit events (drafted with a deny verdict becomes one `denied`); tests. |
+| src/lib/audit/postEvent.ts, src/lib/audit/postEvent.test.ts | Claude Code | M8 wire: browser post path (fetch only): localStorage plus in-flight dedupe, marks posted only after a success reply, tiny shared store for the panel; tests. |
 | server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
