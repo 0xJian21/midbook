@@ -123,11 +123,8 @@ export function createBot(deps: BotDeps) {
       ? [{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]
       : [{ text: "Dismiss", callback_data: `r:${id}` }]
     const keyboard: InlineKeyboard = [buttons]
-    await api.sendMessage(
-      chatId,
-      `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}\nApproving only records your decision. Nothing is sent to the exchange.`,
-      keyboard,
-    )
+    const note = stored.decision.kind === "allow" ? "\nApproving only records your decision. Nothing is sent to the exchange." : ""
+    await api.sendMessage(chatId, `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}${note}`, keyboard)
   }
 
   // One alert poll for one address. A failed read is logged and nothing is sent.

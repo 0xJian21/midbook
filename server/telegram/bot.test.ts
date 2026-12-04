@@ -213,6 +213,8 @@ describe("alerts and drafts", () => {
     await bot.pollOnce(ADDRESS)
     const m = draftFor("ETH hedge")
     expect(m.text).toContain("Over the per-order cap of $500.00, so Midbook won't draft this for approval.")
+    expect(m.text).not.toContain("Approving only records")
+    expect(m.text).not.toContain("Nothing is sent to the exchange")
     const buttons = m.reply_markup!.inline_keyboard.flat()
     expect(buttons.map((b) => b.text)).toEqual(["Dismiss"])
     const forged = buttons[0].callback_data.replace("r:", "a:")
