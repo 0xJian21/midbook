@@ -79,6 +79,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Claude Code | M1b status line. |
 | package.json, pnpm-lock.yaml | Claude Code | M1c: added recharts and @fontsource-variable/jetbrains-mono with pnpm. |
 | src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c: pure funding/fee history (local-day buckets, range, weekly, cumulative, net PnL with included components, APR, per-coin attribution, aggregation); tests written first. |
+| src/lib/format.ts, src/lib/format.test.ts | Claude Code | M1c: snapUsd and snapPct (real minus sign, no sign on zero) for the Snapshot. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

@@ -20,3 +20,17 @@ export const signedUsd = (v: number) => signed(v) + formatUsd(v)
 
 const sizeFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
 export const size = (v: number) => sizeFmt.format(v)
+
+// Snapshot convention: a real minus sign (−), a plus for gains, and no sign on a value that rounds to zero.
+// Existing places keep the ASCII '-' of signedUsd/pct above.
+const minus = (s: string) => s.replace(/^-/, "−")
+const cents = (v: number) => Math.round(v * 100) / 100
+
+export const snapUsd = (v: number) => {
+  const r = cents(v)
+  return r === 0 ? formatUsd(0) : `${r > 0 ? "+" : "−"}${formatUsd(Math.abs(r))}`
+}
+export const snapPct = (v: number, digits = 2) => {
+  const r = Number(v.toFixed(digits))
+  return r === 0 ? `${(0).toFixed(digits)}%` : minus(pct(r, digits))
+}
