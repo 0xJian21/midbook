@@ -16,7 +16,9 @@
     "quote:smoke": "node --env-file-if-exists=.env scripts/quote-smoke.ts",
     "ens:smoke": "node --env-file-if-exists=.env scripts/ens-smoke.ts",
     "bot": "tsx server/telegram/run.ts",
-    "start": "tsx server/prod.ts"
+    "start": "tsx server/prod.ts",
+    "mcp": "tsx server/mcp/run.ts",
+    "mcp:smoke": "node --import tsx --env-file-if-exists=.env scripts/mcp-smoke.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
