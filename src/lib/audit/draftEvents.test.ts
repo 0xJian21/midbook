@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { decide, draftHedgeFix, type Draft } from "../draft"
 import { groupLegs } from "../hedge"
 import { serializeAuditEvent } from "./audit"
-import { toDraftAuditEvent } from "./draftEvents"
+import { isRecordableDraftEvent, toDraftAuditEvent } from "./draftEvents"
 
 const NOW = Date.UTC(2026, 11, 4, 12)
 
@@ -66,5 +66,33 @@ describe("toDraftAuditEvent", () => {
       expect(new TextEncoder().encode(text).length).toBeLessThan(400)
       expect(text).not.toContain("Over the")
     }
+  })
+})
+
+describe("isRecordableDraftEvent", () => {
+  const ev = (kind: "drafted" | "denied" | "approved" | "rejected", over: Record<string, unknown> = {}) =>
+    ({ ...toDraftAuditEvent({ type: "approved", draft: allowed }, "demo"), kind, ...over }) as Parameters<typeof isRecordableDraftEvent>[0]
+
+  it("records approved and rejected for an allowed intent", () => {
+    expect(isRecordableDraftEvent(ev("approved"), NOW)).toBe(true)
+    expect(isRecordableDraftEvent(ev("rejected"), NOW)).toBe(true)
+  })
+
+  it("never records a decision for an intent M6 denied, even a dismiss", () => {
+    const d = toDraftAuditEvent({ type: "rejected", draft: decide(denied, "rejected", NOW + 1) }, "demo")
+    expect(isRecordableDraftEvent(d, NOW)).toBe(false)
+    expect(isRecordableDraftEvent({ ...d, kind: "approved" }, NOW)).toBe(false)
+  })
+
+  it("re-runs M6 instead of trusting a claimed allow", () => {
+    expect(isRecordableDraftEvent(ev("approved", { notionalUsd: 9000 }), NOW)).toBe(false)
+    expect(isRecordableDraftEvent(ev("rejected", { notionalUsd: 500.01 }), NOW)).toBe(false)
+    expect(isRecordableDraftEvent(ev("approved", { market: "DOGE" }), NOW)).toBe(false)
+    expect(isRecordableDraftEvent(ev("approved", { reason: "over_order_cap" }), NOW)).toBe(false)
+  })
+
+  it("leaves drafted and denied events alone", () => {
+    expect(isRecordableDraftEvent(toDraftAuditEvent({ type: "drafted", draft: denied }, "demo"), NOW)).toBe(true)
+    expect(isRecordableDraftEvent(ev("drafted"), NOW)).toBe(true)
   })
 })
