@@ -1,8 +1,12 @@
 // The Telegram bot core. Pure of I/O: the API, the portfolio loader, the clock and the log are
 // all injected. Read-only: nothing here signs, holds a key or talks to the exchange.
+import { decideAndEmit, describeDraft, draftHedgeFix, ruleLine, type Draft, type OnDraftEvent } from "../../src/lib/draft.ts"
 import { groupLegs } from "../../src/lib/hedge.ts"
 import { ADDRESS_RE, type Portfolio } from "../../src/lib/hyperliquid.ts"
-import type { TelegramApi, Update } from "./api.ts"
+import { DEFAULT_POLICY_CONFIG } from "../../src/lib/policy/config.ts"
+import { INITIAL_POLICY_STATE } from "../../src/lib/policy/policy.ts"
+import { evaluateAlerts, INITIAL_ALERT_STATE, type AlertState } from "./alerts.ts"
+import type { InlineKeyboard, TelegramApi, Update } from "./api.ts"
 import { formatStatus } from "./status.ts"
 
 export type BotDeps = {
@@ -12,7 +16,12 @@ export type BotDeps = {
   loadPortfolio: (address: string) => Promise<Portfolio>
   now: () => number
   log: (line: string) => void
+  // Hook for the audit log (M8): called on drafted, approved and rejected.
+  onEvent?: OnDraftEvent
 }
+
+// Drafts live in memory only. The oldest are dropped past this many.
+const MAX_DRAFTS = 50
 
 const HELP = [
   "Midbook is read-only. Nothing is ever sent to the exchange.",
@@ -30,9 +39,12 @@ function parseOwner(raw: string): number | null {
 }
 
 export function createBot(deps: BotDeps) {
-  const { api, loadPortfolio, log } = deps
+  const { api, loadPortfolio, now, log, onEvent } = deps
   const owner = parseOwner(deps.ownerChatId)
   const waitingLogged = new Set<number>()
+  const drafts = new Map<string, Draft>()
+  let alertState: AlertState = INITIAL_ALERT_STATE
+  let seq = 0
 
   // The chat id and the update type are all that is ever logged about an ignored update.
   function logIgnored(update: Update) {
@@ -69,11 +81,75 @@ export function createBot(deps: BotDeps) {
     return api.sendMessage(chatId, HELP)
   }
 
+  // Approving or rejecting only records the decision (reusing the M4 rules). Nothing is executed.
+  async function onCallback(q: NonNullable<Update["callback_query"]>) {
+    const [, action, id] = /^([ar]):([0-9a-z]+)$/.exec(q.data ?? "") ?? []
+    const draft = id === undefined ? undefined : drafts.get(id)
+    if (!draft) return api.answerCallbackQuery(q.id, "Draft expired")
+
+    const next = decideAndEmit(draft, action === "a" ? "approved" : "rejected", now(), onEvent)
+    if (next === draft) {
+      return api.answerCallbackQuery(q.id, draft.status === "drafted" ? "Not allowed" : `Already ${draft.status}`)
+    }
+    drafts.set(id!, next)
+    const verb = next.status === "approved" ? "Approved" : "Rejected"
+    const when = new Date(next.decidedAt!).toISOString().slice(0, 16).replace("T", " ")
+    if (q.message) {
+      await api.editMessageText(
+        q.message.chat.id,
+        q.message.message_id,
+        `${describeDraft(next)}\n\n${verb} at ${when} UTC. Nothing was sent to the exchange.`,
+      )
+    }
+    return api.answerCallbackQuery(q.id, verb)
+  }
+
   async function handleUpdate(update: Update): Promise<void> {
     const m = update.message
     if (m && fromOwner(m.chat.id, m.from?.id)) return onMessage(m.chat.id, m.text ?? "")
+    const q = update.callback_query
+    if (q && fromOwner(q.message?.chat.id, q.from.id)) return onCallback(q)
     logIgnored(update)
   }
 
-  return { handleUpdate }
+  async function postDraft(chatId: number, alertText: string, draft: Draft) {
+    const id = `${now().toString(36)}${(seq++).toString(36)}`
+    const stored = { ...draft, id }
+    drafts.set(id, stored)
+    if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
+    onEvent?.({ type: "drafted", draft: stored })
+    // A denied draft can only be dismissed, never approved.
+    const buttons = stored.decision.kind === "allow"
+      ? [{ text: "Approve", callback_data: `a:${id}` }, { text: "Reject", callback_data: `r:${id}` }]
+      : [{ text: "Dismiss", callback_data: `r:${id}` }]
+    const keyboard: InlineKeyboard = [buttons]
+    await api.sendMessage(
+      chatId,
+      `${alertText}\n\nDraft: ${describeDraft(stored)}\n${ruleLine(stored.decision)}\nApproving only records your decision. Nothing is sent to the exchange.`,
+      keyboard,
+    )
+  }
+
+  // One alert poll for one address. A failed read is logged and nothing is sent.
+  async function pollOnce(address: string): Promise<void> {
+    if (owner === null) return
+    let portfolio: Portfolio
+    try {
+      portfolio = await loadPortfolio(address)
+    } catch {
+      log("Hyperliquid read failed")
+      return
+    }
+    const groups = groupLegs(portfolio.positions, portfolio.balances, portfolio.markets)
+    const { alerts, next } = evaluateAlerts(address, groups, alertState)
+    for (const a of alerts) {
+      const draft = a.kind === "drift" ? draftHedgeFix(a.group, DEFAULT_POLICY_CONFIG, INITIAL_POLICY_STATE, now()) : null
+      if (draft) await postDraft(owner, a.text, draft)
+      else await api.sendMessage(owner, a.text)
+    }
+    // Only after every send worked, so a failed send is retried on the next poll.
+    alertState = next
+  }
+
+  return { handleUpdate, pollOnce }
 }

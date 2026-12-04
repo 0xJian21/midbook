@@ -114,3 +114,183 @@ describe("commands", () => {
     expect(logs).toEqual(["Hyperliquid read failed"])
   })
 })
+
+type Sent = { text: string; reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } }
+
+const cb = (data: string, opts: { chat?: number; from?: number; messageId?: number; id?: string } = {}): Update => ({
+  update_id: 50,
+  callback_query: {
+    id: opts.id ?? "q1",
+    from: { id: opts.from ?? OWNER },
+    message: { message_id: opts.messageId ?? 100, chat: { id: opts.chat ?? OWNER, type: "private" } },
+    data,
+  },
+})
+
+function alertSetup(load?: () => Promise<ReturnType<typeof demoPortfolio>>) {
+  const s = setup({ load })
+  const events: { type: string; id: string }[] = []
+  const bot = createBot({
+    ownerChatId: String(OWNER),
+    api: createTelegramApi(TOKEN, s.tg.fetch),
+    loadPortfolio: s.loadPortfolio,
+    now: () => Date.UTC(2026, 11, 4, 9, 30, 0),
+    log: (l) => s.logs.push(l),
+    onEvent: (e) => events.push({ type: e.type, id: e.draft.id }),
+  })
+  const sent = () => s.tg.of("sendMessage").map((c) => c.body as Sent)
+  const draftFor = (coin: string) => sent().find((m) => m.text.includes("Draft:") && m.text.startsWith(coin))!
+  return { ...s, bot, events, sent, draftFor }
+}
+
+describe("alerts and drafts", () => {
+  it("posts the fixture breach: drift drafts and a liquidation alert, to the owner only", async () => {
+    const { bot, sent, tg } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    expect(sent()).toHaveLength(3)
+    expect(tg.of("sendMessage").every((c) => c.body.chat_id === OWNER)).toBe(true)
+    expect(sent().map((m) => m.text.split("\n")[0]).sort()).toEqual([
+      "ETH hedge drift is +30.00%, over the 2% alert threshold.",
+      "SOL hedge drift is +2.91%, over the 2% alert threshold.",
+      "SOL liquidation distance is +10.00%, under the 25% alert threshold.",
+    ])
+  })
+
+  it("a standing breach alerts once; a failed read sends nothing", async () => {
+    const { bot, sent, loadPortfolio, logs } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    await bot.pollOnce(ADDRESS)
+    expect(sent()).toHaveLength(3)
+    loadPortfolio.mockRejectedValueOnce(new Error("boom"))
+    await bot.pollOnce("0x" + "cd".repeat(20))
+    expect(sent()).toHaveLength(3)
+    expect(logs).toEqual(["Hyperliquid read failed"])
+  })
+
+  it("an under-cap draft shows the draft, the rule line, and Approve and Reject", async () => {
+    const { bot, draftFor } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    const m = draftFor("SOL hedge")
+    expect(m.text).toContain("Draft: Sell 3 SOL perp, about $300.00, to cut drift from +2.91% to 0.00%")
+    expect(m.text).toContain("Allowed by: within caps ($500 per order, $2,000 per day)")
+    expect(m.text).toContain("Nothing is sent to the exchange")
+    const buttons = m.reply_markup!.inline_keyboard.flat()
+    expect(buttons.map((b) => b.text)).toEqual(["Approve", "Reject"])
+    for (const b of buttons) expect(Buffer.byteLength(b.callback_data)).toBeLessThan(64)
+  })
+
+  it("Approve edits the message once, emits drafted then approved, and a second press is a no-op", async () => {
+    const { bot, draftFor, tg, events } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    const approve = draftFor("SOL hedge").reply_markup!.inline_keyboard[0][0].callback_data
+    await bot.handleUpdate(cb(approve, { messageId: 7 }))
+    expect(events.map((e) => e.type)).toEqual(["drafted", "drafted", "approved"])
+    const edit = tg.of("editMessageText")
+    expect(edit).toHaveLength(1)
+    expect(edit[0].body).toMatchObject({ chat_id: OWNER, message_id: 7 })
+    expect(edit[0].body.text).toContain("Approved at 2026-12-04 09:30 UTC. Nothing was sent to the exchange.")
+    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Approved")
+
+    await bot.handleUpdate(cb(approve, { messageId: 7, id: "q2" }))
+    await bot.handleUpdate(cb(approve.replace("a:", "r:"), { messageId: 7, id: "q3" }))
+    expect(events.filter((e) => e.type === "approved")).toHaveLength(1)
+    expect(events.filter((e) => e.type === "rejected")).toHaveLength(0)
+    expect(tg.of("editMessageText")).toHaveLength(1)
+    expect(tg.of("answerCallbackQuery").map((c) => c.body.text).slice(-2)).toEqual(["Already approved", "Already approved"])
+  })
+
+  it("Reject edits the message and emits rejected", async () => {
+    const { bot, draftFor, tg, events } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    await bot.handleUpdate(cb(draftFor("SOL hedge").reply_markup!.inline_keyboard[0][1].callback_data))
+    expect(events.map((e) => e.type)).toContain("rejected")
+    expect(events.map((e) => e.type)).not.toContain("approved")
+    expect(tg.of("editMessageText")[0].body.text).toContain("Rejected at 2026-12-04 09:30 UTC. Nothing was sent to the exchange.")
+  })
+
+  it("an over-cap draft has no Approve button and a forged approve does nothing", async () => {
+    const { bot, draftFor, tg, events } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    const m = draftFor("ETH hedge")
+    expect(m.text).toContain("Over the per-order cap of $500.00, so Midbook won't draft this for approval.")
+    const buttons = m.reply_markup!.inline_keyboard.flat()
+    expect(buttons.map((b) => b.text)).toEqual(["Dismiss"])
+    const forged = buttons[0].callback_data.replace("r:", "a:")
+    await bot.handleUpdate(cb(forged))
+    expect(events.map((e) => e.type)).not.toContain("approved")
+    expect(tg.of("editMessageText")).toHaveLength(0)
+    expect(tg.of("answerCallbackQuery")[0].body.text).toBe("Not allowed")
+    // It can still be dismissed.
+    await bot.handleUpdate(cb(buttons[0].callback_data))
+    expect(events.map((e) => e.type)).toContain("rejected")
+  })
+
+  it("an unknown or malformed callback answers Draft expired and changes nothing", async () => {
+    const { bot, tg, events } = alertSetup()
+    await bot.handleUpdate(cb("a:zzzz"))
+    await bot.handleUpdate(cb("garbage"))
+    await bot.handleUpdate(cb("a:" + "x".repeat(200)))
+    expect(tg.of("answerCallbackQuery").map((c) => c.body.text)).toEqual(["Draft expired", "Draft expired", "Draft expired"])
+    expect(events).toEqual([])
+    expect(tg.of("editMessageText")).toHaveLength(0)
+  })
+
+  it("ignores callbacks from a non-owner chat or sender, with no reply", async () => {
+    const { bot, draftFor, tg, events, logs } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    const approve = draftFor("SOL hedge").reply_markup!.inline_keyboard[0][0].callback_data
+    const before = tg.calls.length
+    await bot.handleUpdate(cb(approve, { chat: 555, from: 555 }))
+    await bot.handleUpdate(cb(approve, { chat: OWNER, from: 555 }))
+    expect(tg.calls.length).toBe(before)
+    expect(events.map((e) => e.type)).not.toContain("approved")
+    expect(logs).toEqual(["Ignored callback_query from chat id 555", `Ignored callback_query from chat id ${OWNER}`])
+  })
+
+  it("keeps callback_data under 64 bytes even for a very long underlying name", async () => {
+    const p = demoPortfolio()
+    const long = "L".repeat(60)
+    p.positions[2].coin = long
+    p.balances[2].coin = long
+    p.markets[long] = p.markets.SOL
+    const { bot, sent } = alertSetup(async () => p)
+    await bot.pollOnce(ADDRESS)
+    const data = sent().flatMap((m) => m.reply_markup?.inline_keyboard.flat() ?? []).map((b) => b.callback_data)
+    expect(data.length).toBeGreaterThan(0)
+    for (const d of data) expect(Buffer.byteLength(d)).toBeLessThan(64)
+  })
+
+  it("keeps only the newest 50 drafts", async () => {
+    const { bot, sent, tg } = alertSetup()
+    const addr = (i: number) => "0x" + i.toString(16).padStart(40, "0")
+    for (let i = 0; i < 30; i++) await bot.pollOnce(addr(i))
+    const first = sent()[0].reply_markup!.inline_keyboard[0][0].callback_data
+    await bot.handleUpdate(cb(first))
+    expect(tg.of("answerCallbackQuery").at(-1)!.body.text).toBe("Draft expired")
+  })
+
+  it("never puts the token in a log line or a message body; it only appears in request URLs", async () => {
+    const { bot, draftFor, tg, logs } = alertSetup()
+    await bot.pollOnce(ADDRESS)
+    await bot.handleUpdate(cb(draftFor("SOL hedge").reply_markup!.inline_keyboard[0][0].callback_data))
+    await bot.handleUpdate(msg("/status nope"))
+    await bot.handleUpdate(msg("hi", 5, 5))
+    expect(logs.join("\n")).not.toContain(TOKEN)
+    for (const c of tg.calls) {
+      expect(JSON.stringify(c.body)).not.toContain(TOKEN)
+      expect(c.url).toContain(TOKEN)
+    }
+  })
+
+  it("alerts on a funding flip between two polls", async () => {
+    const p1 = demoPortfolio()
+    const calm = { ...p1, positions: [p1.positions[0]], balances: [p1.balances[0]] }
+    const flipped = { ...calm, markets: { ...calm.markets, HYPE: { ...calm.markets.HYPE, funding: -0.00002 } } }
+    let n = 0
+    const { bot, sent } = alertSetup(async () => (n++ === 0 ? calm : flipped))
+    await bot.pollOnce(ADDRESS)
+    expect(sent()).toHaveLength(0)
+    await bot.pollOnce(ADDRESS)
+    expect(sent().map((m) => m.text)).toEqual(["HYPE funding flipped from positive to negative: now -0.00200% / h (-17.52% / year)."])
+  })
+})
