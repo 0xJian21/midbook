@@ -28,3 +28,13 @@ test("prod server serves the landing page, the SPA fallback and the offline audi
   expect(r.status).toBe(200)
   expect(await r.json()).toEqual({ configured: false, network: "testnet", topicId: null, events: [] })
 })
+
+test("prod server mounts /api/quote and /api/ens behind the origin guard (offline: no RPC call)", async () => {
+  const origin = { Origin: base }
+  for (const path of ["/api/quote?underlying=ETH&amount=3", "/api/ens?address=0xd8da6bf26964af9d7eed9e03e53415d37aa96045"]) {
+    const r = await fetch(`${base}${path}`, { headers: origin })
+    expect(r.status).toBe(502)
+    expect(await r.json()).toEqual({ ok: false, error: "rpc_failed" })
+    expect((await fetch(`${base}${path}`, { headers: { Origin: "http://evil.example" } })).status).toBe(403)
+  }
+})
