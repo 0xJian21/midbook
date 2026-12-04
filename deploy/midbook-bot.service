@@ -1,0 +1,25 @@
+# /etc/systemd/system/midbook-bot.service
+# Long polling: exactly one instance. Never run `pnpm bot` by hand while this is up.
+[Unit]
+Description=Midbook Telegram bot (long polling, single instance)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=midbook
+Group=midbook
+WorkingDirectory=/srv/midbook
+EnvironmentFile=/etc/midbook/midbook.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# Create /run/midbook (lock, cleared on reboot) and /var/lib/midbook (offset, persists), owned by User.
+# TELEGRAM_LOCK_FILE and TELEGRAM_OFFSET_FILE in the env file point into them.
+RuntimeDirectory=midbook
+StateDirectory=midbook
+ExecStart=/usr/bin/env pnpm bot
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

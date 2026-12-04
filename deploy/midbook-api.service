@@ -1,0 +1,21 @@
+# /etc/systemd/system/midbook-api.service
+[Unit]
+Description=Midbook site and API (node:http, loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=midbook
+Group=midbook
+WorkingDirectory=/srv/midbook
+# Secrets and settings live here, not in the unit. Host, port and dist dir come from this file too.
+EnvironmentFile=/etc/midbook/midbook.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env pnpm start
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
