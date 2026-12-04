@@ -12,6 +12,9 @@ Phase 1 is the default: read-only. Public Hyperliquid info API, no keys.
 
 Built and on main: the console, hedge groups, Explain (rule-based, with an optional LLM), the M6 caps and allowlist, draft and approve (approving records a decision only), the Telegram bot, a portfolio snapshot, a multi-address watchlist, and an audit log on a Hedera testnet topic.
 
+## Telegram bot
+`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` holds an exclusive lock in the Node process itself (pid file plus `<lock>.sock`, re-checked every poll), dedupes updates by `update_id`, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts drafts with Approve and Reject buttons. Approving only records the decision; nothing is sent to the exchange.
+
 Not built: M7 live execution (nothing is ever sent to the exchange). Planned, not shipped: the MCP/x402 API, Uniswap quotes, and ENS identity. See [docs/PLAN.md](docs/PLAN.md).
 
 Try it without an address: open `/app?demo=1` (all figures are invented and labelled "Demo data"). A walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).

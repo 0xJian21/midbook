@@ -166,3 +166,66 @@ describe("runPollLoop webhook startup", () => {
     expect(s.logs).toEqual(["No webhook", "getUpdates failed: Telegram getUpdates returned HTTP 409. Retrying in 1s"])
   })
 })
+
+describe("runPollLoop dedupe by update_id", () => {
+  it("a second poll returning the same update after its handle finished is not handled again", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const handled: number[] = []
+    let second!: () => void
+    const secondPoll = new Promise<void>((r) => (second = r))
+    let calls = 0
+    const abort = new AbortController()
+    const s = setup([], {
+      signal: abort.signal,
+      api: {
+        hasWebhook: async () => false,
+        deleteWebhook: async () => {},
+        getUpdates: async () => {
+          calls++
+          if (calls === 1) return [upd(5)]
+          if (calls === 2) {
+            // In flight at the old offset while update 5 is handled, returns after it finished.
+            await secondPoll
+            return [upd(5)]
+          }
+          if (calls === 3) return [upd(6)]
+          abort.abort()
+          return []
+        },
+      },
+      handleUpdate: async (u) => {
+        handled.push(u.update_id)
+        if (u.update_id === 5) await gate
+      },
+    })
+    const done = runPollLoop(s.deps)
+    await tick()
+    release()
+    await tick()
+    second()
+    await done
+    expect(handled).toEqual([5, 6])
+    expect(s.saved).toEqual([6, 7])
+  })
+
+  it("the same payload delivered twice in a row is handled once", async () => {
+    const s = setup([[upd(5)], [upd(5)], []])
+    await runPollLoop(s.deps)
+    expect(s.handled).toEqual([5])
+    expect(s.saved).toEqual([6])
+  })
+
+  it("never handles an update_id below the loaded offset", async () => {
+    const s = setup([[upd(3), upd(9), upd(10)], []], { loadOffset: () => 10 })
+    await runPollLoop(s.deps)
+    expect(s.handled).toEqual([10])
+  })
+
+  it("stops and logs when the poller lock is lost", async () => {
+    const s = setup([[], []], { stillOwnsLock: () => false })
+    await runPollLoop(s.deps)
+    expect(s.logs).toContain("Lost the poller lock, exiting")
+    expect(s.offsets).toEqual([])
+  })
+})
