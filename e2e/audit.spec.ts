@@ -24,9 +24,15 @@ test("live topic: badges, topic link and per-message links", async ({ page }) =>
   // Per-message HashScan pages 404, so every link is the topic page; the entry is identified by text.
   await expect(newest.getByRole("link")).toHaveAttribute("href", TOPIC_URL)
   await expect(newest).toContainText("#12")
-  await expect(newest).toContainText("consensus 1764928800.000000001")
+  // The consensus timestamp is only a tooltip on the sequence number, never visible text.
+  await expect(newest.getByText("#12")).toHaveAttribute("title", "1764928800.000000001")
   await expect(panel.getByTestId("audit-event-11").getByRole("link")).toHaveAttribute("href", TOPIC_URL)
-  await expect(panel.getByTestId("audit-event-11")).toContainText("consensus 1764928700.000000001")
+  await expect(panel.getByTestId("audit-event-11").getByText("#11")).toHaveAttribute("title", "1764928700.000000001")
+  const denied = panel.getByTestId("audit-event-10")
+  await expect(denied.getByText("Denied", { exact: true })).toBeVisible()
+  await expect(denied).toContainText("ETH sell $9,000.00 (over the $500 per-order cap)")
+  const text = await panel.innerText()
+  expect(text).not.toMatch(/over_order_cap|within_caps|Draft event|consensus|\d{10}\.\d{9}/)
   const hrefs = await panel.getByRole("link").evaluateAll((els) => els.map((a) => a.getAttribute("href")))
   expect(hrefs.length).toBeGreaterThan(0)
   for (const href of hrefs) {

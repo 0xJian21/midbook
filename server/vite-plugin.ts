@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { loadEnv, type Connect, type Plugin } from "vite"
 import { handleExplain } from "./explain.ts"
+import { checkExplainRequest, clientIp } from "./explain-guard.ts"
 
 const MAX_BODY_BYTES = 16 * 1024
 
@@ -33,6 +34,21 @@ export function explainPlugin(): Plugin {
     if (req.url?.split("?")[0] !== "/api/explain") return next()
     if (req.method !== "POST") return send(res, 405, { error: "Use POST." })
     const env = { ...loadEnv(mode, process.cwd(), ""), ...process.env }
+    const header = (name: string) => {
+      const v = req.headers[name]
+      return Array.isArray(v) ? v[0] : v
+    }
+    const rejected = checkExplainRequest({
+      origin: header("origin"),
+      referer: header("referer"),
+      ip: clientIp(header("x-forwarded-for"), req.socket.remoteAddress),
+      env,
+      now: Date.now(),
+    })
+    if (rejected) {
+      for (const [k, v] of Object.entries(rejected.headers ?? {})) res.setHeader(k, v)
+      return send(res, rejected.status, rejected.json)
+    }
     const { status, json } = await handleExplain(
       await readJson(req),
       { OPENROUTER_API_KEY: env.OPENROUTER_API_KEY, MIDBOOK_LLM_MODEL: env.MIDBOOK_LLM_MODEL },
