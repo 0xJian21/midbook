@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addAddress, parseWatchlist, removeAddress, setIncluded } from "./watchlist"
+import { addAddress, DUPLICATE_ADDRESS, parseWatchlist, removeAddress, setIncluded } from "./watchlist"
 
 const A = "0x" + "a".repeat(40)
 const B = "0x" + "b".repeat(40)
@@ -20,10 +20,11 @@ describe("addAddress", () => {
     },
   )
 
-  it("dedupes case-insensitively and keeps the saved form", () => {
+  it("refuses a case-insensitive duplicate with a message, leaving the saved form and tick state alone", () => {
     const saved = [{ address: "0x" + "aB".repeat(20), included: false }]
     const r = addAddress(saved, "0x" + "Ab".repeat(20))
-    expect(r).toEqual({ ok: true, list: saved })
+    expect(r).toEqual({ ok: false, error: DUPLICATE_ADDRESS })
+    expect(DUPLICATE_ADDRESS).toBe("Already in your watchlist")
   })
 })
 

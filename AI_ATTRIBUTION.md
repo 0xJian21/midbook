@@ -183,3 +183,4 @@ See `docs/prompts/m1c-layout.md` for the full prompt.
 ### M1c follow-up: funding windows, Iris must-fixes, Atlas live-check (Claude Code)
 
 See `docs/prompts/m1c-followup.md` for the full prompt.
+| src/lib/watchlist.ts, src/lib/watchlist.test.ts, e2e/watchlist.spec.ts | Claude Code | M1c follow-up (C1): a duplicate address in another hex case is refused with "Already in your watchlist" and the input keeps its text; unit and Playwright tests updated. |

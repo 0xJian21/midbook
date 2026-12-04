@@ -31,14 +31,18 @@ test("add an address, then remove it back to the empty state", async ({ page }) 
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
 })
 
-test("duplicate address with different hex case is a no-op", async ({ page }) => {
+test("a duplicate in a different hex case is refused with a message and keeps the typed text", async ({ page }) => {
   const lower = "0x" + "ab".repeat(20)
+  const upper = "0x" + "AB".repeat(20)
   await mockInfo(page, defaults, { [lower]: perUser[ONE] })
   await page.goto("/app")
   await add(page, lower)
-  await add(page, "0x" + "AB".repeat(20))
+  await page.getByRole("checkbox", { name: `Include ${lower}` }).uncheck()
+  await add(page, upper)
+  await expect(page.getByRole("alert")).toContainText("Already in your watchlist")
+  await expect(page.getByLabel("Wallet address")).toHaveValue(upper)
   await expect(page.getByRole("checkbox")).toHaveCount(1)
-  await expect(page.getByText(lower, { exact: true })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: `Include ${lower}` })).not.toBeChecked()
 })
 
 test("invalid address shows the error and makes no request", async ({ page }) => {
