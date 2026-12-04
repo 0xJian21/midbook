@@ -1,7 +1,9 @@
+import type { IncomingMessage } from "node:http"
+import { Readable } from "node:stream"
 import { describe, expect, it, vi } from "vitest"
 import type { AuditEvent } from "../../src/lib/audit/audit.ts"
 import { createAuditService, type AuditService } from "./service.ts"
-import { MAX_BODY_BYTES, handleAudit, type AuditRequest } from "./vite-plugin.ts"
+import { MAX_BODY_BYTES, handleAudit, handleNodeRequest, type AuditRequest } from "./vite-plugin.ts"
 
 const draft: AuditEvent = {
   type: "draft_event",
@@ -181,5 +183,39 @@ describe("handleAudit POST", () => {
     expect(first.status).toBe(200)
     expect(second.json).toMatchObject({ ok: true, sequenceNumber: 4, duplicate: true })
     expect(submitMessage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("handleNodeRequest", () => {
+  const headers = { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" }
+  const body = () => Readable.from([Buffer.from(JSON.stringify(draft))])
+  const nodeReq = (stream: Readable, h: Record<string, string> = headers) =>
+    Object.assign(stream, { method: "POST", headers: h }) as unknown as IncomingMessage
+
+  it("answers a fixed 400 when the upload is aborted, instead of rejecting", async () => {
+    const s = service()
+    const stream = new Readable({ read() {} })
+    const pending = handleNodeRequest(s, nodeReq(stream))
+    stream.destroy(new Error("aborted: secret detail"))
+    expect(await pending).toEqual({ status: 400, json: { ok: false, error: "bad_request" } })
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it("answers a fixed 502 when the service throws, without echoing the text", async () => {
+    const s = service({ post: vi.fn(async () => Promise.reject(new Error("key 302e02"))) })
+    const r = await handleNodeRequest(s, nodeReq(body()))
+    expect(r).toEqual({ status: 502, json: { ok: false, error: "internal_error" } })
+  })
+
+  it("posts a normal body", async () => {
+    const r = await handleNodeRequest(service(), nodeReq(body()))
+    expect(r.status).toBe(200)
+  })
+
+  it("does not read the body of a cross-origin POST", async () => {
+    const stream = body()
+    const r = await handleNodeRequest(service(), nodeReq(stream, { ...headers, origin: "http://evil.example" }))
+    expect(r.status).toBe(403)
+    expect(stream.readableDidRead).toBe(false)
   })
 })

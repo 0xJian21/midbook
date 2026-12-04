@@ -79,11 +79,35 @@ export async function handleAudit(
 async function readBody(req: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = []
   let size = 0
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length
-    if (size <= MAX_BODY_BYTES) chunks.push(chunk as Buffer)
+  try {
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length
+      if (size <= MAX_BODY_BYTES) chunks.push(chunk as Buffer)
+    }
+  } catch {
+    throw new BodyReadError()
   }
   return size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString("utf8")
+}
+
+class BodyReadError extends Error {}
+
+// Adapts a node request. Never rejects: an aborted upload or a throwing service must not become an
+// unhandled rejection in the dev server, and no error text is echoed. The origin is checked before
+// any body is read.
+export async function handleNodeRequest(
+  service: AuditService,
+  req: IncomingMessage,
+  opts: { offline?: boolean } = {},
+): Promise<Reply> {
+  const method = req.method ?? "GET"
+  const base = { method, headers: req.headers }
+  try {
+    if (method !== "POST" || !sameOrigin(req.headers)) return await handleAudit(service, base, opts)
+    return await handleAudit(service, { ...base, body: await readBody(req) }, opts)
+  } catch (e) {
+    return e instanceof BodyReadError ? fail(400, "bad_request") : fail(502, "internal_error")
+  }
 }
 
 // Dev-server only: not part of the production bundle.
@@ -101,9 +125,7 @@ export function auditPlugin(): Plugin {
       })
 
       server.middlewares.use("/api/audit", async (req, res) => {
-        const method = req.method ?? "GET"
-        const body = method === "POST" ? await readBody(req) : undefined
-        const reply = await handleAudit(service, { method, headers: req.headers, body }, { offline })
+        const reply = await handleNodeRequest(service, req, { offline })
         res.statusCode = reply.status
         res.setHeader("content-type", "application/json")
         res.end(JSON.stringify(reply.json))
