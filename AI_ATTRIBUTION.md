@@ -413,3 +413,4 @@ See `docs/prompts/prod-server.md` for the full prompt.
 | `server/vite-plugin.ts`, `server/hcs/vite-plugin.ts` | Claude Code | Reduced to thin Vite mounts of the shared route modules. |
 | `server/static.ts`, `server/prod-server.ts`, `server/prod.ts` | Claude Code | Production Node server: static `dist/` with SPA fallback, `/api/explain` and `/api/audit` through the shared route modules. `pnpm start` runs `server/prod.ts`. |
 | `server/prod.test.ts` | Claude Code | Real-HTTP tests of the production server with fake fetch, env and HCS client (no network). |
+| `e2e/prod-server.spec.ts` | Claude Code | Playwright smoke of `pnpm start` on its own port: landing, `/app?demo=1` via SPA fallback, offline `GET /api/audit`. |
