@@ -1,37 +1,185 @@
 import { describe, expect, it, vi } from "vitest"
-import type { AuditService } from "./service.ts"
-import { handleAudit } from "./vite-plugin.ts"
+import type { AuditEvent } from "../../src/lib/audit/audit.ts"
+import { createAuditService, type AuditService } from "./service.ts"
+import { MAX_BODY_BYTES, handleAudit, type AuditRequest } from "./vite-plugin.ts"
+
+const draft: AuditEvent = {
+  type: "draft_event",
+  eventId: "ETH-1:drafted",
+  kind: "drafted",
+  underlying: "ETH",
+  market: "ETH",
+  side: "sell",
+  notionalUsd: 90,
+  decision: "allow",
+  reason: "within_caps",
+  scope: "demo",
+}
+
+const okPost = {
+  ok: true as const,
+  topicId: "0.0.5",
+  sequenceNumber: 1,
+  consensusTimestamp: null,
+  ts: "2026-12-05T10:00:00.000Z",
+  event: draft,
+}
 
 const service = (over: Partial<AuditService> = {}): AuditService => ({
   list: vi.fn(async () => ({ configured: true, network: "testnet" as const, topicId: "0.0.5", events: [] })),
-  post: vi.fn(async () => ({ ok: true as const, topicId: "0.0.5", sequenceNumber: 1, consensusTimestamp: null })),
+  post: vi.fn(async () => okPost),
   ...over,
 })
 
-describe("handleAudit", () => {
-  it("GET returns the list", async () => {
+const post = (over: Partial<AuditRequest> = {}): AuditRequest => ({
+  method: "POST",
+  headers: { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" },
+  body: JSON.stringify(draft),
+  ...over,
+})
+
+describe("handleAudit GET", () => {
+  it("returns the list", async () => {
     const r = await handleAudit(service(), { method: "GET" })
     expect(r.status).toBe(200)
     expect(r.json).toMatchObject({ configured: true, network: "testnet", topicId: "0.0.5" })
   })
 
-  it("GET with offline never calls the service", async () => {
+  it("with offline never calls the service", async () => {
     const s = service()
     const r = await handleAudit(s, { method: "GET" }, { offline: true })
     expect(r).toEqual({ status: 200, json: { configured: false, network: "testnet", topicId: null, events: [] } })
     expect(s.list).not.toHaveBeenCalled()
   })
 
-  it("GET maps a mirror failure to 502", async () => {
+  it("maps a mirror failure to 502", async () => {
     const s = service({ list: async () => Promise.reject(new Error("mirror_http_500")) })
     expect((await handleAudit(s, { method: "GET" })).status).toBe(502)
   })
 
-  it("rejects every non-GET method with 405 and never posts", async () => {
+  it("rejects other methods with 405 and never posts", async () => {
     const s = service()
-    for (const method of ["POST", "PUT", "DELETE"]) {
+    for (const method of ["PUT", "DELETE", "PATCH"]) {
       expect((await handleAudit(s, { method })).status).toBe(405)
     }
     expect(s.post).not.toHaveBeenCalled()
+  })
+})
+
+describe("handleAudit POST", () => {
+  it("posts a draft event and returns the result", async () => {
+    const s = service()
+    const r = await handleAudit(s, post())
+    expect(r).toEqual({ status: 200, json: okPost })
+    expect(s.post).toHaveBeenCalledWith(draft)
+  })
+
+  it("accepts a content-type with a charset", async () => {
+    const headers = { host: "h", origin: "http://h", "content-type": "Application/JSON; charset=utf-8" }
+    expect((await handleAudit(service(), post({ headers }))).status).toBe(200)
+  })
+
+  it("rejects a missing or mismatched origin with 403", async () => {
+    const s = service()
+    const base = { host: "localhost:5173", "content-type": "application/json" }
+    const cases = [
+      {},
+      { origin: "http://evil.example" },
+      { origin: "http://localhost:9999" },
+      { origin: "null" },
+      { origin: "not a url" },
+      { origin: "http://localhost:5173.evil.example" },
+    ]
+    for (const c of cases) {
+      const r = await handleAudit(s, post({ headers: { ...base, ...c } }))
+      expect(r).toEqual({ status: 403, json: { ok: false, error: "forbidden" } })
+    }
+    expect(await handleAudit(s, post({ headers: { origin: "http://localhost:5173", "content-type": "application/json" } }))).toMatchObject({ status: 403 })
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it("rejects a non-JSON content-type with 415", async () => {
+    const s = service()
+    for (const ct of [undefined, "text/plain", "application/x-www-form-urlencoded", "multipart/form-data"]) {
+      const headers = { host: "h", origin: "http://h", "content-type": ct }
+      expect((await handleAudit(s, post({ headers }))).status).toBe(415)
+    }
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it("rejects an oversize body with 413", async () => {
+    const s = service()
+    expect(await handleAudit(s, post({ body: null }))).toEqual({ status: 413, json: { ok: false, error: "body_too_large" } })
+    expect(MAX_BODY_BYTES).toBe(4096)
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it("offline returns not_configured and never calls the service", async () => {
+    const s = service()
+    const r = await handleAudit(s, post(), { offline: true })
+    expect(r).toEqual({ status: 503, json: { ok: false, error: "not_configured" } })
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it("offline still checks the origin first", async () => {
+    const r = await handleAudit(service(), post({ headers: { host: "h", "content-type": "application/json" } }), { offline: true })
+    expect(r.status).toBe(403)
+  })
+
+  it("rejects bad JSON and non-draft event types with 400", async () => {
+    const s = service()
+    const bodies = [
+      "{not json",
+      "null",
+      "[]",
+      '"x"',
+      JSON.stringify({ type: "drift_alert", address: "0x1111111111111111111111111111111111111111", underlying: "ETH", driftPct: 1 }),
+      JSON.stringify({ type: "policy_decision", action: "a", decision: "allow", reason: "r" }),
+      JSON.stringify({}),
+    ]
+    for (const body of bodies) {
+      expect(await handleAudit(s, post({ body }))).toEqual({ status: 400, json: { ok: false, error: "invalid_event" } })
+    }
+    expect(s.post).not.toHaveBeenCalled()
+  })
+
+  it("maps every PostError to its fixed status and never echoes text", async () => {
+    const map = {
+      invalid_event: 400,
+      message_too_large: 413,
+      post_cap_reached: 429,
+      not_configured: 503,
+      hcs_submit_failed: 502,
+    } as const
+    for (const [error, status] of Object.entries(map)) {
+      const s = service({ post: async () => ({ ok: false, error: error as keyof typeof map }) })
+      expect(await handleAudit(s, post())).toEqual({ status, json: { ok: false, error } })
+    }
+  })
+
+  it("a service that rejects an invalid draft event yields 400", async () => {
+    const real = createAuditService({
+      client: { submitMessage: vi.fn(async () => ({ sequenceNumber: 1, consensusTimestamp: null })) },
+      fetch,
+      getTopicId: () => "0.0.5",
+      now: () => new Date(),
+    })
+    const r = await handleAudit(real, post({ body: JSON.stringify({ ...draft, reason: "free text, bad" }) }))
+    expect(r).toEqual({ status: 400, json: { ok: false, error: "invalid_event" } })
+  })
+
+  it("a repeated eventId through the real service is a duplicate that does not submit again", async () => {
+    const submitMessage = vi.fn(async () => ({ sequenceNumber: 4, consensusTimestamp: null }))
+    const real = createAuditService({
+      client: { submitMessage },
+      fetch,
+      getTopicId: () => "0.0.5",
+      now: () => new Date("2026-12-05T10:00:00.000Z"),
+    })
+    const first = await handleAudit(real, post())
+    const second = await handleAudit(real, post())
+    expect(first.status).toBe(200)
+    expect(second.json).toMatchObject({ ok: true, sequenceNumber: 4, duplicate: true })
+    expect(submitMessage).toHaveBeenCalledTimes(1)
   })
 })
