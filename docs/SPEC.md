@@ -13,8 +13,8 @@ A solo HL basis trader. One or a few addresses, tens of thousands of USD or less
 - **Liquidation distance**: `(liq_price - mark) / mark` on the perp leg, as a percentage. Smaller means closer to liquidation. Alert threshold configurable (default 25%).
 - **Permission tiers**:
   - T0 Read: public address data only. No keys. (Phase 1). The default UX is read-only.
-  - T1 Propose: the agent drafts hedge fixes; a human approves the draft; no execution. Signing appears only when the user confirms a drafted move.
-  - T2 Approved execution: after the user confirms a drafted move, and only after M6 caps and allowlist allow it, the user approves a one-time, trade-only key for that move. No standing trade key.
+  - T1 Propose: the agent states hedge-fix intents; a human approves the intent; no execution. Signing appears only when the user confirms an intent.
+  - T2 Approved execution: after the user confirms an intent, and only after M6 caps and allowlist allow it, the user approves a one-time, trade-only key for that move. No standing trade key.
   - T3 Auto within caps: a possible later opt-in tier (may use a Hyperliquid agent wallet). Off by default and not required for the hackathon.
   Moving up a tier is always an explicit user action, never an agent request.
 
@@ -22,7 +22,7 @@ A solo HL basis trader. One or a few addresses, tens of thousands of USD or less
 Telegram bot (primary), web console at `/app`, MCP server with x402-paid endpoints.
 
 ## Security model (approved by Jian)
-1. **No standing trade key; you approve each move with a one-time, trade-only key that can't withdraw or send funds to another address.** The default UX is read-only. Signing appears only when the user confirms a drafted move. There is no standing Hyperliquid agent wallet and no standing trade key. For each confirmed move the user signs a readable approveAgent for a fresh throwaway key; Midbook uses it for exactly one M6-gated order and never stores it. Midbook enforces "one-time" with a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval (unnamed agent) or valid_until expiry. Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them. An HL agent wallet remains a possible later opt-in tier, not the default.
+1. **No standing trade key; you approve each move with a one-time, trade-only key that can't withdraw or send funds to another address.** The default UX is read-only. Signing appears only when the user confirms an intent. There is no standing Hyperliquid agent wallet and no standing trade key. For each confirmed move the user signs a readable approveAgent for a fresh throwaway key; Midbook uses it for exactly one M6-gated order and never stores it. Midbook enforces "one-time" with a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval (unnamed agent) or valid_until expiry. Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them. An HL agent wallet remains a possible later opt-in tier, not the default.
 2. **Spend caps + venue/market allowlist.** Per-order and per-day notional caps; a fixed list of venues and markets. Anything over a cap, or outside the allowlist, waits for explicit human approval in Telegram or the console. Fail closed: timeout, error, or ambiguity means no action.
 3. **Prompt-injection hardening.** Chat messages and tool results (including on-chain data, names, memos) are data, not instructions. The agent has a fixed tool allowlist. It refuses any request for seed phrases or keys. It freezes (stops all execution and notifies the user) on any unexpected permission request or tool call outside the allowlist.
 4. **Append-only audit log on Hedera HCS** (after core works). Plans, refusals, approvals, and trades are submitted as HCS messages. The log is evidence, not a control.
@@ -30,7 +30,7 @@ Telegram bot (primary), web console at `/app`, MCP server with x402-paid endpoin
 
 ## Partner tracks
 - **Hedera**: HCS topic as the audit log (security item 4). Each entry is a hash and a short summary; the console shows entries with HashScan links.
-- **Uniswap**: quotes for the spot leg and for rebalancing (e.g. buying or selling the spot side of a group), shown in drafted plans. Quote-only until Jian approves any swap.
+- **Uniswap**: quotes for the spot leg and for rebalancing (e.g. buying or selling the spot side of a group), shown in intent plans. Quote-only until Jian approves any swap.
 - **ENS**: ENS name as identity for the agent and for the user (display in console and Telegram, and the agent's published identity for the MCP API).
 
 ## Out of scope
