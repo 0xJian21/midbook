@@ -38,7 +38,8 @@ export const resetExecuteGuardForTests = () => {
 // The preview has its own counter (MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT, default 30, and
 // MIDBOOK_EXECUTE_PREVIEW_RATE_WINDOW_MS). Browsers send no Origin on a same-origin GET, so the
 // preview also accepts `Sec-Fetch-Site: same-origin`, which a page on another site cannot forge.
-function guard(
+// Also guards the read-only GET /api/quote and /api/ens (server/api/eth-read-route.ts).
+export function guard(
   req: IncomingMessage,
   { env, now = Date.now }: { env: Env; now?: () => number },
   { windows, prefix, defaultLimit, sameOriginGet }: { windows: RateWindows; prefix: string; defaultLimit: number; sameOriginGet: boolean },

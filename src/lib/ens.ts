@@ -1,4 +1,4 @@
-// Client side of the read-only ENS identity. Talks only to the dev-server /api/ens route.
+// Client side of the read-only ENS identity. Talks only to the server's /api/ens route (dev server and `pnpm start`).
 export type EnsIdentity = { name: string; avatar: string | null }
 
 // Never invents a name: anything that is not a well-formed answer, or any failure, is null (the caller shows the short address).

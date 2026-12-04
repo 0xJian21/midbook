@@ -44,7 +44,9 @@ describe("source guards", () => {
   })
 
   it("the bot only imports the pure src/lib modules plus its own files", () => {
-    const allowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|hedge|format|demo|hyperliquid|policy\/(config|policy))\.ts$)/
+    const allowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|explain|hedge|format|demo|hyperliquid|policy\/(config|policy))\.ts$)/
+    // explain.ts alone may reach the server explain module (OpenRouter with its reply guard; no keys in code).
+    const explainAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(demo|explain)\.ts$|\.\.\/explain\.ts$)/
     const auditAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|audit\/(draftEvents|client))\.ts$|\.\.\/hcs\/(config|sdk-client|service)\.ts$)/
     // run.ts alone may reach the read-only ENS resolver and its shared RPC (eth_call only, no keys).
     const runAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(hyperliquid)\.ts$|\.\.\/(ens\/ens|eth)\.ts$)/
@@ -52,7 +54,7 @@ describe("source guards", () => {
       for (const m of read(p).matchAll(/from\s+["']([^"']+)["']/g)) {
         const spec = m[1]
         // auditHook.ts alone may reach the audit mapper and the server-side HCS service (no keys here).
-        if (spec.startsWith(".")) expect(spec, `${p}`).toMatch(p.endsWith("auditHook.ts") ? auditAllowed : p.endsWith("run.ts") ? runAllowed : allowed)
+        if (spec.startsWith(".")) expect(spec, `${p}`).toMatch(p.endsWith("auditHook.ts") ? auditAllowed : p.endsWith("run.ts") ? runAllowed : p.endsWith("telegram/explain.ts") ? explainAllowed : allowed)
       }
     }
   })

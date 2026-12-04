@@ -34,7 +34,7 @@ Agent states a hedge-fix intent (e.g. "sell X perp to cut drift to 0"). The user
 
 ### M5 Telegram bot
 Same read, explain, and intent/approve flow via Telegram, with alerts for drift, funding flip, liquidation distance.
-- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on intents work; Explain is not in Telegram yet. Merged (PR #16). Not yet run against the real Telegram API.
+- Status: implemented on branch `m5-telegram` in `server/telegram/` (long polling, read-only, tested against a mocked Telegram API). `/status`, the three alerts and Approve/Reject on intents work. `/explain <address> [UNDERLYING]` (branch `tg-explain`) sends the console's three-part explanation for each group or the named one, through the same `handleExplain` path as `/api/explain` (LLM with its reply guard only when `OPENROUTER_API_KEY` is set, else rule-based), labelled Live. Merged (PR #16). Not yet run against the real Telegram API.
 - Accept: `/status <address>` returns group summary; an alert fires on a fixture breach; approve/reject buttons work; only the owner's chat ID is accepted.
 
 ### M6 Caps and allowlist
@@ -67,12 +67,12 @@ Append plans, refusals, approvals, trades to an HCS topic. Show entries with Has
 ### M9 Uniswap
 Quotes for spot leg and rebalancing in intent plans. Quote-only.
 - Accept: an intent includes a live quote with source and timestamp.
-- Status: quote-only. The intent card shows "Onchain hedge alternative: spot price check" (source, chain, pool, timestamp). Keyless Uniswap v3 QuoterV2 `eth_call` on Ethereum, ETH (WETH/USDC) only; other underlyings say no pool is configured. Served by the dev-server `/api/quote` route only. `pnpm quote:smoke` is the opt-in live check.
+- Status: quote-only. The intent card shows "Onchain hedge alternative: spot price check" (source, chain, pool, timestamp). Keyless Uniswap v3 QuoterV2 `eth_call` on Ethereum, ETH (WETH/USDC) only; other underlyings say no pool is configured. Served by `/api/quote` on the Vite dev server and the production server (`pnpm start`), through one guarded route module (`server/api/eth-read-route.ts`). `pnpm quote:smoke` is the opt-in live check.
 
 ### M10 ENS
 ENS name for agent and user identity in console, Telegram, and MCP metadata.
 - Accept: names resolve and display; fallback is the short address.
-- Status: console and Telegram. Keyless read-only resolve of the primary name (ENS Universal Resolver `eth_call`, forward-checked) and the https avatar record, over the same RPC and `MIDBOOK_ETH_RPC_URL` as M9. Watchlist rows show the name and a small avatar (short address on a miss; full address in `title`); Telegram `/status` shows the name. Optional `MIDBOOK_AGENT_ENS` shows the agent's own name in the console header and Telegram `/start`. Served by the dev-server `/api/ens` route only. `pnpm ens:smoke` is the opt-in live check. MCP metadata is deferred to M11: `agentIdentity` in `server/ens/ens.ts` is the helper it will call.
+- Status: console and Telegram. Keyless read-only resolve of the primary name (ENS Universal Resolver `eth_call`, forward-checked) and the https avatar record, over the same RPC and `MIDBOOK_ETH_RPC_URL` as M9. Watchlist rows show the name and a small avatar (short address on a miss; full address in `title`); Telegram `/status` shows the name. Optional `MIDBOOK_AGENT_ENS` shows the agent's own name in the console header and Telegram `/start`. Served by `/api/ens` on the Vite dev server and the production server (`pnpm start`), through the same guarded route module as `/api/quote`. `pnpm ens:smoke` is the opt-in live check. MCP metadata is deferred to M11: `agentIdentity` in `server/ens/ens.ts` is the helper it will call.
 
 ### M11 MCP/x402
 MCP server exposing read and explain tools (and state intent, no execute); x402 payment on one endpoint.

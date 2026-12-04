@@ -546,6 +546,13 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `deploy/midbook-api.service`, `deploy/midbook-bot.service`, `deploy/midbook.nginx.conf`, `deploy/midbook.env.example`, `server/env-template.test.ts`, `docs/DEPLOY.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Deploy prep, nothing deployed: systemd units, nginx site, env template, a test that the template lists every env name `server/` reads, and numbered copy-paste steps in DEPLOY.md. |
 | `docs/prompts/final-handover-update2.md`, `docs/HANDOVER.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Handover update 2 prompt, verbatim, and the HANDOVER update: merge order, #33 and #46 review status, resume points. |
 
+## Landing copy and pitch slides (branch `landing-slides`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/landing-slides.md` | Claude Code (Opus) | The task prompt for this run, verbatim apart from local paths. |
+| `src/Landing.tsx`, `e2e/landing.spec.ts` | Claude Code (Opus) | Security paragraph, security cards and footer rewritten to match M7 as built (testnet only, option B demo signer, option C not built, caps denied not queued); e2e updated. |
+| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. |
 ## Issue #40 follow-ups (branch `feedback-40`)
 
 | Path | Author | Notes |
@@ -574,3 +581,13 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/prompts/console-polish.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the console polish pass, summarised. |
 | `src/Console.tsx`, `e2e/smoke.spec.ts`, `e2e/snapshot.spec.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The placeholder "Sidebar" becomes a sticky sidebar with the Midbook logo (link home) and a two-item nav (Portfolio, Overview); tests look for the logo link instead of the placeholder text. |
 | `src/HedgeGroups.tsx`, `e2e/execute.spec.ts`, `server/execute/bundle.test.ts`, `docs/DEMO_SCRIPT.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Order size field on one row ("Testnet order size (USD)", placeholder "full drift", muted helper text); "Near liquidation" badge under the value so the Liq. distance column aligns; the sticky Underlying cell follows the row hover tint and gets a hairline edge when the table scrolls sideways. |
+## Production quote and ENS routes (branch `prod-routes`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/prod-routes.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt, recorded. |
+| `server/api/eth-read-route.ts`, `server/api/eth-read-route.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | One route module for GET `/api/quote` and `/api/ens`, shared by the dev plugins and `pnpm start`: explain origin allowlist (same-origin GETs pass), per-IP limit per route, fixed error codes, short success-only cache; unit tests with mocked fetch. |
+| `e2e/prod-eth-read.spec.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Both routes on the production server through their real guards, Ethereum RPC mocked. |
+| `docs/prompts/tg-explain.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for Telegram Explain, recorded. |
+| `server/telegram/explain.ts`, `server/telegram/explain.test.ts`, `server/telegram/bot.ts`, `server/telegram/run.ts`, `server/telegram/status.ts`, `server/telegram/guards.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain <address> [UNDERLYING]`: the console's three-part explanation through the same `handleExplain` path (LLM with its reply guard only when a key is set, else rule-based); tests with mocked Telegram, portfolio loader and OpenRouter. |
+| `docs/PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/OPTION_C.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Telegram `/explain` documented; M5 status and the #39 ranked list updated (Explain done, state-intent from a command still pending). |
