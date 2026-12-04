@@ -10,6 +10,7 @@ import { PortfolioView } from "@/PortfolioView"
 import type { OnDraftEvent } from "@/lib/draft"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
 import { aggregatePortfolios } from "@/lib/aggregate"
+import { displayName, fetchAgentEns, fetchEnsIdentity, type EnsIdentity } from "@/lib/ens"
 import { shortAddress } from "@/lib/format"
 import { aggregateHistories, pickHistory, RANGE_WIDTH, type History, type Range } from "@/lib/history"
 import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
@@ -57,7 +58,11 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [now] = useState(Date.now)
   const [portfolios, setPortfolios] = useState<Record<string, Loaded>>({})
   const [histories, setHistories] = useState<Record<string, Hist>>({})
+  // ENS identity per address (null: asked, no name) and the agent's own ENS. Display only; a miss shows the short address.
+  const [names, setNames] = useState<Record<string, EnsIdentity | null>>({})
+  const [agentEns, setAgentEns] = useState<EnsIdentity | null>(null)
   // In-flight requests, "p:<address>" and "h:<address>". Aborted on remove, retry, a wider range and unmount.
+  const asked = useRef<Record<string, true>>({})
   const fetching = useRef(new Map<string, { range?: Range; ctrl: AbortController }>())
   const cancel = (id: string) => {
     fetching.current.get(id)?.ctrl.abort()
@@ -157,6 +162,24 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
     if (key(paramAddress) === key(address)) setParams({})
   }
 
+  useEffect(() => {
+    let live = true
+    void fetchAgentEns().then((a) => live && setAgentEns(a))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const addressList = watchlist.map((e) => key(e.address)).join(",")
+  useEffect(() => {
+    // Once per address; not cancelled on cleanup, so a StrictMode re-run does not lose the answer.
+    for (const k of addressList.split(",").filter(Boolean)) {
+      if (k in asked.current) continue
+      asked.current[k] = true
+      void fetchEnsIdentity(k).then((id) => setNames((n) => ({ ...n, [k]: id })))
+    }
+  }, [addressList])
+
   const retry = forget
 
   const selected = watchlist
@@ -202,6 +225,12 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
       <main className="min-w-0 flex-1 space-y-6 p-4 md:p-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-medium">Portfolio</h1>
+          {agentEns && (
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="agent-ens" title="Midbook agent ENS name">
+              <Avatar url={agentEns.avatar} />
+              Midbook · {agentEns.name}
+            </span>
+          )}
         </div>
         <form onSubmit={submit} className="flex max-w-xl gap-2">
           <Input
@@ -240,8 +269,9 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
                         checked={e.included}
                         onCheckedChange={(c) => setWatchlist((l) => setIncluded(l, e.address, c === true))}
                       />
+                      <Avatar url={names[k]?.avatar} />
                       <span className="font-mono text-sm" title={e.address} data-testid="address-row">
-                        {shortAddress(e.address)}
+                        {displayName(e.address, names[k], shortAddress)}
                       </span>
                       {!portfolios[k] && <span className="text-sm text-muted-foreground">Loading…</span>}
                       <Button
@@ -277,6 +307,23 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
         <AuditLog />
       </main>
     </div>
+  )
+}
+
+// A small avatar. If the image fails to load it is dropped and the name stays.
+function Avatar({ url }: { url?: string | null }) {
+  const [failed, setFailed] = useState(false)
+  if (!url || failed) return null
+  return (
+    <img
+      src={url}
+      alt=""
+      aria-hidden="true"
+      referrerPolicy="no-referrer"
+      className="size-5 rounded-full object-cover"
+      data-testid="ens-avatar"
+      onError={() => setFailed(true)}
+    />
   )
 }
 
