@@ -413,3 +413,6 @@ Follow-up (Dec 4, /pstack:interrogate on tg-audit-hcs, two adversaries, Sonnet):
 | Path | Author | Notes |
 | --- | --- | --- |
 | `docs/prompts/m7-execute.md` | Talos (Grok Bot) | Claude Code prompt for M7 testnet execution (option B demo signer). |
+| `package.json`, `pnpm-lock.yaml` | Claude Code | M7: add `viem` (pinned) for keccak256 and EIP-712 signing on the server. |
+| `server/hl/exchange.ts` | Claude Code | M7: pinned-testnet HL order/cancel builder, allowlist guard, msgpack + connectionId, L1 signer call, `/exchange` POST, fixed error codes. |
+| `server/hl/exchange.test.ts` | Claude Code | M7: production connectionId vector, mainnet/source/domain refusals, one test per forbidden action category, rounding, outcome mapping. |
