@@ -1,4 +1,4 @@
-import { AuditError, serializeAuditEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
+import { AuditError, serializeAuditEvent, validateEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
 import type { AuditResponse, HcsClient } from "../../src/lib/audit/client.ts"
 import { HcsConfigError } from "./config.ts"
 import { fetchTopicMessages } from "./mirror.ts"
@@ -12,7 +12,16 @@ export type PostError =
   | "hcs_submit_failed"
 
 export type PostResult =
-  | { ok: true; topicId: string; sequenceNumber: number; consensusTimestamp: string | null }
+  | {
+      ok: true
+      topicId: string
+      sequenceNumber: number
+      consensusTimestamp: string | null
+      ts: string
+      event: AuditEvent
+      // Set when this eventId was already posted: nothing was submitted and the cap was not used.
+      duplicate?: true
+    }
   | { ok: false; error: PostError }
 
 export type AuditService = {
@@ -32,6 +41,16 @@ export function createAuditService(deps: {
 }): AuditService {
   const maxPosts = deps.maxPosts ?? DEFAULT_MAX_POSTS
   let posts = 0
+  const seen = new Map<string, Promise<PostResult>>()
+
+  async function submitOnce(topicId: string, message: string, now: Date, event: AuditEvent): Promise<PostResult> {
+    try {
+      const r = await deps.client.submitMessage(topicId, message)
+      return { ok: true, topicId, ...r, ts: now.toISOString(), event }
+    } catch (e) {
+      return { ok: false, error: e instanceof HcsConfigError ? "not_configured" : "hcs_submit_failed" }
+    }
+  }
 
   return {
     async list() {
@@ -45,9 +64,12 @@ export function createAuditService(deps: {
       const topicId = deps.getTopicId()
       if (topicId === null) return { ok: false, error: "not_configured" }
 
+      const now = deps.now()
       let message: string
+      let valid: AuditEvent
       try {
-        message = serializeAuditEvent(event, deps.now())
+        valid = validateEvent(event)
+        message = serializeAuditEvent(valid, now)
       } catch (e) {
         if (e instanceof AuditError) {
           return { ok: false, error: e.code === "too_large" ? "message_too_large" : "invalid_event" }
@@ -55,14 +77,24 @@ export function createAuditService(deps: {
         throw e
       }
 
+      // Draft events are posted once per eventId (per process). Concurrent callers share one submit.
+      const key = valid.type === "draft_event" ? valid.eventId : null
+      const earlier = key === null ? undefined : seen.get(key)
+      if (earlier) {
+        const r = await earlier
+        return r.ok ? { ...r, duplicate: true } : r
+      }
+
       if (posts >= maxPosts) return { ok: false, error: "post_cap_reached" }
       posts++
-      try {
-        const r = await deps.client.submitMessage(topicId, message)
-        return { ok: true, topicId, ...r }
-      } catch (e) {
-        return { ok: false, error: e instanceof HcsConfigError ? "not_configured" : "hcs_submit_failed" }
+      const submit = submitOnce(topicId, message, now, valid)
+      if (key !== null) {
+        seen.set(key, submit)
+        void submit.then((r) => {
+          if (!r.ok) seen.delete(key)
+        })
       }
+      return submit
     },
   }
 }

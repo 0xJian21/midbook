@@ -37,7 +37,14 @@ describe("post", () => {
   it("submits the serialised event and returns the sequence number", async () => {
     const client = okClient()
     const r = await make({ client }).post(event)
-    expect(r).toEqual({ ok: true, topicId: TOPIC, sequenceNumber: 7, consensusTimestamp: null })
+    expect(r).toEqual({
+      ok: true,
+      topicId: TOPIC,
+      sequenceNumber: 7,
+      consensusTimestamp: null,
+      ts: NOW.toISOString(),
+      event,
+    })
     expect(client.submitMessage).toHaveBeenCalledWith(TOPIC, serializeAuditEvent(event, NOW))
   })
 
@@ -83,6 +90,69 @@ describe("post", () => {
     expect((await svc.post(event)).ok).toBe(true)
     expect((await svc.post(event)).ok).toBe(true)
     expect(await svc.post(event)).toEqual({ ok: false, error: "post_cap_reached" })
+    expect(client.submitMessage).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("draft_event dedupe", () => {
+  const draft = (eventId: string): AuditEvent => ({
+    type: "draft_event",
+    eventId,
+    kind: "drafted",
+    underlying: "ETH",
+    market: "ETH",
+    side: "sell",
+    notionalUsd: 90,
+    decision: "allow",
+    reason: "within_caps",
+    scope: "demo",
+  })
+
+  it("returns the original result for a repeated eventId without a second submit", async () => {
+    const client = okClient()
+    const svc = make({ client })
+    const first = await svc.post(draft("ETH-1:drafted"))
+    const again = await svc.post(draft("ETH-1:drafted"))
+    expect(first).toMatchObject({ ok: true, sequenceNumber: 7 })
+    expect(again).toEqual({ ...first, duplicate: true })
+    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it("shares one submit between concurrent identical events", async () => {
+    const client = okClient()
+    const svc = make({ client })
+    const [a, b] = await Promise.all([svc.post(draft("ETH-1:drafted")), svc.post(draft("ETH-1:drafted"))])
+    expect(a.ok && b.ok).toBe(true)
+    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not use the cap for duplicates, and still enforces it for new ids", async () => {
+    const client = okClient()
+    const svc = make({ client, maxPosts: 2 })
+    await svc.post(draft("A:drafted"))
+    for (let i = 0; i < 5; i++) expect((await svc.post(draft("A:drafted"))).ok).toBe(true)
+    expect((await svc.post(draft("B:drafted"))).ok).toBe(true)
+    expect(await svc.post(draft("C:drafted"))).toEqual({ ok: false, error: "post_cap_reached" })
+    // A duplicate of an already posted id still succeeds at the cap.
+    expect(await svc.post(draft("A:drafted"))).toMatchObject({ ok: true, duplicate: true })
+    expect(client.submitMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it("forgets an id whose submit failed so it can be retried", async () => {
+    const submitMessage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValue({ sequenceNumber: 9, consensusTimestamp: null })
+    const svc = make({ client: { submitMessage } })
+    expect(await svc.post(draft("ETH-1:drafted"))).toEqual({ ok: false, error: "hcs_submit_failed" })
+    expect(await svc.post(draft("ETH-1:drafted"))).toMatchObject({ ok: true, sequenceNumber: 9 })
+  })
+
+  it("does not dedupe other event types", async () => {
+    const client = okClient()
+    const svc = make({ client })
+    await svc.post(event)
+    await svc.post(event)
     expect(client.submitMessage).toHaveBeenCalledTimes(2)
   })
 })

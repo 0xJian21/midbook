@@ -127,7 +127,7 @@ function checkField(kind: Field, v: unknown): unknown {
 }
 
 // Validates an untrusted object against the schema and returns a normalised copy.
-function validateEvent(input: unknown): AuditEvent {
+export function validateEvent(input: unknown): AuditEvent {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new AuditError("invalid_event")
   }
