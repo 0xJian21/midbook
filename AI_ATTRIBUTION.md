@@ -512,6 +512,7 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `server/api/execute-route.ts`, `server/api/execute-route.test.ts`, `server/prod-server.ts`, `server/hcs/vite-plugin.ts`, `src/lib/executionPreview.ts`, `src/lib/executionPreview.test.ts`, `src/DraftCard.tsx`, `e2e/execute-preview.spec.ts`, `README.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Intent card previews the size at the live testnet mid via read-only `GET /api/execute-preview` (same sizing rule as execute), with a labelled demo-price fallback. |
 | `docs/prompts/final-feedback-cifix.md`, `e2e/execute-preview.spec.ts` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Task prompt for fixing the hosted CI failure; the preview e2e no longer writes screenshots to a local-only absolute path (ENOENT on the runner). |
 | `docs/prompts/final-feedback-guard.md`, `server/api/execute-route.ts`, `server/api/execute-route.test.ts`, `server/prod-server.ts`, `server/hcs/vite-plugin.ts`, `e2e/execute-preview-guard.spec.ts`, `README.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Task prompt; rebuilt on #33 (merge of m7-hardening); `GET /api/execute-preview` gets the origin allowlist (plus `Sec-Fetch-Site: same-origin`), its own per-IP rate limit and a 5 s market cache with in-flight dedupe. |
+| `docs/prompts/final-feedback-reviewfix.md` | Claude Code (Sonnet), prompted by Talos (Grok Bot) | Task prompt for fixing the #46 interrogate findings. |
 ## M7 hardening (branch `m7-hardening`)
 
 | Path | Author | Notes |
