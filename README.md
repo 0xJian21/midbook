@@ -39,7 +39,7 @@ Checks: `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit` (Vitest), 
 Environment variables are listed by name only in [.env.example](.env.example). Values live in a local, gitignored `.env` and are never committed.
 
 ### `/api/explain` and `/api/audit`
-Both are Vite dev-server (and preview) middleware only, for now. They are not a production server.
+They are Vite middleware only, for now, not a production server. `/api/explain` is mounted on the Vite dev and preview servers; `/api/audit` is mounted on the Vite dev server only (not preview).
 - `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
 - `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. POST needs the Hedera operator env (see `.env.example`); without it POST answers 503 and the console shows that the event could not be recorded.
 
