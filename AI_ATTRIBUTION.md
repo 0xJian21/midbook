@@ -121,6 +121,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/audit/postEvent.ts, src/lib/audit/postEvent.test.ts | Claude Code | M8 wire: browser post path (fetch only): localStorage plus in-flight dedupe, marks posted only after a success reply, tiny shared store for the panel; tests. |
 | src/Console.tsx, src/AuditLog.tsx | Claude Code | M8 wire: Console posts draft events by default (the `onDraftEvent` prop still overrides); the panel merges posted events by sequence number via the shared store and shows a small line on failure. |
 | src/DraftCard.tsx, e2e/draft.spec.ts | Claude Code | M8 wire: denied cards say only "Nothing is sent to the exchange."; the Approve wording stays on cards that can be approved. |
+| e2e/audit-events.spec.ts, e2e/fixtures/mock-audit.ts, docs/screenshots/m4-deny-{1440,390}.png | Claude Code | M8 wire: Playwright spec for posted draft events (counts requests, checks bodies, reload posts nothing) with a stateful `page.route` mock; deny card screenshots retaken after the footer change. |
 | server/hcs/vite-plugin.ts, server/hcs/vite-plugin.test.ts | Claude Code | M8 wire: dev-only `POST /api/audit` (same-origin check, JSON only, 4 KB limit, draft events only, fixed error codes, offline short-circuit). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
