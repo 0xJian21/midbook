@@ -1,8 +1,10 @@
 import { useState } from "react"
 import { ChevronRight, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Unavailable } from "@/Unavailable"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
+import { isSmallBalance } from "@/lib/dust"
 import { dash, signedUsd, size, snapUsd } from "@/lib/format"
 import { formatPrice, formatUsd, groupLegs, type HedgeGroup } from "@/lib/hedge"
 import { netPnl, strategyComponents, type Components, type History, type Range } from "@/lib/history"
@@ -141,15 +143,24 @@ const SpotDetail = ({ b }: { b: { coin: string; total: string; hold: string } })
 )
 
 export function Positions({ view, history, range }: { view: AggregatedPortfolio; history: History | null; range: Range }) {
+  const [showSmall, setShowSmall] = useState(false)
   const groups = groupLegs(view.positions, view.balances, view.markets)
   const grouped = new Set(groups.flatMap((g) => (g.spot ? [g.spot] : [])))
   // Balances groupLegs leaves out (stablecoins): shown as plain rows, they have no strategy.
   const cash = view.balances.filter((b) => !grouped.has(b))
+  // Under $1 is hidden by default: stablecoin rows, and spot-only rows (a spot balance with no perp leg).
+  // A group with a perp leg is never hidden for a small spot residual. Totals are not affected.
+  const small = (b: { coin: string; total: string; hold: string }) => isSmallBalance(b, view.markets)
+  const smallGroups = new Set(groups.filter((g) => g.spot && !g.perp && small(g.spot)))
+  const smallCash = new Set(cash.filter(small))
+  const hidden = smallGroups.size + smallCash.size
+  const shownGroups = showSmall ? groups : groups.filter((g) => !smallGroups.has(g))
+  const shownCash = showSmall ? cash : cash.filter((b) => !smallCash.has(b))
   return (
     <section data-testid="positions" aria-label="Positions" className="rounded-2xl border border-snapshot-border bg-snapshot-surface p-4 text-snapshot-text md:p-6">
       <h2 className="mb-2 text-lg font-medium">Positions</h2>
       <ul>
-        {groups.map((g) => {
+        {shownGroups.map((g) => {
           const c = strategyComponents(history, range, g.underlying)
           const net = netPnl(c)
           const lead = g.spot ? Number(g.spot.total) : Math.abs(Number(g.perp?.szi ?? 0))
@@ -176,7 +187,7 @@ export function Positions({ view, history, range }: { view: AggregatedPortfolio;
             />
           )
         })}
-        {cash.map((b) => (
+        {shownCash.map((b) => (
           <Row
             key={b.coin}
             id={b.coin}
@@ -188,6 +199,19 @@ export function Positions({ view, history, range }: { view: AggregatedPortfolio;
         ))}
       </ul>
       {groups.length === 0 && cash.length === 0 && <p className="text-snapshot-label">No perp positions or spot balances.</p>}
+      {hidden > 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-testid="small-balances-toggle"
+          aria-pressed={showSmall}
+          className="mt-2 text-snapshot-label"
+          onClick={() => setShowSmall((v) => !v)}
+        >
+          Show small balances ({hidden})
+        </Button>
+      )}
     </section>
   )
 }

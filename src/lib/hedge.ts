@@ -64,7 +64,7 @@ const UNDERLYING: Record<string, string> = {
 
 export const underlyingOf = (spotCoin: string) => UNDERLYING[spotCoin] ?? spotCoin
 
-const STABLECOINS = new Set(["USDC", "USDT0", "USDE", "USDH"])
+export const STABLECOINS = new Set(["USDC", "USDT0", "USDE", "USDH"])
 
 export type Market = { markPx: number; funding: number }
 
