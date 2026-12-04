@@ -1,5 +1,5 @@
-import { snapPct, snapUsd } from "./format"
-import { underlyingOf } from "./hedge"
+import { snapPct, snapUsd } from "./format.ts"
+import { underlyingOf } from "./hedge.ts"
 
 // Funding and fee history from the public info API, and everything derived from it.
 //

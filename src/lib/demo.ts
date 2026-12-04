@@ -1,4 +1,4 @@
-import { addDays, dayStart, type FeeEvent, type FundingEvent, type History } from "./history"
+import { addDays, dayStart, type FeeEvent, type FundingEvent, type History } from "./history.ts"
 import type { Portfolio } from "./hyperliquid"
 
 export type DataSource = "demo" | "live"

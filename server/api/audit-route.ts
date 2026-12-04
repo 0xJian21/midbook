@@ -94,9 +94,10 @@ async function handlePost(
     return fail(400, "invalid_event")
   }
   if (e.type !== "draft_event") return fail(400, "invalid_event")
+  const sent = req.headers?.["x-midbook-approval"]
+  const header = typeof sent === "string" && sent ? sent : undefined
   if (e.kind === "approved") {
-    const header = req.headers?.["x-midbook-approval"]
-    const check = tokens.check(e, typeof header === "string" ? header : undefined)
+    const check = tokens.check(e, header)
     if (check !== "ok") return fail(403, check)
   }
   // A rejection ends the intent: no approval after it, whether or not the post succeeds.
@@ -104,9 +105,11 @@ async function handlePost(
   const r = await service.post(e)
   if (!r.ok) return fail(POST_STATUS[r.error], r.error)
   if (e.kind === "approved") tokens.consume(e)
-  // Issued once, with the response to the first recorded drafted post for an intent M6 allows.
-  const stated = e.kind === "drafted" && !r.duplicate && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
-  const approvalToken = stated ? tokens.issue(e) : undefined
+  // Issued with the response to the first recorded drafted post for an intent M6 allows. A repeated
+  // drafted post gets a fresh one only by presenting the intent's current token (an expired one
+  // counts): the event id is public on the topic once recorded, so it alone proves nothing.
+  const stated = e.kind === "drafted" && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
+  const approvalToken = !stated ? undefined : !r.duplicate ? tokens.issue(e) : header && tokens.renew(e, header)
   return { status: 200, json: approvalToken ? { ...r, approvalToken } : r }
 }
 

@@ -10,7 +10,7 @@ import {
   type Range,
   type RawFill,
   type RawFunding,
-} from "./history"
+} from "./history.ts"
 
 // Public Hyperliquid info API. Read-only, no keys. Numbers arrive as strings.
 const INFO_URL = "https://api.hyperliquid.xyz/info"

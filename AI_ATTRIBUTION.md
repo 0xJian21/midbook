@@ -555,3 +555,14 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | `docs/DEMO_SCRIPT.md` | Claude Code (Opus) | #40 items 3, 4 and 6: presenter notes for step 4b (do not restart between Approve and Execute, option B not C, close is CLI only). |
 | `docs/DEPLOY.md`, `deploy/midbook-bot.service` | Claude Code (Opus) | #40 item 7: run `pnpm install --frozen-lockfile` after every update before restarting; the bot unit installs before each start. |
 | `server/execute/ledger.test.ts`, `server/execute/bundle.test.ts`, `docs/PLAN.md` | Claude Code (Opus) | #40 items 5 and 8: ledger write failure, leftover `.tmp` and day-rollover release tests; a fake key value in the build env never reaches the bundle; accepted-limit notes in PLAN M7. |
+## Approval token follow-up (branch `sec-41`, issue #41)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/prompts/sec-41.md` | Claude Code (Opus), prompted by Jian's orchestrating agent | The task prompt for interrogate findings 3 and 4, recorded. |
+| `src/lib/draft.ts`, `src/lib/draft.test.ts`, `src/lib/audit/draftEvents.test.ts`, `server/telegram/bot.ts` | Claude Code (Opus) | Finding 3: intent ids end in 53 random bits instead of the clock; regression test. |
+| `server/api/approval-tokens.ts`, `server/api/audit-route.ts`, `server/api/audit-route.test.ts` | Claude Code (Opus) | Finding 4: a repeated drafted post that presents the intent's current token (live or expired) gets a fresh one; regression test. |
+| `src/lib/audit/postEvent.ts`, `src/lib/audit/postEvent.test.ts` | Claude Code (Opus) | Finding 4: the console renews a refused token once and retries the approval; test. |
+| `README.md`, `docs/DEPLOY.md`, `docs/PLAN.md`, `docs/SPEC.md` | Claude Code (Opus) | Docs for random intent ids and token renewal; PLAN M7 open-finding line replaced; the remaining accepted limit stated. |
+| `server/static.test.ts` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Regression test: the static handler must not leave an unhandled realpath rejection when dist is gone. |
+| `docs/OPTION_C.md`, `docs/prompts/option-c-note.md` | Claude Code (Sonnet), orchestrated by Claude Code (Opus) for Jian | Option C design note (testnet, per-intent one-time key), the ranked list of other pending features from #39, and the prompt, summarised. |
