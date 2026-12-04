@@ -114,11 +114,11 @@ export function buildHistory(
   let otherTokenFees = false
   const fees: FeeEvent[] = []
   for (const f of raw.fills) {
+    if (!inWindow(f.time)) continue
     if (f.feeToken !== "USDC") {
       otherTokenFees = true
       continue
     }
-    if (!inWindow(f.time)) continue
     const base = raw.spotBase[f.coin]
     const coin = base !== undefined ? underlyingOf(base) : f.coin.startsWith("@") || f.coin.includes("/") ? null : f.coin
     fees.push({ time: f.time, coin, usd: Number(f.fee) })

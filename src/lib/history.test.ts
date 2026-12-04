@@ -110,6 +110,16 @@ describe("buildHistory", () => {
     expect(h.otherTokenFees).toBe(true)
     expect(h.fees.map((f) => f.usd)).toEqual([1])
   })
+  it("does not flag another-token fees from fills outside the window", () => {
+    const fills = [
+      ...Array.from({ length: 1999 }, (_, i) => ({ time: at(12, 6) + i, coin: "ETH", fee: "0.01", feeToken: "USDC" })),
+      // Oldest fill, on the clamped-off first day: not in any figure, so no note about it either.
+      { time: at(12, 5), coin: "ETH", fee: "1", feeToken: "HYPE" },
+    ]
+    const h = buildHistory({ funding: [], fills, fundingCapped: false, spotBase: {} }, now)
+    expect(h.truncated.fills).toBe(true)
+    expect(h.otherTokenFees).toBe(false)
+  })
   it("clamps the window to after the oldest fill when userFills hits the 2000 cap", () => {
     const fills = Array.from({ length: 2000 }, (_, i) => ({
       time: at(12, 5) + i,
