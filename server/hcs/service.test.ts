@@ -138,12 +138,12 @@ describe("draft_event dedupe", () => {
   it("does not use the cap for duplicates, and still enforces it for new ids", async () => {
     const client = okClient()
     const svc = make({ client, maxPosts: 2 })
-    await svc.post(draft("A:drafted"))
-    for (let i = 0; i < 5; i++) expect((await svc.post(draft("A:drafted"))).ok).toBe(true)
-    expect((await svc.post(draft("B:drafted"))).ok).toBe(true)
-    expect(await svc.post(draft("C:drafted"))).toEqual({ ok: false, error: "post_cap_reached" })
+    await svc.post(draft("A-1:drafted"))
+    for (let i = 0; i < 5; i++) expect((await svc.post(draft("A-1:drafted"))).ok).toBe(true)
+    expect((await svc.post(draft("B-1:drafted"))).ok).toBe(true)
+    expect(await svc.post(draft("C-1:drafted"))).toEqual({ ok: false, error: "post_cap_reached" })
     // A duplicate of an already posted id still succeeds at the cap.
-    expect(await svc.post(draft("A:drafted"))).toMatchObject({ ok: true, duplicate: true })
+    expect(await svc.post(draft("A-1:drafted"))).toMatchObject({ ok: true, duplicate: true })
     expect(client.submitMessage).toHaveBeenCalledTimes(2)
   })
 

@@ -1,5 +1,9 @@
 // Pure audit-event schema and serialiser. No I/O, no clock reads: the caller passes `now`.
 
+import type { Decision, DenyReason } from "../policy/policy"
+
+type AllowRule = Extract<Decision, { kind: "allow" }>["rule"]
+
 export const AUDIT_SCHEMA_VERSION = 1
 export const MAX_MESSAGE_BYTES = 1024
 
@@ -39,6 +43,30 @@ export type AuditEvent =
 
 export type DraftEventKind = "drafted" | "denied" | "approved" | "rejected"
 
+// The only reasons a draft_event may carry: the M6 allow rules and deny reason codes. Copied from
+// the policy types; `satisfies` makes a code added to or removed from them fail typecheck.
+export const DRAFT_REASON_CODES = {
+  within_caps: true,
+  tool_allowlisted: true,
+  no_secret_request: true,
+  over_order_cap: true,
+  over_day_cap: true,
+  venue_not_allowed: true,
+  market_not_allowed: true,
+  tool_not_allowed: true,
+  timeout: true,
+  error: true,
+  missing_data: true,
+  invalid_data: true,
+  frozen: true,
+  permission_escalation: true,
+  key_request: true,
+} as const satisfies Record<DenyReason | AllowRule, true>
+
+// `<underlying>-<ms timestamp>:<kind>`, as built by the draft mapper.
+const DRAFT_ID_RE = /^[A-Za-z0-9]{1,20}-\d{1,16}:(drafted|denied|approved|rejected)$/
+const SYMBOL_RE = /^[A-Za-z0-9]{1,20}$/
+
 export type AuditEnvelope = { v: number; ts: string; event: AuditEvent }
 
 export type AuditErrorCode = "invalid_event" | "invalid_ts" | "too_large"
@@ -55,6 +83,9 @@ export class AuditError extends Error {
 type Field =
   | "address"
   | "short"
+  | "symbol"
+  | "draft_id"
+  | "draft_reason"
   | "usd"
   | "pct"
   | "llm_rules"
@@ -75,14 +106,14 @@ const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
   explain_generated: { address: "address", underlying: "short", source: "llm_rules" },
   policy_decision: { action: "short", decision: "decision", reason: "short" },
   draft_event: {
-    eventId: "short",
+    eventId: "draft_id",
     kind: "draft_kind",
-    underlying: "short",
-    market: "short",
+    underlying: "symbol",
+    market: "symbol",
     side: "side",
     notionalUsd: "usd",
     decision: "allow_deny",
-    reason: "short",
+    reason: "draft_reason",
     scope: "scope",
   },
 }
@@ -97,6 +128,15 @@ function checkField(kind: Field, v: unknown): unknown {
       break
     case "short":
       if (typeof v === "string" && SHORT_RE.test(v)) return v
+      break
+    case "symbol":
+      if (typeof v === "string" && SYMBOL_RE.test(v)) return v
+      break
+    case "draft_id":
+      if (typeof v === "string" && DRAFT_ID_RE.test(v)) return v
+      break
+    case "draft_reason":
+      if (typeof v === "string" && Object.hasOwn(DRAFT_REASON_CODES, v)) return v
       break
     case "usd":
       if (typeof v === "number" && Number.isFinite(v) && v >= 0) return round2(v)
@@ -139,6 +179,10 @@ export function validateEvent(input: unknown): AuditEvent {
   if (Object.keys(obj).some((k) => !allowed.has(k))) throw new AuditError("invalid_event")
   const out: Record<string, unknown> = { type }
   for (const [key, kind] of Object.entries(spec)) out[key] = checkField(kind, obj[key])
+  // A draft_event id ends in the event's own kind.
+  if (type === "draft_event" && !(out.eventId as string).endsWith(`:${out.kind as string}`)) {
+    throw new AuditError("invalid_event")
+  }
   return out as AuditEvent
 }
 
