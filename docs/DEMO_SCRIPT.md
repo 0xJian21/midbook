@@ -36,12 +36,17 @@ Checked in the UI.
 
 ## 4b. Execute on testnet (about 30 s, optional, needs Jian's OK for the run)
 Needs `pnpm dev:testnet` (loads `.env`: the Hedera operator env and `HL_TESTNET_AGENT_KEY`; names only). The server only executes an approval it recorded itself, so state and approve the intent in the same server session, with the Hedera post succeeding.
-- Before step 4, type `15` into "Dev only: state new intents at a fixed notional (USD)" (dev server only), so the SOL intent is about $15, not $300. M6 still checks it.
+- Before step 4, type `15` into "Testnet order size (USD, optional)" under the Hedge groups table, so the SOL intent is about $15, not $300. M6 still checks it, and the field is on every build (dev server and `pnpm start`), so a deploy with the demo signer can show this step too.
 - After Approve, the card shows the label "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." and an "Execute on testnet" button.
 - Click it, read the confirm line ("Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $15.00?"), then Confirm. The card shows the fill ("Filled … SOL at … on testnet, order …") or the refusal in words, and the audit log shows "Executed on testnet".
 - Clicking again on the same intent is refused ("already been executed"). Close the position afterwards with `pnpm hl:close --coin SOL`.
 
 **Not live-checked.** The flow is covered by mocked Playwright tests (`e2e/execute.spec.ts`); the live run is `pnpm test:live:m7`, run by the operator.
+
+Presenter notes for 4b:
+- **Do not restart the server between Approve and Execute.** Recorded approvals and approval tokens live in the server's process memory, so a restart forgets them and Execute is refused ("no recorded approval"). State and approve a fresh intent after any restart. The day-cap ledger (`.midbook/m7-daily.json`) does persist.
+- **Say it is option B.** The box's testnet API wallet signs in place of your wallet, as the card label says. Option C (a fresh one-time key your wallet approves per move) is not built: it needs a wallet signature for `approveAgent` that the server cannot produce.
+- **Closing the position is CLI only.** The console has no close action. After the demo the operator runs `pnpm hl:close --coin SOL` (one reduce-only IOC). Do not present closing as a console feature.
 
 ## 5. The audit log on HashScan (about 20 s)
 The Audit log panel below the groups lists events from the Hedera testnet topic `0.0.11719294` (from `hcs.config.json`). Every HashScan link goes to the topic page, https://hashscan.io/testnet/topic/0.0.11719294. Per-message HashScan pages 404 on testnet, so entries show their sequence number instead.
