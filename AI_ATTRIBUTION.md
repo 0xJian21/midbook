@@ -177,3 +177,4 @@ See `docs/prompts/m1c.md` for the full prompt (Iris's spec verbatim plus enginee
 See `docs/prompts/m1c-layout.md` for the full prompt.
 | e2e/layout.spec.ts, src/HedgeGroups.tsx | Claude Code | M1c layout follow-up: hedge-groups table fits at 1440 with the sidebar open; icon-only fixed-width RowActions column, tighter cell padding, Playwright layout test (confirmed failing on the previous HedgeGroups.tsx first). |
 | src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c review fix: a fill outside the (clamped) window no longer raises the "fees in another token not counted" note; test written first. |
+| docs/prompts/m1c-review.md | Claude Code | M1c fresh-session code review prompt (saved verbatim, lightly reformatted). |
