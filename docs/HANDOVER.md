@@ -4,12 +4,12 @@ For Jian, carrying on alone after the hackathon build run. Facts here come from 
 
 ## Current state
 
-- `main` HEAD when the code was last described here: `6ad4a2d` (merge of PR #31, M7). PR #32 (MCP polish) is merged just before it. Five more PRs (#44 to #48) were opened on top of it in the final run; none is merged as of this writing. See "Open PRs" below.
+- `main` HEAD when this was last updated: `78bd351` (includes #45, deploy prep). Four more PRs (#44, #48, #47 and #46) plus the hardening PR #33 are open on top of it. See "Open PRs" below.
 - **Works end to end, live data:** paste a public Hyperliquid address into `/app` and read spot balances, perp positions and marks (public info API, no keys). Hedge groups with drift, funding and liquidation distance. Snapshot card (funding minus fees). Multi-address watchlist. Explain (OpenRouter if `OPENROUTER_API_KEY` is set, otherwise rule-based text). Intents with the M6 caps verdict, approve and reject. Hedera testnet HCS audit log with HashScan links (topic `0.0.11719294`). ENS names (read-only). Uniswap v3 quote for ETH (read-only). Telegram bot (`/status`, alerts, approve and reject, posted to the same audit log). Read-only MCP (`group_summary`, `explain_group`).
 - **Testnet execute (M7):** one approved, M6-allowed intent becomes one IOC order on Hyperliquid **testnet only**, signed by the box's testnet API wallet (option B demo signer). Proven live on Dec 4, 4:28 PM MYT: order 66472463345, HCS `executed` seq 17. Mainnet is blocked in code.
 - **Demo versus live:** `/app?demo=1` shows invented figures labelled "Demo data". The landing page and demo mode need no env. Anything labelled "Live" came from the Hyperliquid info API.
-- **Not built:** option C (per-intent one-time key approved by a wallet), a wallet signing prompt, x402 settlement (the endpoint returns 402 with an empty `accepts`), Telegram Explain, any mainnet trade. Nothing is deployed yet (PR #45 adds the deploy files; the deploy itself is by hand).
-- **Open security items:** see the hardening issue below. PR #33 (server-held approval token, execute rate limit and origin allowlist) is not merged as of this writing.
+- **Not built:** option C (per-intent one-time key approved by a wallet), a wallet signing prompt, x402 settlement (the endpoint returns 402 with an empty `accepts`), Telegram Explain, any mainnet trade. Nothing is deployed yet (the deploy files from #45 are on main; the deploy itself is by hand).
+- **Open security items:** PR #33 (server-held approval token, execute rate limit and origin allowlist) is not merged; it waits for Jian's explicit OK. Its review findings 3 and 4 (Low) are open. See "Review status" below.
 
 ## What's done (M0 to M12, with merged PRs)
 
@@ -30,40 +30,65 @@ For Jian, carrying on alone after the hackathon build run. Facts here come from 
 | M12 | Landing, design pass, accurate security copy, docs | #5, #8, #10, #20 |
 | Infra and polish | Deploy plan, production API server, trust-proxy, console and chart polish | #21, #27, #28, #23, #24 |
 
-## Open PRs (final run, none merged yet)
+## Open PRs and merge order
 
-All five are docs or small UI changes with hosted CI green (`SUCCESS`) at the head SHA shown, and all five runs finished `DONE`: no PARTIAL, so there is no resume point inside any of them. The next step for each is review and merge (merge commit, no squash). Several of them add rows to `AI_ATTRIBUTION.md`, so a merge conflict there is likely; resolve it by keeping every row.
+Merge commits only, no squash. Each branch already contains the previous one, so merge in this order and the later PRs stay clean:
+
+1. `main` (`78bd351`), which already includes #45 (deploy prep).
+2. #44, then #48, then #47.
+3. #33 (m7-hardening) waits for Jian's explicit OK. Nobody else merges it.
+4. #46 was rebuilt on m7-hardening and its base was retargeted to m7-hardening. It depends on #33 and merges after it.
+
+Several PRs add rows to `AI_ATTRIBUTION.md`, so a conflict there is likely; resolve it by keeping every row. Hosted CI was green (`SUCCESS`) for each head below at the last check; the `/workspace/midbook-final-logs/results2.tsv` run table lists the same heads.
 
 | PR | What it does | Head | CI | Closes |
 | --- | --- | --- | --- | --- |
-| #44 | This handover doc and the README link to it | `08c3c62` | pass | |
-| #45 | Deploy files: systemd units for the API and the bot, nginx site, `deploy/midbook.env.example`, a test that the env template lists every name `server/` reads, copy-paste steps in `docs/DEPLOY.md`. Not run against a real nginx or systemd | `c06ebd2` | pass | part of #35 |
-| #46 | Intent card shows the size at the live testnet price (new read-only `GET /api/execute-preview`), labelled, with a labelled demo-price fallback. Execution, caps and signing untouched | `719ae07` | pass | part of #40 |
-| #47 | Landing sections: what it is, the loop, safety caps, audit trail | `e9f5349` | pass | #42 |
-| #48 | Corrects stale status lines in PLAN, DEMO_SCRIPT and README | `9d38966` | pass | #36 |
+| #44 | This handover doc and the README link to it | `7c49fff` | pass | |
+| #48 | Corrects stale status lines in PLAN, DEMO_SCRIPT and README | `9007d69` | pass | #36 |
+| #47 | Landing sections: what it is, the loop, safety caps, audit trail | `9d004ff` | pass | #42 |
+| #33 | M7 hardening: server-held single-use approval token for `approved`, origin allowlist and per-IP rate limit on `POST /api/execute`, Execute offered only when the server recorded the approval | `57af878` | not re-run here | part of #41 |
+| #46 | Intent card shows the size at the live testnet price (read-only `GET /api/execute-preview`, labelled, demo-price fallback). The route is guarded by the origin allowlist and its own per-IP rate limit, and caches the market read for 5 s. Execution, caps and signing untouched | `b924594` | pass | part of #40 |
 
-Links: [#44](https://github.com/0xJian21/midbook/pull/44), [#45](https://github.com/0xJian21/midbook/pull/45), [#46](https://github.com/0xJian21/midbook/pull/46), [#47](https://github.com/0xJian21/midbook/pull/47), [#48](https://github.com/0xJian21/midbook/pull/48).
+The PR heads are as recorded on Talos's box; check them on GitHub before merging. #44 to #48 finished `DONE` with no PARTIAL, so there is no resume point inside them: the next step is review and merge.
+
+Links: [#33](https://github.com/0xJian21/midbook/pull/33), [#44](https://github.com/0xJian21/midbook/pull/44), [#46](https://github.com/0xJian21/midbook/pull/46), [#47](https://github.com/0xJian21/midbook/pull/47), [#48](https://github.com/0xJian21/midbook/pull/48).
+
+### Review status
+
+The full reports live on Talos's box, so the gist is copied here.
+
+**#33** (`/workspace/midbook-m7-hardening-logs/interrogate.md`, two Sonnet adversaries, one round, mocked, no network). Findings 1 and 2 were fixed (`57af878`: Execute offered only after the server recorded the approval; `5eb48a0`: no token for an already-rejected intent). Still open, both Low:
+- Finding 3, intent-id squatting: the first drafted poster for a guessable id (`HYPE-<ms>`) gets the single-use token, and the Origin check can be spoofed by a non-browser client. Effect: denial of approval on testnet only, no execution capability.
+- Finding 4, a lost or expired token (10 min TTL) strands the intent, because a duplicate drafted post never re-issues it. Re-issuing would hand the token to the squatter in finding 3.
+- Resume point: prompt #41 below. Smallest fix is random intent-id suffixes plus re-issue only to a caller presenting a per-intent secret; if that grows, document both as accepted testnet-only limits in SPEC and PLAN.
+
+**#46** (`/workspace/mb-final-feedback/interrogate.md`, two Opus adversaries, one round, mocked). Findings 1 (Medium, unknown coins never cached, 2 upstream reads per request) and 2 (Low, case-sensitive cache key) are fixed in `d488c58`: `meta` and `allMids` are cached in one global entry for 5 s and the coin is looked up locally. Still open, all Low:
+- Finding 3: when the live read succeeds but sizes to 0 (tiny notional), the card shows the demo size and says the live price is unavailable. UI only; execute refuses with `size_zero`. Fix: pass `size === 0` through as a testnet result and show "too small to order at the live testnet price".
+- Finding 4: with `MIDBOOK_TRUST_PROXY=1` and no proxy in front, a rotating `X-Forwarded-For` evades the preview limit. Documented contract, shared with explain; no change planned.
+- Finding 5: the "live testnet price" label can be up to 5 s stale. By design, execute re-reads the price. Optional copy change.
+- Survived: no signing, keys or state in the preview; preview and execute sizes agree; no false "live" label on errors; origin allowlist, check order and error echo; the #33 guarantees after the merge. Not tested: Playwright against a running server, a hanging upstream, repeated `X-Forwarded-For` headers.
+- Fresh-clone CI at `b924594`: typecheck, lint, build, 1048 Vitest and 105 Playwright all passed.
 
 Still open in these PRs (from their follow-ups):
-- #45: dry-run the steps on the real box (Node and pnpm paths); one env file feeds both services. Not run: nginx, systemd, https redirect and 429 smoke tests.
 - #46: only item 1 of #40 is done. The bot supervisor and the other #40 items remain.
 - #47: older copy still says "Today Midbook is read-only and holds no keys" (security paragraph and footer) although M7 can execute on testnet. An e2e asserts it; reconcile both.
 - #48: Telegram audit wiring is not live-checked.
+- #45 (merged): dry-run the steps on the real box (Node and pnpm paths); one env file feeds both services. Not run: nginx, systemd, https redirect and 429 smoke tests.
 
-No PR exists yet for #41 (PR #33 hardening), #34 (demo video), #43 (submission audit), #39 (option C note), #37 (prod test flake) or #38 (Vite config warning). Start from their prompts at the end of this file.
+No PR exists yet for #34 (demo video), #43 (submission audit), #39 (option C note), #37 (prod test flake) or #38 (Vite config warning). Start from their prompts at the end of this file. For #41, the PR is #33 itself.
 
 ## What's left, in priority order
 
 Each item links to an issue; the number replaces the placeholder. The ready-to-paste prompts are at the end of this file.
 
-1. Finish and merge PR #33: #41
-2. Deploy prep (files in PR #45), VPS deploy by hand, smoke test: #35
-3. Fixes from the testnet run (preview size is PR #46; dev-only notional field and bot supervisor remain): #40
-4. Landing sections (what it is, the loop, safety caps, audit trail): #42, PR #47 awaiting merge
+1. Finish and merge PR #33 (needs Jian's explicit OK; findings 3 and 4 open), then #46 on top of it: #41
+2. Deploy prep (files merged via #45), VPS deploy by hand, smoke test: #35
+3. Fixes from the testnet run (preview size is PR #46, which merges after #33; dev-only notional field and bot supervisor remain): #40
+4. Landing sections (what it is, the loop, safety caps, audit trail): #42, PR #47 awaiting merge (third in the order)
 5. Demo video script, recording and upload: #34
 6. ETHGlobal submission checklist, due 1:00 AM MYT Dec 7, 2026: #43
 7. Pending features (option C, wallet signing, server-side freeze, Telegram Explain, close action, x402): #39
-8. Stale status text in docs: #36, PR #48 awaiting merge
+8. Stale status text in docs: #36, PR #48 awaiting merge (second in the order)
 9. Flaky tmp dir cleanup in the prod server test: #37
 10. Vite config warning about extensionless imports: #38
 
@@ -126,7 +151,7 @@ One per issue. Each is also in its issue body.
 
 ```text
 You are in the Midbook repo. Read CLAUDE.md, docs/SPEC.md (security model) and docs/PLAN.md M7 first.
-Check out branch m7-hardening (PR #33, head 57af878). Do not push, do not touch main, no trailers, merge commits only.
+Check out branch m7-hardening (PR #33, head 57af878; merging it needs Jian's explicit OK). Do not push, do not touch main, no trailers, merge commits only.
 Task: address interrogate findings 3 (intent-id squatting) and 4 (lost or expired approval token strands the intent) from the report if it is available, otherwise from this description: the first poster of a drafted event for a guessable id gets the single-use approval token, and a duplicate drafted post never re-issues it.
 Prefer the smallest fix: make intent ids unguessable (random suffix) and re-issue the token for a duplicate drafted post only when the caller presents the same per-intent secret the first drafted post returned. If that grows past a small diff, instead document both as accepted testnet-only limits in docs/SPEC.md and docs/PLAN.md and stop.
 Add one regression test per finding in server/api/audit-route.test.ts. Mocked fetch, generated keys only, never call Hyperliquid, Hedera or any network, never read or print env values.
