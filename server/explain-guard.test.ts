@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { checkExplainRequest, clientIp, resetExplainGuardForTests } from "./explain-guard"
+import { checkExplainRequest, clientIp, explainGuardSizeForTests, resetExplainGuardForTests } from "./explain-guard"
 
 type Env = Record<string, string | undefined>
 const call = (o: { origin?: string; referer?: string; ip?: string; env?: Env; now?: number }) =>
@@ -101,6 +101,22 @@ describe("rate limit", () => {
     const e = { MIDBOOK_EXPLAIN_RATE_LIMIT: "1" }
     expect(call({ origin, env: e, ip: clientIp(undefined, "::ffff:127.0.0.1") })).toBeNull()
     expect(call({ origin, env: e, ip: clientIp(undefined, "127.0.0.1") })?.status).toBe(429)
+  })
+
+  it("bounds the tracked ips and keeps the per-request sweep cheap under unique-ip floods", () => {
+    const start = performance.now()
+    for (let i = 0; i < 60_000; i++) expect(call({ origin, ip: `10.${i >> 16}.${(i >> 8) & 255}.${i & 255}`, now: 1 })).toBeNull()
+    expect(explainGuardSizeForTests()).toBeLessThanOrEqual(10_000)
+    expect(performance.now() - start).toBeLessThan(3_000)
+  })
+
+  it("drops expired windows from the front without touching live ones", () => {
+    const e = { MIDBOOK_EXPLAIN_RATE_LIMIT: "1" }
+    expect(call({ origin, env: e, ip: "1.1.1.1", now: 0 })).toBeNull()
+    expect(call({ origin, env: e, ip: "2.2.2.2", now: 50_000 })).toBeNull()
+    expect(call({ origin, env: e, ip: "3.3.3.3", now: 61_000 })).toBeNull()
+    expect(explainGuardSizeForTests()).toBe(2)
+    expect(call({ origin, env: e, ip: "2.2.2.2", now: 61_000 })?.status).toBe(429)
   })
 
   it("puts requests without an ip in one limited bucket", () => {
