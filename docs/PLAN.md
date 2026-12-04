@@ -69,6 +69,7 @@ ENS name for agent and user identity in console, Telegram, and MCP metadata.
 ### M11 MCP/x402
 MCP server exposing read and explain tools (and state intent, no execute); x402 payment on one endpoint.
 - Accept: an MCP client lists tools and gets a group summary; unpaid call gets a 402.
+- Status: smallest read-only demo. Stdio MCP (`pnpm mcp`) and `POST /api/mcp` expose `group_summary` and `explain_group` over demo or a public Hyperliquid address (rule-based explain, no LLM key). State intent is omitted (it would write). `GET /api/x402/summary` always returns HTTP 402 with an x402 v2 `PAYMENT-REQUIRED` challenge; `accepts` is empty because Midbook does not settle payments (no wallet, facilitator, payee or key). `pnpm mcp:smoke` is the opt-in live check. MCP serverInfo uses `MIDBOOK_AGENT_ENS` when set (the M10 `agentIdentity` helper is unchanged).
 
 ### M12 Landing + brand
 Real landing at `/`, name/logo, demo video, "keys and quantum" note, README polish.
