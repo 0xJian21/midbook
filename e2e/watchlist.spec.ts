@@ -58,16 +58,16 @@ test("ticking and unticking changes the totals and rows", async ({ page }) => {
   await expect(accountValue(page)).toHaveText(totals.both.accountValue)
   await expect(page.getByTestId("stat-margin-used")).toHaveText(totals.both.margin)
   // Same coin on both addresses merges into one row.
-  await expect(page.getByRole("row", { name: /^ETH -3 / })).toBeVisible()
+  await expect(page.getByTestId("position-ETH")).toContainText("3 ETH")
 
   await page.getByRole("checkbox", { name: `Include ${ONE}` }).uncheck()
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
-  await expect(page.getByRole("row", { name: /^ETH -2 / })).toBeVisible()
+  await expect(page.getByTestId("position-ETH")).toContainText("2 ETH")
 
   await page.getByRole("checkbox", { name: `Include ${ONE}` }).check()
   await page.getByRole("checkbox", { name: `Include ${TWO}` }).uncheck()
   await expect(accountValue(page)).toHaveText(totals.one.accountValue)
-  await expect(page.getByRole("row", { name: /^ETH -1 / })).toBeVisible()
+  await expect(page.getByTestId("position-ETH")).toContainText("1 ETH")
 })
 
 test("a failed address stays listed and the totals show a dash, not a partial sum", async ({ page }) => {

@@ -5,21 +5,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { HedgeGroups } from "@/HedgeGroups"
-import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO, type DataSource } from "@/lib/demo"
-import { dash, signedUsd, size } from "@/lib/format"
-import { aggregatePortfolios, type AggregatedPortfolio } from "@/lib/aggregate"
-import { formatPrice, formatUsd, groupLegs } from "@/lib/hedge"
-import { ADDRESS_RE, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
+import { PortfolioView } from "@/PortfolioView"
+import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
+import { aggregatePortfolios } from "@/lib/aggregate"
+import { aggregateHistories, type History } from "@/lib/history"
+import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
 import {
   addAddress,
   INVALID_ADDRESS,
@@ -30,16 +20,22 @@ import {
   type WatchEntry,
 } from "@/lib/watchlist"
 
-type Result = { portfolio: Portfolio } | { error: string }
+// Portfolio and history load together per address but fail independently: a failed history never hides the
+// positions, and it makes the Net PnL '—' for any selection that includes the address.
+type Result = { portfolio: Portfolio | null; history: History | null; errors: string[] }
 
-const money = (v: string | null) => (v === null ? dash : formatUsd(Number(v)))
-const signedMoney = (v: string) => signedUsd(Number(v))
-const price = (v: string | null) => (v === null ? dash : formatPrice(Number(v)))
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const settle = <T,>(p: Promise<T>) =>
+  p.then(
+    (value) => ({ value, error: null as string | null }),
+    (e: unknown) => ({ value: null as T | null, error: message(e) }),
+  )
 const key = (address: string) => address.toLowerCase()
 
 const without = (r: Record<string, Result>, k: string) => Object.fromEntries(Object.entries(r).filter(([x]) => x !== k))
 
 const DEMO_VIEW = aggregatePortfolios([{ address: "demo", portfolio: DEMO_PORTFOLIO }])
+const DEMO_HISTORY = demoHistory()
 
 function initialWatchlist(paramAddress: string): WatchEntry[] {
   const saved = parseWatchlist(localStorage.getItem(STORAGE_KEY))
@@ -72,11 +68,13 @@ export function Console() {
       const k = key(address)
       if (results[k] || inflight.current.has(k)) continue
       inflight.current.add(k)
-      fetchPortfolio(address, new AbortController().signal)
-        .then(
-          (portfolio): Result => ({ portfolio }),
-          (e: unknown): Result => ({ error: e instanceof Error ? e.message : String(e) }),
-        )
+      const signal = new AbortController().signal
+      Promise.all([settle(fetchPortfolio(address, signal)), settle(fetchHistory(address, signal))])
+        .then(([p, h]): Result => ({
+          portfolio: p.value,
+          history: h.value,
+          errors: [...new Set([p.error, h.error].filter((e) => e !== null))],
+        }))
         .then((r) => {
           inflight.current.delete(k)
           setResults((prev) => ({ ...prev, [k]: r }))
@@ -110,31 +108,27 @@ export function Console() {
     .filter((e) => e.included)
     .map((e) => {
       const r = results[key(e.address)]
-      return { address: e.address, portfolio: r && "portfolio" in r ? r.portfolio : null }
+      return { address: e.address, portfolio: r?.portfolio ?? null, history: r?.history ?? null }
     })
   const view = demo ? DEMO_VIEW : aggregatePortfolios(selected)
+  const history = demo ? DEMO_HISTORY : aggregateHistories(selected.map((s) => s.history))
   const isEmpty = view.positions.length === 0 && view.balances.length === 0
-  const showBadge = view.contributing.length > 0 && !isEmpty
+  const showChip = view.contributing.length > 0 && !isEmpty
   const source: DataSource = demo ? "demo" : "live"
+  const updatedAt = Math.max(view.fetchedAt ?? 0, history?.fetchedAt ?? 0) || null
+  const portfolioView = (
+    <PortfolioView p={view} history={history} source={source} showChip={showChip} updatedAt={updatedAt} />
+  )
 
   return (
-    <div className="flex min-h-svh">
-      <aside className="flex w-56 items-start gap-2 border-r p-4">
+    <div className="dark flex min-h-svh bg-background text-foreground">
+      <aside className="hidden w-56 items-start gap-2 border-r p-4 md:flex">
         <PanelLeft aria-hidden="true" className="mt-1 size-4" />
         <span>Sidebar</span>
       </aside>
-      <main className="flex-1 space-y-6 p-6">
+      <main className="min-w-0 flex-1 space-y-6 p-4 md:p-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-medium">Portfolio</h1>
-          {showBadge && (
-            <Badge
-              variant={source === "demo" ? "secondary" : "default"}
-              className={source === "demo" ? "bg-amber-100 text-amber-900" : "bg-green-600 text-white"}
-              data-testid="data-source-badge"
-            >
-              {DATA_SOURCE_LABEL[source]}
-            </Badge>
-          )}
         </div>
         <form onSubmit={submit} className="flex max-w-xl gap-2">
           <Input
@@ -151,7 +145,7 @@ export function Console() {
         </form>
         {error && <ErrorAlert message={error} />}
         {demo ? (
-          <PortfolioView p={DEMO_VIEW} source="demo" />
+          portfolioView
         ) : watchlist.length === 0 ? (
           <div className="space-y-2">
             <p className="text-muted-foreground">Paste a Hyperliquid address to see your PnL.</p>
@@ -185,9 +179,9 @@ export function Console() {
                         <X aria-hidden="true" />
                       </Button>
                     </div>
-                    {r && "error" in r && (
+                    {r && r.errors.length > 0 && (
                       <p role="alert" className="text-sm text-destructive">
-                        {e.address.slice(0, 6)}…{e.address.slice(-4)}: {r.error}{" "}
+                        {e.address.slice(0, 6)}…{e.address.slice(-4)}: {r.errors.join("; ")}{" "}
                         <button type="button" className="underline" onClick={() => retry(e.address)}>
                           Retry
                         </button>
@@ -200,7 +194,7 @@ export function Console() {
             {selected.length === 0 ? (
               <p className="text-muted-foreground">Tick an address to include it in the portfolio.</p>
             ) : (
-              <PortfolioView p={view} source="live" />
+              portfolioView
             )}
           </>
         )}
@@ -215,110 +209,5 @@ function ErrorAlert({ message }: { message: string }) {
       <AlertTitle>Error</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
-  )
-}
-
-function PortfolioView({ p, source }: { p: AggregatedPortfolio; source: DataSource }) {
-  const lastUpdated = p.fetchedAt === null ? dash : new Date(p.fetchedAt).toLocaleTimeString("en-GB")
-  const account =
-    p.accountValue !== null && p.totalMarginUsed !== null
-      ? { accountValue: p.accountValue, totalMarginUsed: p.totalMarginUsed }
-      : null
-  const isEmpty = p.positions.length === 0 && p.balances.length === 0
-  if (p.complete && isEmpty) return <p>No perp positions or spot balances for the selected addresses.</p>
-  return (
-    <div className="space-y-8">
-      <dl className="flex flex-wrap gap-10">
-        <Stat label="Account value" value={money(p.accountValue)} />
-        <Stat label="Margin used" value={money(p.totalMarginUsed)} />
-        <Stat label="Withdrawable" value={money(p.withdrawable)} />
-      </dl>
-      {!p.complete && (
-        <p className="text-sm text-muted-foreground" data-testid="partial-note">
-          Totals show {dash} until every ticked address has loaded ({p.contributing.length} of{" "}
-          {p.contributing.length + p.missing.length} loaded).
-        </p>
-      )}
-      <p className="text-sm text-muted-foreground">
-        Last updated <span data-testid="last-updated">{lastUpdated}</span>
-      </p>
-
-      {account && p.complete && (
-        <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} account={account} source={source} />
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-medium">Perp positions</h2>
-        {p.positions.length === 0 ? (
-          <p className="text-muted-foreground">No perp positions.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Coin</TableHead>
-                <TableHead className="text-right">Size</TableHead>
-                <TableHead className="text-right">Entry</TableHead>
-                <TableHead className="text-right">Position value</TableHead>
-                <TableHead className="text-right">Unrealized PnL</TableHead>
-                <TableHead className="text-right">Leverage</TableHead>
-                <TableHead className="text-right">Liq. price</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.positions.map((x) => (
-                <TableRow key={x.coin}>
-                  <TableCell>{x.coin}</TableCell>
-                  <TableCell className="text-right">{size(Number(x.szi))}</TableCell>
-                  <TableCell className="text-right">{price(x.entryPx)}</TableCell>
-                  <TableCell className="text-right">{money(x.positionValue)}</TableCell>
-                  <TableCell className="text-right">{signedMoney(x.unrealizedPnl)}</TableCell>
-                  <TableCell className="text-right">
-                    {x.leverage ? `${x.leverage.value}x ${x.leverage.type}` : dash}
-                  </TableCell>
-                  <TableCell className="text-right">{price(x.liquidationPx)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-medium">Spot balances</h2>
-        {p.balances.length === 0 ? (
-          <p className="text-muted-foreground">No spot balances.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Coin</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Hold</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.balances.map((b) => (
-                <TableRow key={b.coin}>
-                  <TableCell>{b.coin}</TableCell>
-                  <TableCell className="text-right">{size(Number(b.total))}</TableCell>
-                  <TableCell className="text-right">{size(Number(b.hold))}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
-    </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-2xl font-medium" data-testid={`stat-${label.toLowerCase().replace(/ /g, "-")}`}>
-        {value}
-      </dd>
-    </div>
   )
 }

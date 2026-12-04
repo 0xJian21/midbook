@@ -85,6 +85,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/demo.ts, src/lib/history.ts, src/lib/history.test.ts | Claude Code | M1c: invented deterministic 90-day demo history (labelled Demo data); chartData converts series to $ or APR. |
 | e2e/fixtures/mock-info.ts | Claude Code | M1c: userFunding, userFills and spotMeta default to empty responses; a "fail" value fails one type. |
 | src/index.css, src/Unavailable.tsx, src/lib/format.ts | Claude Code | M1c: Snapshot colour and figure-font tokens, and the self-explaining dash for unavailable figures. |
+| src/Snapshot.tsx, src/Positions.tsx, src/PortfolioView.tsx, src/Console.tsx, e2e/portfolio.spec.ts, e2e/watchlist.spec.ts, e2e/hedge.spec.ts | Claude Code | M1c: Snapshot card (net PnL, chart, toggles), Positions rows replacing the perp/spot tables, history loaded per address, dark console, sidebar hidden below md. Existing specs read the same values through the new rows. |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
 

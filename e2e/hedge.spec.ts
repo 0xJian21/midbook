@@ -65,7 +65,9 @@ test("tiny prices keep significant digits", async ({ page }) => {
   // spot 12.30 vs perp 6.15; (0.0000184 - 0.0000123) / 0.0000123
   await expect(page.getByTestId("drift-MEME")).toHaveText("+50.00%")
   await expect(page.getByTestId("liq-distance-MEME")).toHaveText("+49.59%")
-  await expect(page.getByRole("row", { name: /^MEME -500,000/ })).toContainText("$0.00001000")
+  await page.getByTestId("position-toggle-MEME").click()
+  await expect(page.getByTestId("position-detail-MEME")).toContainText("-500,000")
+  await expect(page.getByTestId("position-detail-MEME")).toContainText("$0.00001000")
 })
 
 test("spot-only coin shows as an ungrouped leg", async ({ page }) => {

@@ -1,0 +1,81 @@
+import { useState } from "react"
+import { HedgeGroups } from "@/HedgeGroups"
+import { Positions } from "@/Positions"
+import { Snapshot } from "@/Snapshot"
+import type { AggregatedPortfolio } from "@/lib/aggregate"
+import type { DataSource } from "@/lib/demo"
+import { dash } from "@/lib/format"
+import { formatUsd, groupLegs } from "@/lib/hedge"
+import type { ChartKind, History, Range, Unit } from "@/lib/history"
+
+const money = (v: string | null) => (v === null ? dash : formatUsd(Number(v)))
+
+function Stat({ label, id, value, big = false }: { label: string; id: string; value: string; big?: boolean }) {
+  return (
+    <div>
+      <dt className="text-[11px] tracking-wider text-snapshot-label uppercase">{label}</dt>
+      <dd className={`font-figure ${big ? "text-3xl" : "text-lg"} font-medium text-snapshot-text`} data-testid={`stat-${id}`}>
+        {value}
+      </dd>
+    </div>
+  )
+}
+
+export function PortfolioView({
+  p,
+  history,
+  source,
+  showChip,
+  updatedAt,
+}: {
+  p: AggregatedPortfolio
+  history: History | null
+  source: DataSource
+  showChip: boolean
+  updatedAt: number | null
+}) {
+  const [range, setRange] = useState<Range>("30D")
+  const [chart, setChart] = useState<ChartKind>("cumulative")
+  const [unit, setUnit] = useState<Unit>("usd")
+  const account =
+    p.accountValue !== null && p.totalMarginUsed !== null
+      ? { accountValue: p.accountValue, totalMarginUsed: p.totalMarginUsed }
+      : null
+  const isEmpty = p.positions.length === 0 && p.balances.length === 0
+  if (p.complete && isEmpty) return <p>No perp positions or spot balances for the selected addresses.</p>
+  return (
+    <div className="space-y-6">
+      <Snapshot
+        view={p}
+        history={history}
+        source={source}
+        showChip={showChip}
+        updatedAt={updatedAt}
+        range={range}
+        onRange={setRange}
+        chart={chart}
+        onChart={setChart}
+        unit={unit}
+        onUnit={setUnit}
+        stats={
+          <dl className="space-y-4">
+            <Stat label="Overall value" id="account-value" value={money(p.accountValue)} big />
+            <div className="flex gap-8">
+              <Stat label="Margin used" id="margin-used" value={money(p.totalMarginUsed)} />
+              <Stat label="Withdrawable" id="withdrawable" value={money(p.withdrawable)} />
+            </div>
+          </dl>
+        }
+      />
+      {!p.complete && (
+        <p className="text-sm text-muted-foreground" data-testid="partial-note">
+          Totals show {dash} until every ticked address has loaded ({p.contributing.length} of {p.contributing.length + p.missing.length} loaded).
+        </p>
+      )}
+      <Positions view={p} history={history} range={range} />
+      {account && p.complete && (
+        <HedgeGroups groups={groupLegs(p.positions, p.balances, p.markets)} account={account} source={source} />
+      )}
+    </div>
+  )
+}
