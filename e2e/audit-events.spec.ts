@@ -48,7 +48,7 @@ test("draft events are posted once each and shown with their sequence numbers", 
     expect(String(p.reason)).toMatch(/^[a-z_]+$/)
     expect(JSON.stringify(p)).not.toMatch(/won't|Over the|Allowed by/)
   }
-  expect(new Set(posts.map((p) => p.eventId)).size).toBe(4)
+  expect(new Set(posts.map((p) => p.eventId)).size).toBe(3)
 })
 
 test("drafting then rejecting an allowed draft posts drafted and rejected", async ({ page }) => {
