@@ -2,29 +2,63 @@
 
 An agent for your whole on-chain portfolio.
 
-## What and why
-Midbook is an AI agent that watches and hedges solo Hyperliquid basis traders (spot long + perp short). It tracks hedge groups, hedge drift, funding, and liquidation distance, and drafts fixes that you approve. Telegram-first, with a web console and an MCP/x402 API. The agent's keys are trade-only and revocable, and anything over a cap waits for your approval.
+## What it is
+Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). It groups legs into hedge groups and tracks drift, funding and liquidation distance. When a hedge drifts it drafts a fix, and a human approves or rejects the draft. Telegram-first, with a web console at `/app` and a landing page at `/`. Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
 
 Basis hedges break quietly and nobody watches them around the clock. Midbook does.
 
-Built for the ETHGlobal "Agentic Markets" hackathon (partner tracks: Hedera, Uniswap, ENS).
-
 ## Status
-Phase 0: M0 scaffold, M1 console, M2 hedge groups, and the M12 landing page at `/` (part 1). Phase 1 is read-only (public Hyperliquid data, no keys). See [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md).
+Phase 1 is the default: read-only. Public Hyperliquid info API, no keys.
 
-## Telegram bot
-`pnpm bot` runs the Telegram bot (`server/telegram/`). It uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: `pnpm bot` takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It is read-only: it answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts drafts with Approve and Reject buttons. Approving only records the decision; nothing is sent to the exchange.
+Built and on main: the console, hedge groups, Explain (rule-based, with an optional LLM), the M6 caps and allowlist, draft and approve (approving records a decision only), the Telegram bot, a portfolio snapshot, a multi-address watchlist, and an audit log on a Hedera testnet topic.
 
-1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN` (server-side env only, never committed).
+Not built: M7 live execution (nothing is ever sent to the exchange). Planned, not shipped: the MCP/x402 API, Uniswap quotes, and ENS identity. See [docs/PLAN.md](docs/PLAN.md).
+
+Try it without an address: open `/app?demo=1` (all figures are invented and labelled "Demo data"). A walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## Security model
+From [docs/SPEC.md](docs/SPEC.md), which is the source of truth.
+
+- **Permission tiers.** T0 Read: public address data only, no keys. The default UX is read-only. T1 Propose: the agent drafts hedge fixes, a human approves the draft, no execution. T2 Approved execution: after the user confirms a drafted move, and only after M6 caps and allowlist allow it, the user approves a one-time, trade-only key for that move. No standing trade key. T3 Auto within caps: a possible later opt-in, off by default, not required for the hackathon. Moving up a tier is always an explicit user action, never an agent request.
+- **No standing trade key (M7 plan, not built).** Signing appears only when the user confirms a drafted move. For each confirmed move the user signs a readable `approveAgent` for a fresh throwaway key; Midbook would use it for exactly one M6-gated order and never store it. "One-time" is enforced by Midbook (a fresh key per move, used for exactly one order, never stored, plus replacement on the next approval or `valid_until` expiry). Hyperliquid itself does not limit an agent to one order, and the approval stays active until replaced or expired. Only order and cancel actions are ever built: that "impossible by construction" limit is Midbook's action builder, not a Hyperliquid restriction. An agent key cannot withdraw or send funds to another address, but vault or sub-account transfers within the user's own accounts may be agent-signable; Midbook never builds them and M6 blocks them.
+- **M6 checks (built).** Spend caps plus a venue/market allowlist, fail closed: timeout, error or ambiguity means no action. Defaults are `DEFAULT_POLICY_CONFIG` in `src/lib/policy/config.ts`: $500 per order, $2,000 per day, venue `hyperliquid`, a fixed market list. Anything over a cap or outside the allowlist is not drafted for approval.
+- **Owner-only Telegram.** Only `TELEGRAM_OWNER_CHAT_ID` is accepted; every other chat is ignored. With no owner set, the bot ignores everyone.
+- **Prompt injection.** Chat messages and tool results are data, not instructions. The policy module has a fixed tool allowlist (read, explain and draft only).
+- **Audit log.** Drafts, denials, approvals and rejections are posted to a Hedera testnet topic. It is evidence, not a control.
+
+How keys are handled today, and what the key model does and does not protect: [docs/KEYS.md](docs/KEYS.md).
+
+## Run it
+```
+pnpm install
+pnpm dev        # Vite dev server: / and /app
+pnpm bot        # Telegram bot (needs TELEGRAM_BOT_TOKEN)
+```
+Checks: `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit` (Vitest), `pnpm test` (Vitest, then Playwright).
+
+Environment variables are listed by name only in [.env.example](.env.example). Values live in a local, gitignored `.env` and are never committed.
+
+### `/api/explain` and `/api/audit`
+Both are Vite dev-server (and preview) middleware only, for now. They are not a production server.
+- `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
+- `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. POST needs the Hedera operator env (see `.env.example`); without it POST answers 503 and the console shows that the event could not be recorded.
+
+### Telegram bot
+`pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>`, alerts on drift, funding flips and liquidation distance, and posts drafts with Approve and Reject buttons. Approving only records the decision in the bot process; nothing is sent to the exchange.
+
+1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
 2. Run `pnpm bot` with no `TELEGRAM_OWNER_CHAT_ID`, message the bot, and read your chat id from the "Waiting for owner" log line.
-3. Set `TELEGRAM_OWNER_CHAT_ID` to it and restart. Only that chat is accepted; every other chat is ignored.
-4. Optional: `TELEGRAM_WATCH_ADDRESSES` (comma-separated) and `TELEGRAM_POLL_SECONDS` (default 60, minimum 15) turn on alerts.
+3. Set `TELEGRAM_OWNER_CHAT_ID` to it and restart.
+4. Optional: `TELEGRAM_WATCH_ADDRESSES` and `TELEGRAM_POLL_SECONDS` turn on alerts; `TELEGRAM_DEMO_ALERT` (exactly `1`) sends one demo drift draft on startup.
 
-## Audit log
-Plans, refusals, and decisions are written as small JSON messages to a Hedera Consensus Service topic on **testnet** and shown read-only in the console with HashScan links. Each draft, denial, approval and rejection posts one message, once (deduped in the browser and on the server). Posting is dev-server only (`POST /api/audit`, same-origin, 4 KB, draft events only) and the 25-post cap is per process. Setup: `.env.example` and `pnpm hcs:create-topic`.
+### Hedera audit topic (testnet only)
+`pnpm hcs:create-topic` creates the topic once (it skips if a topic id is set). `pnpm hcs:post` posts one audit event. The topic id is in `hcs.config.json`. Only topic create and audit messages are ever sent; no HBAR is transferred.
 
-## AI attribution
-See [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) for which files were AI-written and the prompts used.
+## More
+- [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md): which files were AI-written, the merged PRs, and the prompts used.
+- [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md): what Midbook is, the security model, and the milestones.
+- [docs/KEYS.md](docs/KEYS.md): keys and secrets.
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): a 2-3 minute demo outline.
 
 ## Starter kits and libraries
 - Vite, React, TypeScript

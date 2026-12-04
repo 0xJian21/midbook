@@ -169,6 +169,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | docs/PLAN.md | Grok Bot (by hand, mechanical) | Merge of origin/main (#14) into m8-draft-events: kept main's checked explain-guard checklist line and this branch's dev-server-only APIs checklist line. |
 | src/Console.tsx | Grok Bot (by hand, small) | Merge of m8-draft-events into m1b-watchlist: kept this branch's `account && p.complete` guard and aggregated account, and used #15's default `onDraftEvent` (posts the event to /api/audit) for HedgeGroups. |
 
+| README.md | Claude Code | M12 docs: rewritten to cover status (Phase 1 read-only default, M7 not built, MCP/x402, Uniswap and ENS planned), the security model in SPEC's wording, how to run, and the dev-server-only `/api/explain` and `/api/audit`. |
 | docs/prompts/m12-docs.md | Claude Code | M12 docs prompt, verbatim (README, keys note, demo script, attribution completeness). |
 
 Authors: human, Claude Code, Cursor agent, Cursor cloud agent. Add a row in the same commit as each new file.
