@@ -198,6 +198,7 @@ Midbook is built from scratch during the ETHGlobal "Agentic Markets" window. Thi
 | src/lib/ens.ts, src/lib/ens.test.ts, e2e/ens.spec.ts | Claude Code | M10 client fetch for /api/ens (null on any miss, https avatars only), unit tests, and Playwright spec with a mocked /api/ens. |
 | src/Console.tsx | Claude Code | M10: watchlist rows show the ENS name and a small avatar (short address fallback, full address in title); agent ENS in the header when set. |
 | server/telegram/bot.ts, server/telegram/status.ts, server/telegram/run.ts, server/telegram/bot.test.ts, server/telegram/status.test.ts, server/telegram/guards.test.ts | Claude Code | M10: /status shows the verified ENS name (full address kept when none), /start names the agent's ENS when set; injected resolvers, run.ts wires the read-only ENS resolve; guard allows run.ts only. |
+| README.md, docs/PLAN.md, .env.example, package.json, pnpm-lock.yaml | Claude Code | M10 docs: ENS identity paragraph and status line, `MIDBOOK_AGENT_ENS` name in `.env.example`, `ens:smoke` script, `@noble/hashes` (keccak for namehash; read-only, no keys). |
 | scripts/quote-smoke.ts | Claude Code | Opt-in live smoke: one QuoterV2 call, 1 WETH to USDC. Not run by tests. |
 | src/lib/quote.ts, src/lib/quote.test.ts, e2e/quote.spec.ts | Claude Code | M9 client fetch/mapping for the quote, unit tests, and Playwright spec with a mocked /api/quote. |
 | src/DraftCard.tsx, docs/screenshots/m4-*.png | Claude Code | M9: small labelled quote block on the intent card; M4 card shots refreshed because the card copy changed. |
