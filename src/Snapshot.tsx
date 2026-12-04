@@ -172,6 +172,7 @@ export function Snapshot({
   unit: unitState,
   onUnit,
   stats,
+  loading,
 }: {
   view: AggregatedPortfolio
   history: History | null
@@ -185,6 +186,8 @@ export function Snapshot({
   unit: Unit
   onUnit: (u: Unit) => void
   stats: ReactNode
+  // History for the selected range is being fetched: say so instead of showing the failed copy.
+  loading: boolean
 }) {
   const mobile = !useDesktop()
   const capital = capitalOf(view.accountValue)
@@ -202,7 +205,7 @@ export function Snapshot({
     return a === null ? dash : snapPct(a)
   }
   const part = (id: string, what: string, usd: number | null) =>
-    usd === null ? <Unavailable what={what} tip={HISTORY_TIP} testId={`snapshot-${id}`} /> : <span data-testid={`snapshot-${id}`}>{conv(usd)}</span>
+    usd === null && loading ? <span data-testid={`snapshot-${id}`}>{dash}</span> : usd === null ? <Unavailable what={what} tip={HISTORY_TIP} testId={`snapshot-${id}`} /> : <span data-testid={`snapshot-${id}`}>{conv(usd)}</span>
 
   const points = days && chart === "daily" && weekly ? groupWeekly(days) : days
   const data = points ? chartData(points, chart, unit, capital) : null
@@ -236,7 +239,13 @@ export function Snapshot({
           </div>
           <div>
             <div data-testid="snapshot-net" className="font-figure text-[40px] leading-tight font-medium text-snapshot-text">
-              {net === null ? <Unavailable what="Net PnL" tip={HISTORY_TIP} /> : conv(net)}
+              {net !== null ? (
+                conv(net)
+              ) : loading ? (
+                <span data-testid="snapshot-loading">Loading…</span>
+              ) : (
+                <Unavailable what="Net PnL" tip={HISTORY_TIP} />
+              )}
             </div>
             <div data-testid="snapshot-net-label" className="text-[11px] tracking-wider text-snapshot-label">
               {netLabel()}
@@ -299,6 +308,10 @@ export function Snapshot({
           <div data-testid="snapshot-chart">
             {data ? (
               <Chart kind={chart} data={data} unit={unit} weekly={barWeekly} mobile={mobile} />
+            ) : loading ? (
+              <p className="text-sm text-snapshot-label" data-testid="snapshot-chart-loading">
+                Loading…
+              </p>
             ) : (
               <p className="text-sm text-snapshot-label" data-testid="snapshot-chart-unavailable">
                 Chart unavailable: {HISTORY_TIP}

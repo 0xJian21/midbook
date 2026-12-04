@@ -169,8 +169,20 @@ export function Console() {
   const showChip = view.contributing.length > 0 && !isEmpty
   const source: DataSource = demo ? "demo" : "live"
   const updatedAt = Math.max(view.fetchedAt ?? 0, history?.fetchedAt ?? 0) || null
+  // Loading until a fetch has failed: the history effect starts one for any ticked address the cache does not
+  // cover, so "no history and no failure for this range" is always a load in flight, never a skipped click.
+  const loading = !demo && history === null && selected.every((s) => s.history !== null || histories[key(s.address)]?.failed !== range)
   const portfolioView = (
-    <PortfolioView p={view} history={history} range={range} onRange={setRange} source={source} showChip={showChip} updatedAt={updatedAt} />
+    <PortfolioView
+      p={view}
+      history={history}
+      range={range}
+      onRange={setRange}
+      source={source}
+      showChip={showChip}
+      updatedAt={updatedAt}
+      loading={loading}
+    />
   )
 
   return (

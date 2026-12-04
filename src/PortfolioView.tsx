@@ -30,6 +30,7 @@ export function PortfolioView({
   source,
   showChip,
   updatedAt,
+  loading,
 }: {
   p: AggregatedPortfolio
   history: History | null
@@ -38,6 +39,7 @@ export function PortfolioView({
   source: DataSource
   showChip: boolean
   updatedAt: number | null
+  loading: boolean
 }) {
   const [chart, setChart] = useState<ChartKind>("cumulative")
   const [unit, setUnit] = useState<Unit>("usd")
@@ -63,6 +65,7 @@ export function PortfolioView({
         onChart={setChart}
         unit={unit}
         onUnit={setUnit}
+        loading={loading}
         stats={
           <dl className="space-y-4">
             <Stat label="Overall value" id="account-value" value={money(p.accountValue)} big />
