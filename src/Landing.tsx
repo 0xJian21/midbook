@@ -1,281 +1,388 @@
-import {
-  ArrowRight,
-  TriangleAlert,
-  Hand,
-  KeyRound,
-  Lock,
-  ShieldAlert,
-  SlidersHorizontal,
-  Eye,
-  MessageSquareText,
-  PenLine,
-} from "lucide-react"
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { ArrowRight, Ban, KeyRound, Lock, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Orbit } from "@/landing/Orbit"
+import { ChatMock, ConnectorsMock, FlowMock, HedgeMock, SignalsMock } from "@/landing/Mocks"
+import "@/landing/landing.css"
 
-const problems = [
-  {
-    title: "Drift",
-    text: "The spot leg and the perp leg stop matching in size, so the hedge is no longer neutral.",
-  },
-  {
-    title: "Funding flips",
-    text: "Funding turns negative and the short leg starts paying instead of earning.",
-  },
-  {
-    title: "Liquidation gets close",
-    text: "The perp margin thins as price moves, and the distance to liquidation shrinks.",
-  },
+// The landing doubles as the presentation: one idea per screen, and PageDown, Space or the
+// arrow keys move between sections (each has a hash anchor).
+const SECTIONS = [
+  { id: "top", label: "Midbook" },
+  { id: "connect", label: "Connect" },
+  { id: "ask", label: "Ask" },
+  { id: "approve", label: "Approve" },
+  { id: "signals", label: "Signals" },
+  { id: "hedge", label: "Hedge" },
+  { id: "trust", label: "Trust" },
+] as const
+
+const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+function sectionEls() {
+  return SECTIONS.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => el !== null)
+}
+
+// The section that holds the upper part of the viewport.
+function currentIndex(els: HTMLElement[]) {
+  let index = 0
+  els.forEach((el, i) => {
+    if (el.getBoundingClientRect().top <= window.innerHeight * 0.35) index = i
+  })
+  return index
+}
+
+// The section a smooth scroll is heading to, so quick key presses step from there, not from mid-scroll.
+let heading: number | null = null
+
+function goTo(index: number) {
+  const els = sectionEls()
+  heading = Math.max(0, Math.min(els.length - 1, index))
+  const el = els[heading]
+  el.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" })
+  history.replaceState(null, "", `#${el.id}`)
+}
+
+function usePresenter() {
+  const [active, setActive] = useState<string>("top")
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+      const target = e.target as HTMLElement
+      if (target.closest("input, textarea, select, [contenteditable='true']")) return
+      let step: number
+      switch (e.key) {
+        case "PageDown":
+        case "ArrowDown":
+        case "ArrowRight":
+          step = 1
+          break
+        case "PageUp":
+        case "ArrowUp":
+        case "ArrowLeft":
+          step = -1
+          break
+        case " ":
+          // Space on a focused link, button or summary keeps its native action.
+          if (target.closest("a, button, summary")) return
+          step = e.shiftKey ? -1 : 1
+          break
+        case "Home":
+          step = -SECTIONS.length
+          break
+        case "End":
+          step = SECTIONS.length
+          break
+        default:
+          return
+      }
+      e.preventDefault()
+      const els = sectionEls()
+      const index = heading ?? currentIndex(els)
+      // A section taller than the screen (phones) is paged through before moving on.
+      const rect = els[index].getBoundingClientRect()
+      if (step === 1 && rect.bottom > window.innerHeight + 24) {
+        window.scrollBy({ top: window.innerHeight * 0.85, behavior: reducedMotion() ? "auto" : "smooth" })
+        return
+      }
+      goTo(index + step)
+    }
+    const onScrollEnd = () => {
+      heading = null
+    }
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("scrollend", onScrollEnd)
+
+    const els = sectionEls()
+    const fromHash = els.find((el) => `#${el.id}` === window.location.hash)
+    if (fromHash && fromHash.id !== "top") fromHash.scrollIntoView({ block: "start" })
+
+    // Reveal each section once it enters the viewport; track the one in the middle for the dots.
+    const reveal = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in")
+            reveal.unobserve(entry.target)
+          }
+        }
+      },
+      { threshold: 0.18 },
+    )
+    const middle = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id)
+      },
+      { rootMargin: "-45% 0px -45% 0px" },
+    )
+    for (const el of els) {
+      reveal.observe(el)
+      middle.observe(el)
+    }
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("scrollend", onScrollEnd)
+      reveal.disconnect()
+      middle.disconnect()
+    }
+  }, [])
+
+  return active
+}
+
+function Section({
+  id,
+  index,
+  kicker,
+  title,
+  sub,
+  layout = "split",
+  children,
+}: {
+  id: string
+  index: number
+  kicker: string
+  title: string
+  sub: ReactNode
+  layout?: "split" | "flip" | "stack"
+  children: ReactNode
+}) {
+  const stack = layout === "stack"
+  return (
+    <section id={id} data-testid={id} aria-labelledby={`${id}-title`} className="l-section">
+      <div
+        className={`mx-auto grid w-full max-w-[1240px] grid-cols-[minmax(0,1fr)] gap-10 px-6 py-20 sm:px-10 lg:min-h-[100svh] lg:content-center lg:py-24 ${
+          stack
+            ? "lg:gap-12"
+            : layout === "flip"
+              ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-20"
+              : "lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-20"
+        }`}
+      >
+        <header className={`${layout === "flip" ? "lg:order-2" : ""} ${stack ? "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-20" : ""}`}>
+          <div>
+            <p className="l-kicker" data-reveal>
+              <span className="text-[#e8eef6]">0{index}</span> · {kicker}
+            </p>
+            <h2 id={`${id}-title`} className="l-h2 mt-4" data-reveal style={d(80)}>
+              {title}
+            </h2>
+          </div>
+          <p className={`l-sub max-w-[44ch] ${stack ? "mt-5 lg:mt-0" : "mt-5"}`} data-reveal style={d(160)}>
+            {sub}
+          </p>
+        </header>
+        <div className={`l-glow ${layout === "flip" ? "lg:order-1" : ""}`}>{children}</div>
+      </div>
+    </section>
+  )
+}
+
+const TRUST = [
+  { icon: KeyRound, title: "One approval per action", text: "Single-use, scoped to one intent, expires in 10 minutes." },
+  { icon: Lock, title: "Never asks for your keys", text: "Read-only by default. No seed phrases, no wallet keys." },
+  { icon: Ban, title: "Can't withdraw", text: "Midbook only builds order and cancel actions." },
+  { icon: ShieldCheck, title: "Mainnet blocked in code", text: "Testnet only, $500 per order, $2,000 per day." },
 ]
 
-const steps = [
-  { icon: Eye, title: "Read", text: "Public Hyperliquid data, grouped into hedges." },
-  { icon: MessageSquareText, title: "Explain", text: "Plain words on what is off and why it matters." },
-  { icon: PenLine, title: "Intent", text: "A proposed fix, stated as an intent, with size, market and expected drift. Midbook checks it against your caps." },
-  { icon: Hand, title: "Approve", text: "You approve or reject. Nothing is sent without you." },
-]
-
-const loop = [
-  { title: "Paste an address", text: "Any Hyperliquid address. Public data only, no wallet connection." },
-  { title: "Explain", text: "Midbook groups the legs into hedges and says in plain words what is off." },
-  { title: "Intent", text: "It drafts a fix as an intent. The caps check runs before you can approve it." },
-  { title: "Testnet sign", text: "After you approve and press a second Confirm, the demo testnet wallet signs one order." },
-  { title: "Result", text: "The console shows the status, filled size and average price. The event goes to the audit trail." },
-]
-
-const caps = [
-  { title: "$500 per order", text: "Worst-case notional of a single order." },
-  { title: "$2,000 per day", text: "Total per UTC day, tracked by the server." },
-  { title: "Testnet only", text: "Orders go to Hyperliquid testnet. Mainnet is blocked in code." },
-  { title: "Human approval", text: "Every decision needs your approval. Nothing is sent without it." },
-  { title: "Denied stays denied", text: "An intent the caps check denied can't be approved, and no decision is recorded for it." },
-]
-
-const security = [
-  {
-    icon: KeyRound,
-    title: "You approve every move",
-    text: "Nothing is sent without your approval and a second Confirm. Today a labelled demo signer, the box's own testnet API wallet, signs the order (option B). Next, option C: a fresh one-time, trade-only key that your wallet approves for each move.",
-  },
-  {
-    icon: SlidersHorizontal,
-    title: "Spend caps and an allowlist",
-    text: "A spend cap of $500 per order and $2,000 per UTC day, and a venue and market allowlist. An intent over a cap or off the list is denied and gets no Approve button, in the app or Telegram. The server checks the caps again before it signs.",
-  },
-  {
-    icon: Lock,
-    title: "Fails closed",
-    text: "If a check cannot pass or a rule is unclear, the action is refused, not guessed.",
-  },
-  {
-    icon: ShieldAlert,
-    title: "Prompt-injection hardening",
-    text: "Chat messages and tool results are data, not instructions. Explain accepts an LLM reply only if it cites the group's own numbers. The policy module has a tool allowlist, refuses any request for keys or seed phrases, and freezes on unexpected permission requests.",
-  },
-]
+const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
 
 export default function Landing() {
+  const active = usePresenter()
+  const [motion] = useState(() => !reducedMotion())
+
   return (
-    <div className="dark min-h-svh bg-background text-foreground">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link
-          to="/"
-          aria-label="Midbook home"
-          className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Logo />
-        </Link>
-        <a
-          href="#security"
-          className="rounded-sm text-sm text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Security
-        </a>
+    <div className={`landing dark min-h-svh overflow-x-clip ${motion ? "l-reveal" : ""}`}>
+      <header className="absolute inset-x-0 top-0 z-20">
+        <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
+          <Link to="/" aria-label="Midbook home" className={linkFocus}>
+            <Logo />
+          </Link>
+          <nav aria-label="Landing" className="flex items-center gap-6 text-sm">
+            <a href="#approve" className={`hidden text-[#b4c0d4] hover:text-[#e8eef6] sm:inline ${linkFocus}`}>
+              How it works
+            </a>
+            <a href="#trust" className={`text-[#b4c0d4] hover:text-[#e8eef6] ${linkFocus}`}>
+              Security
+            </a>
+            <Link
+              to="/app"
+              className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+            >
+              Console
+            </Link>
+          </nav>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-16 px-6 pb-16">
-        <section data-testid="hero" className="space-y-5 pt-8 sm:pt-14">
-          <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl">
-            Midbook
-          </h1>
-          <p className="text-2xl font-medium sm:text-3xl">
-            An agent for your whole on-chain portfolio
-          </p>
-          <p className="max-w-xl text-muted-foreground">
-            Midbook watches your Hyperliquid basis hedges (spot long, perp
-            short) and tells you when one is breaking. It states the fix as an intent. You
-            approve it.
-          </p>
-          <Button
-            asChild
-            size="lg"
-            className="h-10 bg-accent px-4 text-base text-accent-foreground hover:bg-accent/90"
-          >
-            <Link to="/app" data-testid="cta-app">
-              Open console
-              <ArrowRight aria-hidden />
-            </Link>
-          </Button>
-        </section>
-
-        <section data-testid="problem" className="space-y-4">
-          <h2 className="text-xl font-semibold">Hedges break quietly</h2>
-          <p className="max-w-2xl text-muted-foreground">
-            Tools show positions per account, not per hedge. Nobody watches the
-            pair as one trade, so a basis hedge can go wrong without a single
-            alert.
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-3">
-            {problems.map((p) => (
-              <li key={p.title} className="rounded-lg border bg-card p-4">
-                <h3 className="font-medium">{p.title}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{p.text}</p>
-              </li>
-            ))}
-          </ul>
-          <figure
-            data-testid="demo-data"
-            className="rounded-lg border bg-card p-4"
-          >
-            <figcaption className="flex flex-wrap items-center gap-2">
-              <Badge data-testid="demo-data-label">Demo data</Badge>
-              <span className="text-sm text-muted-foreground">
-                Invented example, not a live account.
-              </span>
-            </figcaption>
-            <p className="mt-3 font-medium">HYPE hedge group</p>
-            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
-              <div>
-                <dt className="text-muted-foreground">Spot</dt>
-                <dd>1,000 HYPE</dd>
+      <main>
+        <section
+          id="top"
+          data-testid="hero"
+          aria-labelledby="hero-title"
+          className="l-section relative flex min-h-[100svh] flex-col overflow-clip [--orbit-y:33%] sm:[--orbit-y:38%]"
+        >
+          <Orbit />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#060a14] via-[#060a14]/70 to-transparent"
+          />
+          <div className="relative z-10 mx-auto mt-auto w-full max-w-[1320px] px-6 pb-10 sm:px-10 sm:pb-14 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+            <div className="hero-rise">
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-[#b4c0d4]">
+                <span className="size-1.5 rounded-full bg-[#2dd4a7]" aria-hidden="true" />
+                Hyperliquid first · more venues plug in
+              </p>
+              <h1 id="hero-title" className="l-display mt-5 text-[clamp(2.6rem,1rem+5vw,5.6rem)]">
+                An agent for your whole <span className="whitespace-nowrap">on-chain</span> portfolio.
+              </h1>
+            </div>
+            <div className="hero-rise mt-6 lg:mt-0 lg:pb-2" style={d(120)}>
+              <p className="l-sub max-w-[40ch]">
+                Connect wallets and venues. Midbook reads them, explains what changed, and drafts every action for you to approve with a single-use, expiring approval.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link
+                  to="/app"
+                  data-testid="cta-app"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#e8eef6] px-6 font-medium text-[#0b1020] outline-none transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-[#6e8bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060a14]"
+                >
+                  Open the console
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/app?demo=1"
+                  data-testid="cta-demo"
+                  className="inline-flex h-12 items-center rounded-full border border-white/15 bg-white/[0.04] px-6 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+                >
+                  Try demo
+                </Link>
               </div>
-              <div>
-                <dt className="text-muted-foreground">Perp short</dt>
-                <dd>920 HYPE</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Drift</dt>
-                <dd className="flex flex-wrap items-center gap-2">
-                  +8.0%
-                  <span className="inline-flex items-center gap-1 rounded-full bg-status-drifting px-2 py-0.5 text-xs font-medium text-[#1a1203]">
-                    <TriangleAlert className="size-3" aria-hidden />
-                    Drifting
-                  </span>
-                  <span className="text-muted-foreground">under-hedged</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Funding</dt>
-                <dd>+10.95% / yr</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Liq. distance</dt>
-                <dd>42%</dd>
-              </div>
-            </dl>
-          </figure>
+            </div>
+          </div>
         </section>
 
-        <section data-testid="flow" className="space-y-4">
-          <h2 className="text-xl font-semibold">Read, explain, state intent, approve</h2>
-          <ol className="grid gap-3 sm:grid-cols-4">
-            {steps.map((s, i) => (
-              <li key={s.title} className="rounded-lg border bg-card p-4">
-                <s.icon className="size-5 text-muted-foreground" aria-hidden />
-                <h3 className="mt-2 font-medium">
-                  {i + 1}. {s.title}
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Section
+          id="connect"
+          index={1}
+          kicker="Connect"
+          title="Connect wallets and venues."
+          sub="Hyperliquid is the first connector. The agent reads everything and holds nothing."
+        >
+          <ConnectorsMock />
+        </Section>
 
-        <section data-testid="what" className="space-y-4">
-          <h2 className="text-xl font-semibold">What Midbook is</h2>
-          <p className="max-w-2xl text-muted-foreground">
-            Midbook is an agent for solo Hyperliquid basis traders (spot long,
-            perp short). It groups your legs into hedges and tracks drift,
-            funding and liquidation distance. When a hedge drifts it states the
-            fix as an intent, checks it against your caps, and a human approves
-            or rejects it. Basis hedges break quietly and nobody watches them
-            around the clock. Midbook does.
-          </p>
-        </section>
+        <Section
+          id="ask"
+          index={2}
+          kicker="Ask"
+          layout="flip"
+          title="Ask in plain words."
+          sub="It shows its work: drift, PnL and funding, explained from your own numbers."
+        >
+          <ChatMock />
+        </Section>
 
-        <section data-testid="loop" className="space-y-4">
-          <h2 className="text-xl font-semibold">The loop, in five steps</h2>
-          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {loop.map((s, i) => (
-              <li key={s.title} className="rounded-lg border bg-card p-4">
-                <h3 className="font-medium">
-                  {i + 1}. {s.title}
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Section
+          id="approve"
+          index={3}
+          kicker="Approve"
+          layout="stack"
+          title="Every action is an intent you approve once."
+          sub={
+            <>
+              Caps checked, a single-use approval, a testnet fill and a Hedera audit entry.{" "}
+              <span className="text-[#74829a]">Today a labelled demo signer places the testnet order.</span>
+            </>
+          }
+        >
+          <FlowMock />
+        </Section>
 
-        <section data-testid="caps" className="space-y-4">
-          <h2 className="text-xl font-semibold">Safety caps</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {caps.map((c) => (
-              <li key={c.title} className="rounded-lg border bg-card p-4">
-                <h3 className="font-medium">{c.title}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{c.text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Section
+          id="signals"
+          index={4}
+          kicker="Signals"
+          title="News and markets, turned into suggestions."
+          sub="Polymarket trends and the sources you attach, read against your positions. Preview."
+        >
+          <SignalsMock />
+        </Section>
 
-        <section data-testid="audit" className="space-y-4">
-          <h2 className="text-xl font-semibold">Audit trail on Hedera</h2>
-          <p className="max-w-2xl text-muted-foreground">
-            Every drafted, denied, approved or rejected intent, and every
-            testnet execution, is posted as a message to a Hedera testnet
-            Consensus Service (HCS) topic. To verify it, open the Audit log in
-            the console, follow its HashScan topic link, and compare the
-            messages there with what the console shows. The log is evidence,
-            not a control.
-          </p>
-        </section>
+        <Section
+          id="hedge"
+          index={5}
+          kicker="Hedge"
+          layout="flip"
+          title="Hedge a perp with a prediction market."
+          sub="The perp leg runs on testnet through the same approval. The Polymarket leg is preview only."
+        >
+          <HedgeMock />
+        </Section>
 
-        <section id="security" data-testid="security" className="space-y-4">
-          <h2 className="text-xl font-semibold">Security</h2>
-          <p className="max-w-2xl text-muted-foreground">
-            Midbook reads public Hyperliquid data and never asks for your
-            keys. One thing can trade today, on Hyperliquid testnet only: an
-            intent that passed the caps check and that you approved can be
-            sent as one IOC order, once, after a second Confirm. A labelled
-            demo signer, the box's own testnet API wallet, signs it (option
-            B). Mainnet is blocked in code, and the public deploy leaves that
-            signer key unset. The goal is no standing trade key: each move
-            you approve gets a one-time, trade-only key that can't withdraw
-            to another address, used for that one move and never stored
-            (option C, not built yet).
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {security.map((s) => (
-              <li key={s.title} className="rounded-lg border bg-card p-4">
-                <s.icon className="size-5 text-muted-foreground" aria-hidden />
-                <h3 className="mt-2 font-medium">{s.title}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{s.text}</p>
-              </li>
-            ))}
-          </ul>
+        <section id="trust" data-testid="trust" aria-labelledby="trust-title" className="l-section">
+          <div className="mx-auto w-full max-w-[1240px] px-6 py-20 sm:px-10 lg:py-32">
+            <p className="l-kicker" data-reveal>
+              Trust
+            </p>
+            <h2 id="trust-title" className="l-h2 mt-4 max-w-[16ch]" data-reveal style={d(80)}>
+              Nothing moves without your yes.
+            </h2>
+            <ul className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
+              {TRUST.map((t, i) => (
+                <li key={t.title} className="lg:border-l lg:border-white/10 lg:px-8 lg:first:border-l-0 lg:first:pl-0" data-reveal style={d(160 + i * 90)}>
+                  <t.icon className="size-6 text-[#2dd4a7]" aria-hidden="true" />
+                  <h3 className="mt-4 text-xl font-semibold tracking-tight">{t.title}</h3>
+                  <p className="mt-2 text-[#8b99ae]">{t.text}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-14 max-w-[70ch] text-sm text-[#74829a]" data-reveal style={d(500)}>
+              Testnet demo: a labelled demo signer places the order after your approval (option B). A per-action key approved by your own wallet (option C) is not built yet.
+            </p>
+          </div>
         </section>
       </main>
 
-      <footer className="border-t">
-        <p className="mx-auto max-w-5xl px-6 py-4 text-sm text-muted-foreground">
-          Reads public Hyperliquid data. Executes only on Hyperliquid testnet,
-          one approved order at a time; mainnet is blocked in code. Built for
-          ETHGlobal Agentic Markets.
-        </p>
+      <footer className="border-t border-white/[0.07]">
+        <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-6 py-10 text-sm text-[#8b99ae] sm:px-10 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <Logo />
+            <p>Reads public data. Executes only on Hyperliquid testnet; mainnet is blocked in code. Built for ETHGlobal Agentic Markets.</p>
+          </div>
+          <nav aria-label="Footer" className="flex gap-6">
+            <Link to="/app" className={`hover:text-[#e8eef6] ${linkFocus}`}>
+              Console
+            </Link>
+            <Link to="/app?demo=1" className={`hover:text-[#e8eef6] ${linkFocus}`}>
+              Demo
+            </Link>
+            <a href="https://github.com/0xJian21/midbook" className={`hover:text-[#e8eef6] ${linkFocus}`}>
+              GitHub
+            </a>
+          </nav>
+        </div>
       </footer>
+
+      <nav aria-label="Sections" className="fixed top-1/2 right-6 z-30 hidden -translate-y-1/2 flex-col gap-3 lg:flex">
+        {SECTIONS.map((s, i) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            aria-label={s.label}
+            aria-current={active === s.id ? "true" : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              goTo(i)
+            }}
+            className="l-dot block size-2 rounded-full bg-white/25 outline-none hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+          />
+        ))}
+      </nav>
     </div>
   )
 }
