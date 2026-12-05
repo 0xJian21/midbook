@@ -5,7 +5,7 @@ import { mockInfo } from "./fixtures/mock-info"
 test("balances under $1 hide behind a toggle with the count; totals do not change", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockInfo(page, { metaAndAssetCtxs: dustMeta.metaAndAssetCtxs }, { [DUSTY]: dusty })
-  await page.goto(`/app?address=${DUSTY}`)
+  await page.goto(`/app/portfolio?address=${DUSTY}`)
 
   const toggle = page.getByTestId("small-balances-toggle")
   await expect(page.getByTestId("position-USDC")).toContainText("5,000 USDC")

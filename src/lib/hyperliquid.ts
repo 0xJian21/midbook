@@ -102,6 +102,14 @@ export async function fetchPortfolio(
   }
 }
 
+// One coin's current mid from the public allMids endpoint (the Plugins page "Test" for Hyperliquid).
+export async function fetchMid(coin: string, signal: AbortSignal): Promise<number> {
+  const mids = await info<Record<string, string>>({ type: "allMids" }, signal)
+  const mid = Number(mids?.[coin])
+  if (!mids?.[coin] || !Number.isFinite(mid)) throw new Error(`Hyperliquid returned no ${coin} mid`)
+  return mid
+}
+
 type SpotMeta = Parameters<typeof spotBaseNames>[0]
 
 // Funding and fees for the selected range (7D, 30D or All = the last 365 days).

@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
 @import "@fontsource/inter/700.css";
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -109,6 +112,17 @@
   --color-snapshot-leg: #b4c0d4;
   --color-snapshot-leg-dim: #5e6e88;
   --font-figure: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* Brand kit (design/brand-kit/tokens/tokens.css): the console shell and chat. */
+  --font-brand: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-panel: #111b2b;
+  --color-raised: #18253a;
+  --color-subtle: #74829a;
+  --color-mascot-from: #2dd4a7;
+  --color-mascot-to: #6e8bff;
+  --color-status-healthy-bg: #0e2a24;
+  --color-status-drifting-bg: #2e2410;
+  --color-status-breached-bg: #34141b;
+  --animate-bob: mb-bob 1.6s ease-in-out infinite;
   /* Status colours: only on status, always icon + word + fill. */
   --color-status-healthy: #2dd4a7;
   --color-status-drifting: #f5b841;
@@ -132,6 +146,16 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@keyframes mb-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 @layer base {

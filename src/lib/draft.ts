@@ -37,7 +37,7 @@ const round = (x: number, decimals: number) => Number(x.toFixed(decimals))
 
 // The intent id is `<underlying>-<53 random bits>`, not the clock: whoever posts an id's drafted
 // event first gets its approval token, so a guessable id could be claimed first by someone else.
-function intentId(underlying: string): string {
+export function intentId(underlying: string): string {
   const [hi, lo] = crypto.getRandomValues(new Uint32Array(2))
   return `${underlying}-${(hi & 0x1fffff) * 2 ** 32 + lo}`
 }

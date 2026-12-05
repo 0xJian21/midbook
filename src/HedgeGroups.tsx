@@ -19,7 +19,8 @@ import type { DataSource } from "@/lib/demo"
 import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
 import { loadDrafts, saveDrafts } from "@/lib/draftStore"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
-import { buildExplainInput, templateExplanation, type ExplainInput, type Explanation } from "@/lib/explain"
+import { buildExplainInput, templateExplanation } from "@/lib/explain"
+import { requestExplanation } from "@/lib/explainClient"
 import { dash, pct, signedUsd, size } from "@/lib/format"
 import {
   DRIFT_ALERT_PCT,
@@ -45,20 +46,6 @@ const STICKY =
   "sticky left-0 z-10 bg-background [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] max-lg:shadow-[inset_-1px_0_0_var(--border)]"
 
 const orDash = <T,>(v: number | null, f: (v: number) => T) => (v === null ? dash : f(v))
-
-async function requestExplanation(
-  input: ExplainInput,
-  signal: AbortSignal,
-): Promise<Explanation & { model?: string }> {
-  const res = await fetch("/api/explain", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ input }),
-    signal,
-  })
-  if (!res.ok) throw new Error(`Explain service returned HTTP ${res.status}`)
-  return res.json()
-}
 
 type Account = Parameters<typeof buildExplainInput>[1]
 

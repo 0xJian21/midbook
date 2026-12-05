@@ -22,7 +22,7 @@ test.afterAll(() => {
 test("prod server serves the landing page, the SPA fallback and the offline audit API", async ({ page }) => {
   await page.goto(`${base}/`)
   await expect(page.locator("body")).not.toBeEmpty()
-  await page.goto(`${base}/app?demo=1`)
+  await page.goto(`${base}/app/portfolio?demo=1`)
   await expect(page.getByText("Demo data").first()).toBeVisible()
   // The testnet order size ships in the production build too (#40 item 2).
   await expect(page.getByTestId("intent-notional")).toBeVisible()

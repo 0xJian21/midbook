@@ -1,0 +1,14 @@
+/* Midbook brand tokens — DRAFT (pre-kickoff). Values match the console (src/index.css). */
+:root{
+  --mb-bg:#0B0F14; --mb-panel:#111B2B; --mb-raised:#18253A;
+  --mb-text:#E8EEF6; --mb-muted:#8B99AE; --mb-subtle:#74829A;
+  --mb-accent:#6E8BFF; --mb-on-accent:#0B0F14; --mb-info:#56B4E9;
+  --mb-mascot-from:#2DD4A7; --mb-mascot-to:#6E8BFF;
+  /* status only — always icon + word + fill */
+  --mb-healthy:#2DD4A7; --mb-drifting:#F5B841; --mb-breached:#FF5A76;
+  --mb-healthy-bg:#0E2A24; --mb-drifting-bg:#2E2410; --mb-breached-bg:#34141B;
+  /* data (neutral) */
+  --mb-long:#B4C0D4; --mb-short:#5E6E88;
+  --mb-font-sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mb-font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}

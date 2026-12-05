@@ -45,7 +45,7 @@ test.beforeEach(() => {
 
 test("the real intent card shows the Uniswap quote from the production /api/quote", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`${base}/app?demo=1`)
+  await page.goto(`${base}/app/portfolio?demo=1`)
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-quote-text-ETH")).toContainText("Selling 3 ETH spot is about $4,676.17")
   await expect(page.getByTestId("draft-quote-meta-ETH")).toContainText("Uniswap v3 QuoterV2")

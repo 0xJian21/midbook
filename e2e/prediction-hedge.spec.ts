@@ -1,0 +1,172 @@
+import { expect, test, type Page } from "@playwright/test"
+import { mockAuditPosting } from "./fixtures/mock-audit"
+import { mockInfo } from "./fixtures/mock-info"
+
+// Everything external is mocked: /api/polymarket/trending, the Hyperliquid info API (allMids), /api/explain,
+// /api/execute-preview, /api/audit and /api/execute. Nothing reaches Polymarket, Hyperliquid or Hedera.
+const sol = (id: string, question: string, yes: number) => ({
+  id,
+  question,
+  slug: `sol-${id}`,
+  url: `https://polymarket.com/event/sol-${id}`,
+  outcomes: [
+    { name: "Yes", price: yes },
+    { name: "No", price: Number((1 - yes).toFixed(4)) },
+  ],
+  volume24h: 50_000,
+  endDate: "2027-01-01T05:00:00.000Z",
+  underlying: "SOL",
+})
+
+const trending = {
+  ok: true,
+  fetchedAt: 1,
+  markets: [sol("1", "Will Solana reach $120 in December?", 0.2), sol("2", "Will Solana dip to $50 by December 31, 2026?", 0.3)],
+}
+
+async function mockAll(page: Page) {
+  const trendingCalls: string[] = []
+  await page.route("**/api/polymarket/trending**", (route) => {
+    trendingCalls.push(route.request().url())
+    return route.fulfill({ json: trending })
+  })
+  await mockInfo(page, { allMids: { SOL: "100", ETH: "3000", BTC: "90000", HYPE: "50" } })
+  await page.route("**/api/explain", (route) =>
+    route.fulfill({ json: { whatsOff: "SOL drift is +2.91%.", whyItMatters: "x", safeToIgnore: "", source: "template" } }),
+  )
+  await page.route("**/api/execute-preview**", (route) => route.fulfill({ json: { ok: true, mid: 100.5, size: 0.99 } }))
+  await page.route("**/api/quote**", (route) => route.fulfill({ status: 502, json: { ok: false, error: "rpc_failed" } }))
+  const posts = await mockAuditPosting(page)
+  const executed: Record<string, unknown>[] = []
+  await page.route("**/api/execute", (route) => {
+    executed.push(route.request().postDataJSON() as Record<string, unknown>)
+    return route.fulfill({ json: { ok: true, status: "filled", orderId: 4242, filledSize: "0.99", avgPrice: "100.4" } })
+  })
+  const exchange: string[] = []
+  await page.route(/hyperliquid.*\/exchange/, (route) => {
+    exchange.push(route.request().url())
+    return route.abort()
+  })
+  return { posts, executed, exchange, trendingCalls }
+}
+
+async function openFromDemoChat(page: Page) {
+  await page.goto("/app?demo=1")
+  await expect(page).toHaveURL(/\/app\/c\//)
+  await expect(page.getByTestId("chat-explain-text")).toBeVisible()
+  await page.getByLabel("Message Midbook").fill("hedge with a prediction market")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByTestId("agent-text").last()).toContainText("perp + prediction-market hedge for the demo portfolio")
+  await page.getByTestId("chat-open-prediction").click()
+  await expect(page).toHaveURL(/\/app\/strategies\?template=prediction&session=/)
+}
+
+test("chat opens the template: chart, stats, preview-only Polymarket leg, perp leg approved and executed on testnet", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { posts, executed, exchange, trendingCalls } = await mockAll(page)
+  await openFromDemoChat(page)
+
+  const t = page.getByTestId("prediction-hedge")
+  await expect(t.getByTestId("ph-context")).toContainText("Pre-filled from the demo portfolio")
+  // The demo's focus group is SOL; the entry is the (mocked) live Hyperliquid mark.
+  await expect(t.getByTestId("ph-underlying")).toHaveValue("SOL")
+  await expect(t.getByTestId("ph-entry")).toContainText("Entry $100.00 (the live Hyperliquid mark)")
+  // The chat trends step (Track 4) also calls the endpoint; the template asks for its one underlying.
+  expect(trendingCalls.some((u) => u.endsWith("underlyings=SOL"))).toBe(true)
+  // The $120 rally market comes first for a short; YES pays on the rise; stake 5% of $100.
+  await expect(t.getByTestId("ph-market")).toHaveValue("1")
+  await expect(t.getByRole("group", { name: "Outcome" }).getByRole("button", { name: /Yes/ })).toHaveAttribute("aria-pressed", "true")
+  await expect(t.getByTestId("ph-stake")).toHaveValue("5")
+
+  // Chart and stats. Short 1 SOL at $100 + $5 YES at 20¢ (25 shares): -$25 just below $120, $0 just above.
+  await expect(t.getByTestId("payoff-chart").locator("svg.recharts-surface")).toBeVisible()
+  await expect(t.getByTestId("payoff-chart").locator(".recharts-line")).toHaveCount(3)
+  await expect(t.getByTestId("ph-stat-maxloss")).toContainText("−$25.00")
+  await expect(t.getByTestId("ph-stat-breakevens")).toContainText("$95.00")
+  await expect(t.getByTestId("ph-stat-threshold")).toContainText("−$25.00 → +$0.00")
+  await expect(t.getByTestId("ph-stat-drift")).toContainText("Covered")
+  await expect(t.getByTestId("ph-explain")).toContainText("which pays $25.00 if SOL ends above $120")
+
+  // The Polymarket leg: preview badge, market link, no approve or execute.
+  const poly = t.getByTestId("ph-poly-leg")
+  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("Preview · not executable")
+  await expect(poly.getByTestId("ph-poly-link")).toHaveAttribute("href", "https://polymarket.com/event/sol-1")
+  await expect(poly.getByRole("button")).toHaveCount(0)
+  await expect(t.getByTestId("ph-only-hl")).toHaveText(/Only the Hyperliquid perp leg executes, on Hyperliquid testnet/)
+
+  // A stake over the cap is clamped to $500.
+  await t.getByTestId("ph-stake").fill("900")
+  await expect(t.getByTestId("ph-stake-clamped")).toContainText("Clamped to $500.00")
+  await t.getByTestId("ph-stake").blur()
+  await expect(t.getByTestId("ph-stake")).toHaveValue("500")
+  await t.getByTestId("ph-stake").fill("5")
+
+  // The perp leg: a normal intent, M6-checked, approved with the single-use token, executed on testnet (mocked).
+  const perp = t.getByTestId("ph-perp-leg")
+  await perp.getByTestId("ph-state-perp").click()
+  await expect(perp.getByTestId("ph-perp-status")).toHaveText("Intent stated")
+  await expect(perp.getByTestId("ph-perp-summary")).toHaveText("Sell 0.99 SOL perp to open a short, about $100.00.")
+  await expect(perp.getByTestId("ph-perp-price")).toHaveText("Size at the live testnet price, $100.50 per SOL, the price an order would use.")
+  await expect(perp.getByTestId("ph-perp-rule")).toHaveText("Allowed by: within caps ($500 per order, $2,000 per day)")
+  await expect.poll(() => posts.map((p) => p.kind)).toEqual(["drafted"])
+  // The legs are locked while an intent is stated.
+  await expect(t.getByTestId("ph-notional")).toBeDisabled()
+
+  await perp.getByTestId("draft-approve-SOL").click()
+  await expect(perp.getByTestId("ph-perp-status")).toHaveText("Approved")
+  await expect.poll(() => posts.map((p) => p.kind)).toEqual(["drafted", "approved"])
+  expect(posts.approvalHeaders).toEqual([expect.stringMatching(/^tok-1-a{40}$/)])
+  expect(posts[0]).toMatchObject({ underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 100, scope: "demo" })
+
+  await perp.getByTestId("exec-btn-SOL").click()
+  await expect(perp.getByTestId("exec-confirm-text-SOL")).toHaveText("Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $100.00?")
+  await perp.getByTestId("exec-confirm-SOL").click()
+  await expect(perp.getByTestId("exec-result-SOL")).toHaveText("Filled 0.99 SOL at 100.4 on testnet, order 4242.")
+  expect(executed).toHaveLength(1)
+  expect(executed[0]).toMatchObject({ underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 100, scope: "demo" })
+  expect(exchange).toHaveLength(0)
+
+  // Back to the chat that opened it.
+  await page.getByTestId("strategy-prediction-chat").click()
+  await expect(page).toHaveURL(/\/app\/c\//)
+})
+
+test("a long leg is chart-only, an over-cap perp leg is denied, and a failed market list says so", async ({ page }) => {
+  await mockAll(page)
+  await page.goto("/app/strategies")
+  await expect(page.getByTestId("strategy-basis")).toBeVisible()
+  await page.getByTestId("strategy-prediction-open").click()
+  await expect(page).toHaveURL(/template=prediction/)
+  const t = page.getByTestId("prediction-hedge")
+  await expect(t.getByTestId("ph-context")).toContainText("No chat portfolio")
+  await t.getByTestId("ph-underlying").selectOption("SOL")
+  await expect(t.getByTestId("ph-poly-question")).toBeVisible()
+
+  await t.getByRole("group", { name: "Perp side" }).getByRole("button", { name: "Long" }).click()
+  // A long wants the outcome that pays on a fall: the $50 dip market first, YES.
+  await expect(t.getByTestId("ph-market")).toHaveValue("2")
+  await expect(t.getByTestId("ph-perp-leg")).toContainText("A long leg is chart-only here")
+  await expect(t.getByTestId("ph-state-perp")).toBeDisabled()
+
+  await t.getByRole("group", { name: "Perp side" }).getByRole("button", { name: "Short" }).click()
+  await t.getByTestId("ph-notional").fill("900")
+  await t.getByTestId("ph-state-perp").click()
+  await expect(t.getByTestId("ph-perp-status")).toHaveText("Denied")
+  await expect(t.getByTestId("ph-perp-rule")).toContainText("Over the per-order cap of $500.00")
+  await expect(t.getByTestId("ph-perp-leg").getByRole("button", { name: "Approve" })).toHaveCount(0)
+
+  await page.unroute("**/api/polymarket/trending**")
+  await page.route("**/api/polymarket/trending**", (route) => route.fulfill({ status: 502, json: { ok: false, error: "upstream_failed" } }))
+  await t.getByTestId("ph-start-over").click()
+  await t.getByTestId("ph-underlying").selectOption("ETH")
+  await expect(t.getByTestId("ph-markets-error")).toBeVisible()
+})
+
+test("390: the template fits with no horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockAll(page)
+  await openFromDemoChat(page)
+  await expect(page.getByTestId("payoff-chart").locator("svg.recharts-surface")).toBeVisible()
+  await expect(page.getByTestId("ph-poly-badge")).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})

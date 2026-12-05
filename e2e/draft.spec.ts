@@ -19,7 +19,7 @@ async function loadSmall(page: Page) {
     exchange.push(route.request().url())
     return route.abort()
   })
-  await page.goto(`/app?address=${SMALL_ADDRESS}`)
+  await page.goto(`/app/portfolio?address=${SMALL_ADDRESS}`)
   await expect(page.getByRole("heading", { name: "Hedge groups" })).toBeVisible()
   return exchange
 }
@@ -39,7 +39,7 @@ async function shot(page: Page, card: Locator, name: string) {
 }
 
 test("demo ETH is over the cap: shows the deny text and no decision buttons", async ({ page }) => {
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-ETH").click()
   const card = page.getByTestId("draft-card-ETH")
   await expect(card).toContainText("Sell 3 ETH perp, about $9,000.00, to cut drift from +30.00% to 0.00%")
@@ -62,7 +62,7 @@ test("demo SOL is inside the caps: approve records the decision with a time", as
     exchange.push(route.request().url())
     return route.abort()
   })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   const card = page.getByTestId("draft-card-SOL")
   await expect(card).toContainText("Sell 3 SOL perp, about $300.00, to cut drift from +2.91% to 0.00%")
@@ -89,7 +89,7 @@ test("demo SOL is inside the caps: approve records the decision with a time", as
 })
 
 test("only drifted groups get a Draft button", async ({ page }) => {
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("draft-btn-ETH")).toBeVisible()
   await expect(page.getByTestId("draft-btn-SOL")).toBeVisible()
   await expect(page.getByTestId("draft-btn-HYPE")).toHaveCount(0)
@@ -139,13 +139,13 @@ test("a decision is kept per address", async ({ page }) => {
   await loadSmall(page)
   await page.getByTestId("draft-btn-ETH").click()
   await page.getByTestId("draft-reject-ETH").click()
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("draft-card-ETH")).toHaveCount(0)
 })
 
 test("corrupt stored drafts are ignored", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("midbook.drafts.v1", "{nope"))
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("draft-btn-ETH")).toBeVisible()
   await expect(page.getByTestId("draft-card-ETH")).toHaveCount(0)
 })
@@ -159,7 +159,7 @@ test("a stored decision for a group that is no longer shown is not rendered", as
     }
     localStorage.setItem("midbook.drafts.v1", JSON.stringify({ demo: { BTC: d } }))
   })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("draft-btn-ETH")).toBeVisible()
   await expect(page.getByTestId("draft-card-BTC")).toHaveCount(0)
 })

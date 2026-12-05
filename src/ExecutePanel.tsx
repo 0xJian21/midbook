@@ -3,22 +3,35 @@ import { Button } from "@/components/ui/button"
 import { addPostedItem } from "@/lib/audit/postEvent"
 import type { DataSource } from "@/lib/demo"
 import type { Draft } from "@/lib/draft"
-import { DEMO_SIGNER_LABEL, requestExecute, resultWords, type ExecuteResult } from "@/lib/execute"
+import { DEMO_SIGNER_LABEL, requestExecute, resultWords, type ExecuteReply, type ExecuteResult } from "@/lib/execute"
 import { formatUsd } from "@/lib/hedge"
 
 type Step = { kind: "idle" } | { kind: "confirm" } | { kind: "sending" } | { kind: "done"; result: ExecuteResult }
 
 // M7: an approved, M6-allowed intent can be sent as ONE testnet order, after a second confirm step.
 // The server re-checks the approval, M6 and the caps before anything is signed.
-export function ExecutePanel({ draft: d, source }: { draft: Draft; source: DataSource }) {
-  const [step, setStep] = useState<Step>({ kind: "idle" })
+// `done` restores a result already shown (the chat keeps it in the session); `onDone` reports a new one.
+export function ExecutePanel({
+  draft: d,
+  source,
+  done: shown,
+  onDone,
+}: {
+  draft: Draft
+  source: DataSource
+  done?: ExecuteResult
+  onDone?: (reply: ExecuteReply) => void
+}) {
+  const [step, setStep] = useState<Step>(shown ? { kind: "done", result: shown } : { kind: "idle" })
   const u = d.underlying
 
   async function confirm() {
     setStep({ kind: "sending" })
-    const { audit, ...result } = await requestExecute(d, source)
+    const reply = await requestExecute(d, source)
+    const { audit, ...result } = reply
     if (audit) addPostedItem(audit)
     setStep({ kind: "done", result: result as ExecuteResult })
+    onDone?.(reply)
   }
 
   const done = step.kind === "done" ? step.result : null

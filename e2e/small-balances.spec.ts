@@ -27,7 +27,7 @@ test("small balances: unpriced and sub-$1 rows hide in Positions and Ungrouped l
     },
   )
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`/app?address=${SMALL}`)
+  await page.goto(`/app/portfolio?address=${SMALL}`)
   const toggle = page.getByTestId("small-balances-toggle")
   const total = page.getByTestId("stat-account-value")
   await expect(page.getByTestId("position-ETH")).toBeVisible()

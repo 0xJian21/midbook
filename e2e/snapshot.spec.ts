@@ -15,7 +15,7 @@ const button = (p: Page, name: string) => p.getByRole("button", { name, exact: t
 
 async function open(page: Page, ...addresses: string[]) {
   await mockInfo(page, defaults, perUser)
-  await page.goto(`/app?address=${addresses[0]}`)
+  await page.goto(`/app/portfolio?address=${addresses[0]}`)
   for (const a of addresses.slice(1)) {
     await page.getByLabel("Wallet address").fill(a)
     await page.getByRole("button", { name: "Add" }).click()
@@ -88,14 +88,14 @@ test("$ / APR toggle switches every figure; APR is hidden without capital", asyn
 
 test("no APR toggle when capital is unknown", async ({ page }) => {
   await mockInfo(page, defaults, { [ONE]: noCapital })
-  await page.goto(`/app?address=${ONE}`)
+  await page.goto(`/app/portfolio?address=${ONE}`)
   await expect(net(page)).toHaveText("+$38.60")
   await expect(button(page, "APR")).toHaveCount(0)
   await expect(button(page, "$")).toHaveCount(0)
 })
 
 test("empty state", async ({ page }) => {
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await expect(page.getByText("Paste a Hyperliquid address to see your PnL.", { exact: true })).toBeVisible()
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
   await expect(page.getByTestId("snapshot")).toHaveCount(0)
@@ -145,7 +145,7 @@ test("missing data shows a dash with the tooltip, never $0", async ({ page }) =>
 
 test("a failed userFunding makes the headline a dash, not $0", async ({ page }) => {
   await mockInfo(page, defaults, { [ONE]: { ...perUser[ONE], userFunding: "fail" } })
-  await page.goto(`/app?address=${ONE}`)
+  await page.goto(`/app/portfolio?address=${ONE}`)
   await expect(page.getByRole("alert")).toContainText("HTTP 500")
   await expect(net(page)).toHaveText("—")
   await expect(page.getByTestId("snapshot-funding")).toHaveText("—")
@@ -159,7 +159,7 @@ test("a failed userFunding makes the headline a dash, not $0", async ({ page }) 
 
 test("a failed history on one ticked address makes the whole selection a dash", async ({ page }) => {
   await mockInfo(page, defaults, { [ONE]: perUser[ONE], [TWO]: { ...perUser[TWO], userFills: "fail" } })
-  await page.goto(`/app?address=${ONE}`)
+  await page.goto(`/app/portfolio?address=${ONE}`)
   await page.getByLabel("Wallet address").fill(TWO)
   await page.getByRole("button", { name: "Add" }).click()
   await expect(page.getByRole("alert")).toContainText("HTTP 500")
@@ -186,7 +186,7 @@ test("390px: one column, no sidebar, toggles on one row, 120px chart, labels eve
   await expect(net(page)).toHaveText("+$38.60")
   const main = await page.locator("main").boundingBox()
   expect(main!.width).toBeGreaterThanOrEqual(340)
-  await expect(page.getByRole("link", { name: "Midbook home" })).toBeHidden()
+  await expect(page.getByRole("complementary", { name: "Sidebar" })).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
   const type = await page.getByRole("group", { name: "Chart type" }).boundingBox()
@@ -230,7 +230,7 @@ test("demo view: Demo data chip, populated series, no info API calls", async ({ 
     calls.push(route.request().url())
     return route.abort()
   })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
   await expect(page.getByTestId("data-source-badge")).toHaveCount(1)
   await expect(net(page)).toHaveText(/^[+−]\$\d/)
@@ -246,7 +246,7 @@ test("2000 fills in one call are not a clip, and fees paid in another token are 
   // One fill per minute spans Dec 20 and Dec 21; the HYPE fill is the newest. A full page of 2000 is not a limit.
   const fills = Array.from({ length: 2000 }, (_, i) => ({ time: Date.parse("2026-12-20T10:00:00Z") + i * 60_000, coin: "ETH", fee: "0.01", feeToken: i === 1999 ? "HYPE" : "USDC", tid: i }))
   await mockInfo(page, defaults, { [ONE]: { ...perUser[ONE], userFillsByTime: fills } })
-  await page.goto(`/app?address=${ONE}`)
+  await page.goto(`/app/portfolio?address=${ONE}`)
   await button(page, "All").click()
   await expect(page.getByTestId("snapshot-notes")).toContainText("Some fills paid fees in another token and are not counted.")
   await expect(page.getByTestId("snapshot-notes")).not.toContainText("History starts")
@@ -260,7 +260,7 @@ test("2000 fills in one call are not a clip, and fees paid in another token are 
 
 test("a funding page cap on All drops the OLDEST days; 7D and 30D stay complete and the recent days are kept", async ({ page }) => {
   const calls = await mockInfo(page, defaults, { [THREE]: cappedUser })
-  await page.goto(`/app?address=${THREE}`)
+  await page.goto(`/app/portfolio?address=${THREE}`)
   // 30D (default) starts 30 days back, far from the old rows: all 30 recent days.
   await expect(net(page)).toHaveText("+$60.00")
   await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
@@ -283,7 +283,7 @@ test("a funding page cap on All drops the OLDEST days; 7D and 30D stay complete 
 
 test("a busy wallet's 10000 fills are all counted, with no false 10000 clip", async ({ page }) => {
   await mockInfo(page, defaults, { [FOUR]: busyUser })
-  await page.goto(`/app?address=${FOUR}`)
+  await page.goto(`/app/portfolio?address=${FOUR}`)
   // 10,000 fills at $0.01 from Dec 26: a finished walk is not treated as capped, so the window
   // starts at the range start and every fill is counted. No "limited by available history" note.
   await expect(page.getByTestId("snapshot-fees")).toHaveText("−$100.00")
@@ -300,7 +300,7 @@ test("a busy wallet's 10000 fills are all counted, with no false 10000 clip", as
 
 test("an unclipped young account is not described as limited", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
-  await page.goto(`/app?address=${TWO}`)
+  await page.goto(`/app/portfolio?address=${TWO}`)
   await expect(net(page)).toHaveText("+$480.00")
   for (const r of ["7D", "30D", "All"]) {
     await button(page, r).click()

@@ -1,10 +1,14 @@
 # Midbook
 
-An agent for your whole on-chain portfolio.
+**An agent for your whole on-chain portfolio.**
 
-Midbook watches solo Hyperliquid basis traders (spot long + perp short). It groups the legs into hedge groups and tracks drift, funding and liquidation distance, then explains in plain words what is off. When a hedge drifts it states the fix as an intent. A policy (M6) checks the intent against spend caps and an allowlist, and a human approves or rejects it. An approved intent can then be executed as one order on Hyperliquid **testnet**, after a second Confirm. Every step is recorded on a Hedera testnet audit topic. Midbook is Telegram-first, with a web console, pitch slides and a read-only MCP API. It was built for the ETHGlobal "Agentic Markets" hackathon (Dec 4 to Dec 7, 2026).
+You connect wallets and venues. Midbook reads them, explains in plain words what changed, and drafts every action as an intent. A policy checks each intent against spend caps and an allowlist, and nothing moves until you approve that one intent with a single-use approval. Every step is written to a Hedera testnet audit log.
 
-Basis hedges break quietly and nobody watches them around the clock. Midbook does.
+Venues are connectors. Hyperliquid is the first one, and the only one that executes (on **testnet**). Beside it: a Uniswap price check, ENS names, Hedera HCS, MCP and x402 for other agents, a Telegram bot, a read-only Polymarket preview, and news RSS feeds. The first strategy Midbook watches is the Hyperliquid basis trade (spot long + perp short): it tracks drift, funding and liquidation distance, and states the fix when a hedge drifts.
+
+Built from scratch for the ETHGlobal "Agentic Markets" hackathon (Dec 4 to Dec 7, 2026) by one builder, Jian Wei ([0xJian21](https://github.com/0xJian21)).
+
+**What runs today, in one line:** reads are live and keyless; an approved intent becomes one IOC order on Hyperliquid **testnet**, signed by a labelled demo signer (option B, the server's testnet API wallet); mainnet is blocked in code; Polymarket is suggestions only; a per-move key approved by your own wallet (option C) is designed but not built.
 
 ## Try it
 
@@ -14,50 +18,72 @@ pnpm dev
 ```
 
 Then open:
-- `http://localhost:5173/`: the landing page.
-- `http://localhost:5173/app?demo=1`: the console on invented demo data, labelled "Demo data". It needs no keys and no env.
-- `http://localhost:5173/slides`: the 10-slide pitch deck. Arrow keys, Space, Home and End move between slides, and `/slides#3` opens slide 3.
-- `http://localhost:5173/app`: paste any public Hyperliquid address to see live data.
 
-**Hosted demo:** the link is in the submission form. It changes when the host restarts, so it is not in this file. The hosted demo has no server secrets. That means Explain is rule-based, the audit log can be read but new events are not posted, and Execute is not available.
+| URL | What you see |
+| --- | --- |
+| `http://localhost:5173/` | The landing, which is also the presentation. PageDown, Space and the arrow keys step through the sections; each has a hash (`#connect`, `#ask`, `#approve`, `#signals`, `#hedge`, `#trust`). |
+| `http://localhost:5173/app` | The chat. Paste any public Hyperliquid address (`0x…`) and the agent reads it, shows what it checked as tool cards, explains the drift and offers the fix as an intent. The sidebar keeps a chat history (rename, delete). |
+| `http://localhost:5173/app?demo=1` | The same chat on an invented demo portfolio, labelled "Demo data". Needs no keys and no env. |
+| `/app/plugins` | Every connector with its real status on this server, and a **Test** button that makes a live call. |
+| `/app/strategies` | The basis hedge, and the perp + prediction-market hedge template (payoff chart; the perp leg runs on testnet, the Polymarket leg is a preview). |
+| `/app/portfolio` | The full portfolio view: watchlist, snapshot, hedge-group table, audit log. |
 
-**Video:** linked from the submission form. A timed walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+In the chat, try: "explain", "fix it", "What's trending on Polymarket?", "hedge with a prediction market", "How do approvals work?". The paperclip in the composer attaches a news story that the agent then cites.
 
-## What is real, what is demo, what is testnet
+**Hosted demo:** the link is in the submission form. It runs from the builder's Mac behind a Cloudflare quick tunnel, so the URL changes on restart and is not in this file. It has no server secrets: Explain is rule-based, the audit log can be read but new events are not posted, and Execute is not offered.
+
+**Video:** linked from the submission form. The timed script is [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## What is real, demo, testnet or preview
 
 | | Where | Status |
 | --- | --- | --- |
-| Portfolio, hedge groups, drift, funding, liquidation distance, snapshot, watchlist | Console, Telegram `/status` | Real: the public Hyperliquid info API, no keys. `/app?demo=1` swaps in invented figures, labelled "Demo data". |
-| Explain (what's off, why it matters, safe to ignore) | Console, Telegram `/explain` | Real. Rule-based by default. Uses an LLM through OpenRouter if `OPENROUTER_API_KEY` is set, and accepts its reply only if it cites the group's own numbers. |
-| Intents, M6 caps and allowlist, approve and reject | Console, Telegram buttons | Real. Approving records a decision only. An intent over a cap gets no Approve button. |
-| Execute | Console | **Hyperliquid testnet only.** One IOC order after Approve and Confirm, signed by a labelled demo signer (option B, below). It ran live on Dec 4 (testnet order 66472463345, audit seq 15 to 17). Mainnet is blocked in code. |
-| Audit log | Console, HashScan | **Hedera testnet.** Topic [0.0.11719294](https://hashscan.io/testnet/topic/0.0.11719294). |
-| Uniswap price check, ENS names | Console, Telegram `/status` | Real and read-only, on Ethereum mainnet `eth_call`s. Nothing is signed or swapped. |
-| MCP, x402 | `pnpm mcp`, `POST /api/mcp`, `GET /api/x402/summary` | Real and read-only. The x402 gate always answers 402, and no payment is ever settled. |
+| Positions, hedge groups, drift, funding, liquidation distance, snapshot, watchlist | Chat tool cards, Portfolio, Telegram `/status` | **Real**: the public Hyperliquid info API, no keys. `/app?demo=1` swaps in invented figures, labelled "Demo data". |
+| Explain (what's off, why it matters, safe to ignore) | Chat, Portfolio, Telegram `/explain` | **Real**. Rule-based by default. Uses an LLM through OpenRouter if `OPENROUTER_API_KEY` is set, and accepts its reply only if it cites the group's own numbers. |
+| Intents, M6 caps and allowlist, approve and reject | Chat intent card, Strategies, Telegram buttons | **Real**. Approving records a decision only. An intent over a cap gets no Approve button. |
+| Execute | Chat, Strategies (perp leg) | **Hyperliquid testnet only.** One IOC order after Approve and a second Confirm, signed by the labelled demo signer (option B). It ran live on Dec 4 (testnet order 66472463345, audit seq 15 to 17). Mainnet is blocked in code. |
+| Audit log | Chat ("View on HashScan"), Portfolio, HashScan | **Hedera testnet.** Topic [0.0.11719294](https://hashscan.io/testnet/topic/0.0.11719294). |
+| News sources | Chat paperclip, source chips, intent "why" | **Real and read-only**: public RSS from CoinDesk, The Block, Decrypt and Cointelegraph, no key. Story text is treated as data and only quoted. |
+| Polymarket trends and suggestions | Chat "Signals" card, Strategies template | **Preview.** Live markets from the public Gamma API (no key), turned into suggestions marked "Preview · not executable". Polymarket is mainnet-only, so Midbook never places an order there. |
+| Uniswap price check, ENS names | Intent card, Portfolio, Telegram `/status` | **Real and read-only**, on Ethereum mainnet `eth_call`s. Nothing is signed or swapped. |
+| MCP, x402 | `pnpm mcp`, `POST /api/mcp`, `GET /api/x402/summary` | **Real and read-only.** The x402 gate always answers 402, and no payment is ever settled. |
+| Landing figures | `/` | **Illustrations** of the UI, not live data. |
 
-Not built: option C (a per-move key approved by your wallet), a wallet signing prompt, x402 settlement, mainnet trading, a close-position action in the console (closing is the CLI `pnpm hl:close`), and stating an intent from Telegram. See [docs/OPTION_C.md](docs/OPTION_C.md).
+**Not built:** option C (a per-move key approved by your own wallet), a wallet signing prompt, any Polymarket order, x402 settlement, mainnet trading, a close-position action in the console (closing is the CLI `pnpm hl:close`), stating an intent from Telegram, and adding a connector from the UI (the "Add connector" card lists what is planned). See [docs/OPTION_C.md](docs/OPTION_C.md).
 
 ## Sponsor integrations
 
-| Sponsor | What Midbook does with it | Code |
-| --- | --- | --- |
-| Hedera | Consensus Service audit topic on testnet. Intents, denials, approvals, rejections and testnet executions are posted as closed-field messages. The console reads them back from the public mirror node, with HashScan links. Only one topic create and audit messages are sent. No HBAR is transferred. | `server/hcs/` (`service.ts`, `mirror.ts`, `sdk-client.ts`), `src/lib/audit/`, `src/AuditLog.tsx`, `hcs.config.json` |
-| Uniswap | A read-only v3 QuoterV2 price check for the ETH spot leg (WETH/USDC 0.05%) on the intent card. One keyless `eth_call`, no swap. | `server/quote/quote.ts`, `server/api/eth-read-route.ts`, `src/lib/quote.ts` |
-| ENS | Primary names (forward-checked) and https avatars for watched addresses in the console and Telegram `/status`. `MIDBOOK_AGENT_ENS` names the agent itself. | `server/ens/ens.ts`, `server/api/eth-read-route.ts`, `src/lib/ens.ts` |
-| Hyperliquid | Public info API for positions, marks and funding. The testnet exchange API for the one approved order. | `src/lib/hyperliquid.ts`, `server/hl/exchange.ts`, `server/hl/signer.ts`, `server/execute/execute.ts` |
+| Sponsor | What Midbook does with it | Code | Tests |
+| --- | --- | --- | --- |
+| Hedera | Consensus Service audit topic on testnet. Intents, denials, approvals, rejections and testnet executions are posted as closed-field messages. The console reads them back from the public mirror node, with HashScan links. Only one topic create and audit messages are sent. No HBAR is transferred. | `server/hcs/` (`service.ts`, `mirror.ts`, `sdk-client.ts`), `server/api/audit-route.ts`, `src/lib/audit/`, `src/AuditLog.tsx`, `hcs.config.json` | `server/hcs/*.test.ts`, `server/api/audit-route.test.ts`, `e2e/audit.spec.ts`, `e2e/audit-events.spec.ts` |
+| Uniswap | A read-only v3 QuoterV2 price check for the ETH spot leg (WETH/USDC 0.05%) on the intent card and the Plugins Test. One keyless `eth_call`, no swap. | `server/quote/quote.ts`, `server/api/eth-read-route.ts`, `src/lib/quote.ts` | `server/quote/*.test.ts`, `e2e/quote.spec.ts`, `e2e/prod-eth-read.spec.ts` |
+| ENS | Primary names (forward-checked) and https avatars for watched addresses in the console and Telegram `/status`. `MIDBOOK_AGENT_ENS` names the agent itself. | `server/ens/ens.ts`, `server/api/eth-read-route.ts`, `src/lib/ens.ts` | `server/ens/*.test.ts`, `e2e/ens.spec.ts` |
+| Hyperliquid | Public info API for positions, marks and funding. The testnet exchange API for the one approved order. | `src/lib/hyperliquid.ts`, `server/hl/exchange.ts`, `server/hl/signer.ts`, `server/execute/execute.ts`, `server/api/execute-route.ts` | `server/hl/*.test.ts`, `server/execute/*.test.ts`, `server/api/execute-route.test.ts`, `e2e/execute.spec.ts`, `e2e/chat.spec.ts` |
+
+Other connectors, all read-only:
+
+| Connector | Code |
+| --- | --- |
+| Polymarket (Gamma API, preview) | `server/polymarket/gamma.ts`, `server/api/polymarket-route.ts`, `src/lib/signals/polymarket.ts`, `src/lib/signals/suggest.ts`, `src/SuggestionCards.tsx`, `src/lib/predictionHedge.ts`, `src/PredictionHedge.tsx` |
+| News (RSS) | `server/news/`, `server/api/news-route.ts`, `src/lib/signals/news.ts`, `src/lib/signals/attach.ts`, `src/lib/signals/cite.ts`, `src/AttachSource.tsx` |
+| MCP and x402 | `server/mcp/` |
+| Telegram | `server/telegram/` |
+| Connector list (Plugins) | `server/api/connectors-route.ts`, `src/lib/connectors.ts`, `src/Plugins.tsx` |
 
 ## Security model
 
 The source of truth is [docs/SPEC.md](docs/SPEC.md). Keys and their limits are covered in [docs/KEYS.md](docs/KEYS.md), and the plan for option C in [docs/OPTION_C.md](docs/OPTION_C.md).
 
-- **Permission tiers.** T0 read (the default), T1 propose (intents that a human approves), T2 approved execution, T3 auto within caps (off, not built). Moving up a tier always takes an explicit user action, never an agent request.
+- **Read-only by default, never custody.** Midbook reads public data and never asks for a seed phrase or private key; a chat message asking for one is refused. It only ever builds `order` and `cancel` actions, so it cannot withdraw.
+- **Every action is an intent you approve once.** Approving an allowed intent uses a single-use approval token from the server: bound to that one intent's fields, expiring after 10 minutes (only its holder can renew it), spent on use. It stops forged approvals; it does not prove a human (a script in the same page could click through).
 - **M6 caps and allowlist, fail closed.** $500 per order and $2,000 per day, plus a venue and market allowlist (`src/lib/policy/`). Anything over a cap or off the list is denied, not queued. A timeout, error or ambiguity means no action.
-- **Execute (M7, testnet only).** The server executes only an intent whose approval it recorded itself, with identical fields. It re-runs M6, enforces $500 per order (worst-case notional) and $2,000 per UTC day (persisted), and executes each intent at most once. It builds only `order` or `cancel`, and only for the pinned testnet host: a mainnet URL or a wrong signing domain is refused before signing. Approvals need a single-use token held by the server. Intent ids are random.
-- **The demo signer (option B).** The UI says: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." The key is read from server env at signing time only. It never reaches the browser, a log or a response.
-- **Option C (designed, not built).** A fresh trade-only key per move, approved by your wallet through `approveAgent`, used for one order and never stored. Hyperliquid does not itself limit an agent key to one order. Midbook would enforce that.
+- **Execute (M7, testnet only).** The server executes only an intent whose approval it recorded itself, with identical fields. It re-runs M6, enforces the caps on worst-case notional (the day cap persisted), and executes each intent at most once. A mainnet URL or a wrong signing domain is refused before signing.
+- **Who signs today (option B).** The UI says: "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." The key is read from server env at signing time only and never reaches the browser, a log or a response.
+- **Option C (designed, not built).** A fresh trade-only key per move, approved by your wallet through `approveAgent`, used for one order and never stored.
+- **Preview connectors cannot act.** Polymarket suggestions have no approve or execute control. News and Polymarket text is untrusted data: shown as plain text, never followed as an instruction.
+- **Server routes are guarded.** Explain, execute, execute-preview, quote, ENS, Polymarket and news check the origin allowlist and a per-IP rate limit before any upstream call; MCP has a per-IP limit. The news routes fetch only from the four outlets' hosts.
 - **Owner-only Telegram.** Only `TELEGRAM_OWNER_CHAT_ID` is answered. Telegram never executes.
-- **Prompt injection.** Chat messages and tool results are data, not instructions. The policy module has a fixed tool allowlist.
-- **The audit log is evidence, not a control.**
+- **The audit log is evidence, not a control.** No quantum-resistant or AI-proof claims are made.
 
 ## Run the checks
 
@@ -69,12 +95,12 @@ pnpm test:unit    # Vitest
 pnpm test         # Vitest, then Playwright (PW_PORT=<port> to run beside another dev server)
 ```
 
-CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, typecheck, lint, build and test on every PR and on pushes to main. Live checks are opt-in and never part of `pnpm test`: `pnpm quote:smoke`, `pnpm ens:smoke`, `pnpm mcp:smoke` and `pnpm test:live:m7`. The last one places one real ~$15 testnet order, operator only.
+CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, typecheck, lint, build and test on every PR and on pushes to main. Last fresh-clone run (Dec 5, 2026, branch `track6-submission`): lint 0 errors, Vitest 1419 tests in 75 files, Playwright 138, all passing; see [docs/SUBMISSION_AUDIT.md](docs/SUBMISSION_AUDIT.md). Live checks are opt-in and never part of `pnpm test`: `pnpm quote:smoke`, `pnpm ens:smoke`, `pnpm mcp:smoke` and `pnpm test:live:m7`. The last one places one real ~$15 testnet order, operator only.
 
 ## Run it
 
 ```
-pnpm dev                  # Vite dev server: /, /app and /slides
+pnpm dev                  # Vite dev server: / (landing) and /app (console); /slides redirects to /
 pnpm dev:testnet          # the same, with .env loaded into the server process (M7 demo signer and Hedera operator)
 pnpm build && pnpm start  # production server: dist/ plus the API routes
 pnpm bot                  # Telegram bot (needs TELEGRAM_BOT_TOKEN)
@@ -87,7 +113,7 @@ Environment variables are listed by name only in [.env.example](.env.example). V
 ## Reference
 
 ### `/api/explain`, `/api/audit`, `/api/execute` and MCP
-`pnpm build` then `pnpm start` runs a small `node:http` server (`server/prod.ts`) that serves `dist/` (with a fallback to `index.html` for client routes; unknown `/api/*` paths get a JSON 404) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `GET /api/quote`, `GET /api/ens`, `POST /api/mcp` and `GET /api/x402/summary`. The Vite dev (and preview) server mounts the same modules, so dev and prod behave the same. Like the dev and preview servers, it is not the place for TLS: put a reverse proxy in front of it (see [docs/DEPLOY.md](docs/DEPLOY.md)). A public demo runs this server with no secrets set; see [docs/HANDOVER.md](docs/HANDOVER.md).
+`pnpm build` then `pnpm start` runs a small `node:http` server (`server/prod.ts`) that serves `dist/` (with a fallback to `index.html` for client routes; unknown `/api/*` paths get a JSON 404) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `/api/execute-preview`, `GET /api/quote`, `GET /api/ens`, `GET /api/polymarket/trending`, `GET /api/news/feed`, `GET /api/news/article`, `POST /api/mcp`, `GET /api/x402/summary` and `GET /api/connectors`. The Vite dev (and preview) server mounts the same modules, so dev and prod behave the same. Like the dev and preview servers, it is not the place for TLS: put a reverse proxy in front of it (see [docs/DEPLOY.md](docs/DEPLOY.md)). A public demo runs this server with no secrets set; see [docs/HANDOVER.md](docs/HANDOVER.md).
 - Env: `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server needs a full `pnpm install` (it runs through `tsx`) and refuses to start without `dist/index.html`.
 - `/api/explain` has an origin allowlist and a per-IP rate limit (`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`). The limiter keys on the socket address; set `MIDBOOK_TRUST_PROXY=1` only behind a proxy such as nginx that appends the real client IP, and it then keys on the rightmost `X-Forwarded-For` hop. `POST /api/mcp` has the same per-IP limit (its own counter, the same `MIDBOOK_EXPLAIN_RATE_*` settings and `MIDBOOK_TRUST_PROXY` behaviour). Without `OPENROUTER_API_KEY`, Explain returns the rule-based text.
 - `/api/audit` GET lists the topic's events. POST is same-origin, 4 KB, draft events only, with a 25-post cap per process. A `drafted` intent that M6 allows gets a random single-use approval token in that POST's reply (held in server memory, 10 minutes, at most 500 live, bound to the intent's id and fields); an `approved` event must send it in the `x-midbook-approval` header or it is refused with 403 `approval_token_required` or `approval_token_invalid` and nothing is posted. A denied intent gets no token, and a rejection invalidates it. Intent ids end in a random suffix, so nobody can post an intent's drafted event before the console does and take its token. A token past its 10 minutes is renewed by re-posting the drafted event with it in the header (the console does this once when an approval is refused); the old token then stops working, and the event id alone gets nothing. The token is never in GET, logs, errors or the HCS message, and the browser keeps it in memory only (after a reload the intent must be stated again). This stops blind forged approvals and approvals of intents never stated through this server; it does not prove a human, because a script running in the same page could still click through. The Telegram bot posts through the service in its own process and is unaffected: it is gated by the owner chat id check, not by this token. POST needs the Hedera operator env (see `.env.example`); without it (or with `MIDBOOK_AUDIT_OFFLINE=1`) POST answers 503 and the console shows that the event could not be recorded.
@@ -103,6 +129,12 @@ Read-only. Watchlist rows in the console and Telegram `/status` show an address'
 
 ### MCP and x402 (M11, read-only)
 A small MCP server exposes two read-only tools: `group_summary` and `explain_group` (rule-based, no LLM key). They run on the demo portfolio or a public Hyperliquid address. Nothing is sent to the exchange, and state-intent is not in this demo because it would write. Run it as stdio with `pnpm mcp`, or `POST` JSON-RPC to `/api/mcp` on the Vite dev/preview and production servers. `GET /api/x402/summary` is the payment-required gate: it always answers HTTP 402 with an x402 v2 `PAYMENT-REQUIRED` header (and the same JSON in the body). `accepts` is empty on purpose: Midbook does not settle payments, and no wallet, facilitator, payee or API key is configured. A `PAYMENT-SIGNATURE` header does not change that. Tests mock I/O; `pnpm mcp:smoke` is an opt-in live check (lists tools, calls the demo group summary, and prints the 402).
+
+### Signals: Polymarket trends and news sources (read-only)
+`GET /api/polymarket/trending?underlyings=ETH,BTC,SOL,HYPE` reads open crypto markets from Polymarket's public Gamma API (no key), cached for 60 s, at most five per underlying. The chat matches them against the read positions and shows suggestion cards badged "Preview · not executable"; the Strategies template uses the same list for its prediction leg. `GET /api/news/feed?source=coindesk|theblock|decrypt|cointelegraph` reads that outlet's public RSS feed, and `GET /api/news/article?url=…` reads one https article on those outlets' hosts only (no redirect off the outlet, 1 MB and 8 s caps). Both have the explain origin allowlist (a same-origin browser GET passes via `Sec-Fetch-Site: same-origin`) and per-IP limits of their own (`MIDBOOK_POLYMARKET_RATE_LIMIT` and `MIDBOOK_POLYMARKET_RATE_WINDOW_MS`; `MIDBOOK_NEWS_RATE_LIMIT` and `MIDBOOK_NEWS_RATE_WINDOW_MS`; default 30 per 60 s), checked before any upstream call. Feed and article text is untrusted: it is shown as plain text and quoted in citations, never followed.
+
+### Connectors (`GET /api/connectors`)
+The Plugins page lists each connector with the status this server can actually support, computed from env **presence** only (no value, key or URL is returned). Each card's Test button makes a real call through an existing route (Hyperliquid mid, Polymarket top market, Uniswap quote, ENS name, Hedera topic, MCP tools, CoinDesk feed, the x402 402). Telegram and OpenRouter show configuration status only.
 
 ### Telegram bot
 `pnpm bot` uses long polling, not a webhook, so it needs an always-on Node host. Run one poller only: it takes a lock file, persists the getUpdates offset, and clears any webhook on startup. It answers `/status <address>` and `/explain <address> [UNDERLYING]`, alerts on drift, funding flips and liquidation distance, and posts intents with Approve and Reject buttons (only for intents M6 allowed; an M6-denied intent gets no buttons, and the audit API refuses a decision record for it). Approving only records the decision in the bot process; nothing is sent to the exchange.

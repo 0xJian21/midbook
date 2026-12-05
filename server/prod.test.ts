@@ -9,6 +9,8 @@ import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
 import type { HcsClient } from "../src/lib/audit/client.ts"
 import { resetExecuteGuardForTests } from "./api/execute-route.ts"
+import { resetNewsForTests } from "./api/news-route.ts"
+import { resetPolymarketForTests } from "./api/polymarket-route.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
 import { createLedger } from "./execute/ledger.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
@@ -93,6 +95,8 @@ const json = (r: Res) => JSON.parse(r.body)
 beforeEach(() => {
   resetExplainGuardForTests()
   resetExecuteGuardForTests()
+  resetPolymarketForTests()
+  resetNewsForTests()
 })
 afterEach(async () => {
   if (server) {
@@ -677,6 +681,59 @@ describe("/api/mcp and /api/x402/summary", () => {
   })
 })
 
+describe("/api/polymarket/trending", () => {
+  const GAMMA = readFileSync("server/polymarket/fixtures/gamma-markets.json", "utf8")
+
+  it("serves a same-origin GET through the injected fetch, and 403s a cross-origin one before any fetch", async () => {
+    const f = vi.fn<typeof fetch>(async () => new Response(GAMMA))
+    await start({ fetch: f, env: {} })
+    expect((await call("GET", "/api/polymarket/trending", { headers: { origin: "https://evil.example" } })).status).toBe(403)
+    expect(f).not.toHaveBeenCalled()
+    const r = await call("GET", "/api/polymarket/trending?underlyings=ETH", { headers: { "sec-fetch-site": "same-origin" } })
+    expect(r.status).toBe(200)
+    expect(json(r).markets.every((m: { underlying: string }) => m.underlying === "ETH")).toBe(true)
+  })
+
+  it("answers a fixed error offline without a fetch", async () => {
+    const f = vi.fn<typeof fetch>()
+    await start({ fetch: f })
+    const r = await call("GET", "/api/polymarket/trending", { headers: { "sec-fetch-site": "same-origin" } })
+    expect([r.status, json(r)]).toEqual([502, { ok: false, error: "upstream_failed" }])
+    expect(f).not.toHaveBeenCalled()
+  })
+})
+
+describe("/api/news", () => {
+  const FEED = readFileSync("server/news/fixtures/coindesk.xml", "utf8")
+  const same = { "sec-fetch-site": "same-origin" }
+
+  it("serves a feed through the injected fetch, and 403s a cross-origin GET before any fetch", async () => {
+    const f = vi.fn<typeof fetch>(async () => new Response(FEED))
+    await start({ fetch: f, env: {} })
+    expect((await call("GET", "/api/news/feed?source=coindesk", { headers: { origin: "https://evil.example" } })).status).toBe(403)
+    expect(f).not.toHaveBeenCalled()
+    const r = await call("GET", "/api/news/feed?source=coindesk", { headers: same })
+    expect(r.status).toBe(200)
+    expect(json(r).items).toHaveLength(5)
+  })
+
+  it("refuses an off-list article URL before any fetch, and answers a fixed error offline", async () => {
+    const f = vi.fn<typeof fetch>()
+    await start({ fetch: f })
+    const off = await call("GET", `/api/news/article?url=${encodeURIComponent("https://127.0.0.1:3000/")}`, { headers: same })
+    expect([off.status, json(off)]).toEqual([400, { ok: false, error: "url_not_allowed" }])
+    const r = await call("GET", `/api/news/article?url=${encodeURIComponent("https://decrypt.co/1")}`, { headers: same })
+    expect([r.status, json(r)]).toEqual([502, { ok: false, error: "upstream_failed" }])
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it("shares one per-IP limit across both news routes", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", MIDBOOK_NEWS_RATE_LIMIT: "1" } })
+    expect((await call("GET", "/api/news/feed?source=decrypt", { headers: same })).status).toBe(502)
+    expect((await call("GET", "/api/news/article?url=x", { headers: same })).status).toBe(429)
+  })
+})
+
 describe("one implementation", () => {
   it("the Vite plugins and the production server import the same route modules", () => {
     const read = (f: string) => readFileSync(path.resolve(f), "utf8")
@@ -688,7 +745,31 @@ describe("one implementation", () => {
     expect(read("server/prod-server.ts")).toContain("./api/execute-route.ts")
     expect(read("server/prod-server.ts")).toContain("./mcp/http.ts")
     expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")
+    expect(read("server/polymarket/vite-plugin.ts")).toContain("../api/polymarket-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/polymarket-route.ts")
+    expect(read("server/news/vite-plugin.ts")).toContain("../api/news-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/news-route.ts")
   })
 })
 
 afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+describe("/api/connectors", () => {
+  it("GET lists connectors from env presence only, and never echoes a value", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", TELEGRAM_BOT_TOKEN: "sentinel-token", HL_TESTNET_AGENT_KEY: "sentinel-key" } })
+    const r = await call("GET", "/api/connectors")
+    expect(r.status).toBe(200)
+    const body = json(r)
+    expect(body.offline).toBe(true)
+    const telegram = body.connectors.find((c: { id: string }) => c.id === "telegram")
+    expect(telegram.status).toBe("configured")
+    const hl = body.connectors.find((c: { id: string }) => c.id === "hyperliquid")
+    expect(hl.capabilities[1].status).toBe("testnet")
+    expect(r.body).not.toContain("sentinel")
+  })
+
+  it("405s POST", async () => {
+    await start()
+    expect((await call("POST", "/api/connectors")).status).toBe(405)
+  })
+})

@@ -10,8 +10,8 @@ import { QUOTE_TITLE, fetchQuote, type QuoteState } from "@/lib/quote"
 
 const STATUS_LABEL: Record<DraftStatus, string> = { drafted: "Intent stated", approved: "Approved", rejected: "Rejected" }
 const STATUS_CLASS: Record<DraftStatus, string> = {
-  drafted: "bg-amber-100 text-amber-900",
-  approved: "bg-green-600 text-white",
+  drafted: "bg-status-drifting-bg text-status-drifting",
+  approved: "bg-status-healthy-bg text-status-healthy",
   rejected: "bg-muted text-muted-foreground",
 }
 
@@ -21,12 +21,18 @@ export function DraftCard({
   source,
   onApprove,
   onReject,
+  actions,
   children,
+  why,
 }: {
   draft: Draft
   source: DataSource
+  // Why the intent was stated (the chat's drift reason plus any cited news source). Plain text.
+  why?: string
   onApprove: () => void
   onReject: () => void
+  // Extra buttons beside Approve / Reject (the chat's Adjust). Shown even for a denied intent.
+  actions?: ReactNode
   // Shown under the card's text, e.g. the M7 execute step for an approved intent.
   children?: ReactNode
 }) {
@@ -43,7 +49,7 @@ export function DraftCard({
   }, [d.market, d.side, d.size, d.notionalUsd, denied])
   const preview = live ?? demoPreview(d)
   return (
-    <div className="min-w-0 space-y-3 rounded-md border p-4" data-testid={`draft-card-${u}`}>
+    <div className="min-w-0 space-y-3 rounded-2xl border border-raised bg-panel/60 p-4" data-testid={`draft-card-${u}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">Intent: {u}</h3>
         <Badge className={STATUS_CLASS[d.status]} data-testid={`draft-status-${u}`}>
@@ -56,6 +62,11 @@ export function DraftCard({
       <p className="break-words" data-testid={`draft-summary-${u}`}>
         {describeDraft({ ...d, size: preview.size })}
       </p>
+      {why && (
+        <p className="break-words text-sm text-muted-foreground" data-testid={`draft-why-${u}`}>
+          {why}
+        </p>
+      )}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-5">
         <Item label="Side" value={d.side === "sell" ? "Sell (add to short)" : "Buy (reduce-only)"} />
         <Item label="Size" value={`${size(preview.size)} ${d.market}`} testid={`draft-size-${u}`} />
@@ -77,14 +88,19 @@ export function DraftCard({
           {new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
         </p>
       )}
-      {d.status === "drafted" && !denied && (
+      {((d.status === "drafted" && !denied) || actions) && (
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={onApprove} data-testid={`draft-approve-${u}`}>
-            Approve
-          </Button>
-          <Button size="sm" variant="outline" onClick={onReject} data-testid={`draft-reject-${u}`}>
-            Reject
-          </Button>
+          {d.status === "drafted" && !denied && (
+            <>
+              <Button className="h-9 rounded-full px-5" onClick={onApprove} data-testid={`draft-approve-${u}`}>
+                Approve
+              </Button>
+              <Button className="h-9 rounded-full px-4" variant="outline" onClick={onReject} data-testid={`draft-reject-${u}`}>
+                Reject
+              </Button>
+            </>
+          )}
+          {actions}
         </div>
       )}
       <p className="text-sm text-muted-foreground" data-testid={`draft-footer-${u}`}>

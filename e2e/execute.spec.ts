@@ -25,7 +25,7 @@ async function mockExecute(page: Page, reply: { status: number; json: unknown })
 }
 
 async function approveSol(page: Page) {
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("exec-btn-SOL")).toHaveCount(0)
   await page.getByTestId("draft-approve-SOL").click()
@@ -117,7 +117,7 @@ test("a refusal is shown in words and nothing else happens", async ({ page }) =>
 test("a denied or rejected intent never shows Execute", async ({ page }) => {
   await mockAuditPosting(page)
   await mockExecute(page, { status: 500, json: {} })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Intent stated")
   await expect(page.getByTestId("exec-btn-ETH")).toHaveCount(0)
@@ -130,7 +130,7 @@ test("a denied or rejected intent never shows Execute", async ({ page }) => {
 
 test("the testnet order size states a small intent that M6 still checks", async ({ page }) => {
   await mockAuditPosting(page)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByText("Testnet order size (USD)")).toBeVisible()
   await page.getByTestId("intent-notional").fill("15")
   await page.getByTestId("draft-btn-SOL").click()
