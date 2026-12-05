@@ -7,6 +7,7 @@ import {
   type NetPnl,
   type Term,
 } from "../src/lib/explain.ts"
+import type { AttachedSource } from "../src/lib/signals/types.ts"
 
 // Framework-agnostic: a Vite plugin mounts it in dev and preview, and a later deploy can wrap
 // the same function in a Node or Hono server.
@@ -29,7 +30,7 @@ const isNumberOrNull = (v: unknown) => v === null || (typeof v === "number" && N
 const isBool = (v: unknown) => typeof v === "boolean"
 const isFiniteNumber = (v: unknown) => typeof v === "number" && Number.isFinite(v)
 
-const FIELDS: Record<Exclude<keyof ExplainInput, "thresholds" | "netPnl" | "account">, (v: unknown) => boolean> = {
+const FIELDS: Record<Exclude<keyof ExplainInput, "thresholds" | "netPnl" | "account" | "sources">, (v: unknown) => boolean> = {
   underlying: (v) => typeof v === "string" && v.length < MAX_STRING,
   spotSize: isNumberOrNull,
   spotNotionalUsd: isNumberOrNull,
@@ -104,6 +105,29 @@ function parseAccount(v: unknown): Account | null {
   }
 }
 
+// Attached news sources (optional). Rebuilt from known fields with hard length caps; anything off rejects the body.
+export const MAX_SOURCES = 5
+const isText = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max
+
+function parseSources(v: unknown): AttachedSource[] | null {
+  if (!Array.isArray(v) || v.length > MAX_SOURCES) return null
+  const out: AttachedSource[] = []
+  for (const s of v) {
+    if (!isObject(s) || !isText(s.title, 200) || !isText(s.sourceName, 40) || !isText(s.url, 500)) return null
+    if (!/^https:\/\/[^\s]+$/.test(s.url as string)) return null
+    if (s.excerpt !== undefined && !(typeof s.excerpt === "string" && s.excerpt.length <= 600)) return null
+    if (s.publishedAt !== undefined && s.publishedAt !== null && !isText(s.publishedAt, 40)) return null
+    out.push({
+      title: s.title as string,
+      url: s.url as string,
+      sourceName: s.sourceName as string,
+      ...(s.excerpt === undefined ? {} : { excerpt: s.excerpt as string }),
+      ...(s.publishedAt === undefined ? {} : { publishedAt: s.publishedAt as string | null }),
+    })
+  }
+  return out
+}
+
 // Rebuilds the input from known fields only, so nothing extra reaches the prompt.
 function parseInput(body: unknown): ExplainInput | null {
   if (!isObject(body) || !isObject(body.input)) return null
@@ -114,11 +138,14 @@ function parseInput(body: unknown): ExplainInput | null {
   const netPnl = parseNetPnl(raw.netPnl)
   const account = parseAccount(raw.account)
   if (!netPnl || !account) return null
+  const sources = raw.sources === undefined ? undefined : parseSources(raw.sources)
+  if (sources === null) return null
   return {
     ...(Object.fromEntries(Object.keys(FIELDS).map((k) => [k, raw[k]])) as Omit<ExplainInput, "thresholds" | "netPnl" | "account">),
     netPnl,
     account,
     thresholds: { driftPct: t.driftPct as number, liqDistancePct: t.liqDistancePct as number },
+    ...(sources ? { sources } : {}),
   }
 }
 

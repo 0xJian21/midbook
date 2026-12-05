@@ -90,11 +90,12 @@ rm -rf /tmp/mbci && git clone -q <repo> /tmp/mbci && cd /tmp/mbci && git checkou
 
 Never put values in the repo, logs or prompts. Never give a secret a `VITE_` name. All of these are server-side only (`server/`, `scripts/`) and listed in `.env.example` (and `deploy/midbook.env.example`), except `M7_LIVE_COIN` and `PW_PORT`.
 
-- Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` (also gates execute, execute-preview, quote and ENS), `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`, `MIDBOOK_TRUST_PROXY`
+- Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` (also gates execute, execute-preview, quote, ENS, Polymarket and news), `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`, `MIDBOOK_TRUST_PROXY`
 - Production server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`
 - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
 - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
 - Ethereum read-only (Uniswap quote, ENS): `MIDBOOK_ETH_RPC_URL`, `MIDBOOK_AGENT_ENS`, `MIDBOOK_QUOTE_RATE_LIMIT`, `MIDBOOK_QUOTE_RATE_WINDOW_MS`, `MIDBOOK_ENS_RATE_LIMIT`, `MIDBOOK_ENS_RATE_WINDOW_MS`
+- Signals read-only (Polymarket trends, news RSS; no keys): `MIDBOOK_POLYMARKET_RATE_LIMIT`, `MIDBOOK_POLYMARKET_RATE_WINDOW_MS`, `MIDBOOK_NEWS_RATE_LIMIT`, `MIDBOOK_NEWS_RATE_WINDOW_MS`
 - M7 testnet execute: `HL_TESTNET_AGENT_KEY`, `HL_TESTNET_MASTER_ADDRESS`, `MIDBOOK_EXECUTE_RATE_LIMIT`, `MIDBOOK_EXECUTE_RATE_WINDOW_MS`, `MIDBOOK_EXECUTE_PREVIEW_RATE_LIMIT`, `MIDBOOK_EXECUTE_PREVIEW_RATE_WINDOW_MS`. The live spec only: `M7_LIVE_COIN`
 - Playwright only: `PW_PORT`
 

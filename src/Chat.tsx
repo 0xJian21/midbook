@@ -305,7 +305,8 @@ function Thread({ s }: { s: Session }) {
               )}
             </div>
           ))}
-          <div ref={end} />
+          {/* Scrolled to on a new message; the margin keeps the last message clear of the sticky composer. */}
+          <div ref={end} className="scroll-mb-36" />
         </div>
         <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
@@ -380,6 +381,15 @@ function TextView({ m, s }: { m: TextMessage; s: Session }) {
       >
         {m.text}
       </p>
+      {m.action === "prediction" && (
+        <Link
+          to={`/app/strategies?template=prediction&session=${s.id}`}
+          className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          data-testid="chat-open-prediction"
+        >
+          Open the perp + prediction hedge
+        </Link>
+      )}
       {m.action === "fix" && (
         <Button className="h-10 rounded-full px-5" onClick={() => stateFix(s.id)} data-testid="chat-state-fix">
           State the fix

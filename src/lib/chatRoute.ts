@@ -13,6 +13,7 @@ export type ChatIntent =
   | { kind: "recheck" }
   | { kind: "help" }
   | { kind: "trust" }
+  | { kind: "prediction" }
   | { kind: "need_address"; asked: "explain" | "fix" | "recheck" }
 
 const ADDRESS_IN_TEXT = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/
@@ -24,6 +25,8 @@ const FIX = /\b(fix|rebalance|re-?hedge|hedge it|propose|intent|adjust)\b/i
 const RECHECK = /\b(check|refresh|re-?run|again|status|my hedge|update|reload)\b/i
 const TRUST = /\b(approv\w*|one-time|withdraw\w*|safe|security|custody|permissions?)\b/i
 const DEMO = /\b(demo|sample|example portfolio)\b/i
+// The perp + prediction-market hedge template (Track 5): "hedge with a prediction market", "perp + polymarket".
+const PREDICTION = /\bprediction[- ]markets?\b|\bperps?\s*(?:\+|and|&|plus|with)\s*polymarket\b|\bhedge\b.*\bpolymarket\b/i
 
 export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
   // Requests for keys or seeds are refused before anything else is read.
@@ -31,6 +34,7 @@ export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
   const address = text.match(ADDRESS_IN_TEXT)?.[0]
   if (address) return { kind: "check", address }
   if (PARTIAL_ADDRESS.test(text)) return { kind: "bad_address" }
+  if (PREDICTION.test(text)) return { kind: "prediction" }
   if (DEMO.test(text)) return { kind: "demo" }
   if (TRUST.test(text)) return { kind: "trust" }
   const asked = EXPLAIN.test(text) ? "explain" : FIX.test(text) ? "fix" : RECHECK.test(text) ? "recheck" : null
