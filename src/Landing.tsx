@@ -273,13 +273,7 @@ export default function Landing() {
         <p className="mx-auto max-w-5xl px-6 py-4 text-sm text-muted-foreground">
           Reads public Hyperliquid data. Executes only on Hyperliquid testnet,
           one approved order at a time; mainnet is blocked in code. Built for
-          ETHGlobal Agentic Markets.{" "}
-          <Link
-            to="/slides"
-            className="rounded-sm text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Pitch slides
-          </Link>
+          ETHGlobal Agentic Markets.
         </p>
       </footer>
     </div>

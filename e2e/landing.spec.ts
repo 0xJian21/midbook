@@ -29,7 +29,6 @@ async function expectLanding(page: Page) {
   await expect(security.getByText(/Mainnet is blocked in code/)).toBeVisible()
   await expect(page.getByText(/read-only and holds no keys|Phase 1 is read-only|waits for your explicit approval/i)).toHaveCount(0)
   await expect(page.locator("footer").getByText(/Executes only on Hyperliquid testnet/)).toBeVisible()
-  await expect(page.locator("footer").getByRole("link", { name: "Pitch slides" })).toHaveAttribute("href", "/slides")
   await expect(page.getByText(/agent wallet|revoke|transfer/i)).toHaveCount(0)
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
   await expect(page.getByText(/quantum|AI-proof/i)).toHaveCount(0)

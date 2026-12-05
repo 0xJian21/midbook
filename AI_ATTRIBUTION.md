@@ -552,7 +552,7 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `docs/prompts/landing-slides.md` | Claude Code (Opus) | The task prompt for this run, verbatim apart from local paths. |
 | `src/Landing.tsx`, `e2e/landing.spec.ts` | Claude Code (Opus) | Security paragraph, security cards and footer rewritten to match M7 as built (testnet only, option B demo signer, option C not built, caps denied not queued); e2e updated. |
-| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. |
+| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. Removed in Track 1 (branch `track1-landing`): the landing is now the presentation. |
 ## Issue #40 follow-ups (branch `feedback-40`)
 
 | Path | Author | Notes |
@@ -624,3 +624,9 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `design/` (brand kit: mascot, logo, icon, tokens, sheets; `design/references/`; `design/README.md`) | human (supplied by Jian) | v2 brand kit and visual references, re-exported into the repo on Dec 5; references are screenshots used only for visual checks. |
 | `docs/HANDOVER_V2.md` | human (supplied by Jian) | v2 handover: positioning and Tracks 1 to 6. |
 | `public/favicon.svg` (v2) | human (supplied by Jian) | Replaced the Vite default with the brand-kit idle mascot (`design/brand-kit/mascot/midbook-mascot-idle.svg`). |
+
+## Landing v2 (branch `track1-landing`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `src/App.tsx`, `src/Console.tsx`, `src/Landing.tsx`, `e2e/landing.spec.ts` (Slides removal) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | HANDOVER_V2 Track 1: `/slides` route, `src/Slides.tsx` and `e2e/slides.spec.ts` deleted; the console sidebar and landing footer links to it removed. |
