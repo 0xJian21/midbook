@@ -5,6 +5,9 @@ import { fetchEnsIdentity } from "./ens.ts"
 import { formatUsd } from "./hedge.ts"
 import { fetchMid } from "./hyperliquid.ts"
 import { fetchQuote } from "./quote.ts"
+import { fetchTrending, headlineOdds, TrendingError } from "./signals/polymarket.ts"
+import { probability } from "./signals/suggest.ts"
+import { SIGNAL_UNDERLYINGS } from "./signals/types.ts"
 
 export type ConnectorStatus = "live" | "read_only" | "testnet" | "configured" | "not_configured" | "coming_soon"
 export type CapabilityKind = "read" | "quote" | "resolve" | "audit" | "execute" | "tools" | "paywall" | "alerts" | "explain"
@@ -59,6 +62,18 @@ export const ENS_TEST_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
 const TESTS: Record<string, (doFetch: typeof fetch, signal: AbortSignal) => Promise<TestResult>> = {
   async hyperliquid(_doFetch, signal) {
     return { ok: true, text: `ETH mid ${formatUsd(await fetchMid("ETH", signal))}` }
+  },
+  async polymarket(doFetch, signal) {
+    const r = await fetchTrending([...SIGNAL_UNDERLYINGS], signal, doFetch).catch((e: unknown) => {
+      if (e instanceof TrendingError) return `Trends read failed: ${e.message}`
+      throw e
+    })
+    if (typeof r === "string") return { ok: false, text: r }
+    const { markets } = r
+    const top = [...markets].sort((a, b) => b.volume24h - a.volume24h)[0]
+    if (!top) return { ok: false, text: "No open ETH, BTC, SOL or HYPE markets right now" }
+    const odds = headlineOdds(top)
+    return { ok: true, text: `Top: '${top.question}' ${probability(odds.price)} ${odds.outcome.toUpperCase()}` }
   },
   async uniswap(doFetch) {
     const q = await fetchQuote("ETH", 1, doFetch)
