@@ -5,6 +5,7 @@ import { fetchEnsIdentity } from "./ens.ts"
 import { formatUsd } from "./hedge.ts"
 import { fetchMid } from "./hyperliquid.ts"
 import { fetchQuote } from "./quote.ts"
+import { fetchFeed } from "./signals/news.ts"
 
 export type ConnectorStatus = "live" | "read_only" | "testnet" | "configured" | "not_configured" | "coming_soon"
 export type CapabilityKind = "read" | "quote" | "resolve" | "audit" | "execute" | "tools" | "paywall" | "alerts" | "explain"
@@ -87,6 +88,10 @@ const TESTS: Record<string, (doFetch: typeof fetch, signal: AbortSignal) => Prom
     const j = (await res.json()) as { result?: { tools?: { name?: unknown }[] } }
     const names = (j.result?.tools ?? []).map((t) => t.name).filter((n): n is string => typeof n === "string")
     return names.length ? { ok: true, text: `Tools: ${names.join(", ")}` } : { ok: false, text: "MCP listed no tools" }
+  },
+  async news(doFetch, signal) {
+    const [latest] = await fetchFeed("coindesk", signal, doFetch)
+    return latest ? { ok: true, text: `CoinDesk: ${latest.title}` } : { ok: false, text: "The CoinDesk feed has no stories" }
   },
   async x402(doFetch) {
     const res = await doFetch("/api/x402/summary")

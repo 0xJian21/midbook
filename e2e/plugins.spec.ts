@@ -22,7 +22,7 @@ const CONNECTORS = {
     connector("telegram", "Telegram bot", "configured", [cap("alerts", "Alerts", "configured")]),
     connector("openrouter", "OpenRouter LLM", "not_configured", [cap("explain", "Explain", "not_configured")]),
     connector("polymarket", "Polymarket", "coming_soon", [cap("read", "Read trends", "coming_soon")]),
-    connector("news", "News", "coming_soon", [cap("read", "Read RSS", "coming_soon")]),
+    connector("news", "News", "read_only", [cap("read", "Read RSS", "live")]),
   ],
 }
 
@@ -42,10 +42,11 @@ test("cards render each connector's status from /api/connectors", async ({ page 
   await expect(page.getByTestId("plugin-status-openrouter")).toHaveText("Not configured")
   await expect(page.getByTestId("plugin-status-polymarket")).toHaveText("Coming soon")
   await expect(page.getByTestId("plugin-card-hyperliquid")).toContainText("Execute testnet")
+  await expect(page.getByTestId("plugin-status-news")).toHaveText("Read-only")
   // Config-only connectors have no live call; upcoming ones have no Test either.
   await expect(page.getByTestId("plugin-test-telegram")).toHaveCount(0)
   await expect(page.getByTestId("plugin-card-telegram")).toContainText("Config status only")
-  await expect(page.getByTestId("plugin-test-news")).toHaveCount(0)
+  await expect(page.getByTestId("plugin-test-polymarket")).toHaveCount(0)
 })
 
 test("a Test button shows the real call's result inline, and an error honestly", async ({ page }) => {
@@ -83,7 +84,7 @@ test("Add connector opens a dialog with the upcoming connectors and the one-time
   const dialog = page.getByRole("dialog", { name: "Add a connector" })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByTestId("plugin-add-polymarket")).toContainText("Coming soon")
-  await expect(dialog.getByTestId("plugin-add-news")).toBeVisible()
+  await expect(dialog.getByTestId("plugin-add-news")).toHaveCount(0)
   await expect(dialog.getByTestId("plugin-add-more-dexs")).toContainText("More DEXs via MCP")
   await expect(dialog).toContainText("Connecting is read-only first")
   await expect(dialog).toContainText("one-time key")
