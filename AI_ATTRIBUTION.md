@@ -678,3 +678,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | Path | Author | Notes |
 | --- | --- | --- |
 | `src/lib/signals/polymarket.ts`, `src/lib/signals/polymarket.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 4: browser client for GET /api/polymarket/trending: AbortSignal, strict parse (whole reply refused on any malformed market; links only to polymarket.com/event pages), server error codes in plain words. |
+| `src/lib/signals/trends.ts`, `src/lib/signals/trends.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 4: pure "Checked Polymarket trends" step (underlyings to ask about, one-line result, detail lines) and the pick of suggestions shown (at most three legs, two per underlying, three related). |
