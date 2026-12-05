@@ -39,7 +39,7 @@ export function PermissionsCard() {
           </p>
         </div>
       </div>
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} noValidate className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Per-order cap (USD)" hint={`up to ${formatUsd(server.maxOrderUsd)}`}>
             <Input
