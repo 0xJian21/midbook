@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
-import { Blocks, Check, ChartCandlestick, Layers, Menu, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { Blocks, Check, ChartCandlestick, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { SignalsPanel } from "@/SignalsPanel"
+import { useSignalDrop } from "@/useSignals"
 import { WalletButton } from "@/WalletButton"
 import Logo from "@/Logo"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
@@ -42,6 +44,10 @@ export function ConsoleLayout() {
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === location.key
   const setOpen = (o: boolean) => setOpenAt(o ? location.key : null)
+  const [signals, setSignals] = useState(false)
+  // Signals drop into the chat pages; the portfolio map takes its own drops.
+  const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
+  const drop = useSignalDrop()
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenAt(null)
@@ -72,7 +78,25 @@ export function ConsoleLayout() {
           </div>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col" {...(chatRoute ? drop.props : {})} data-testid="chat-drop">
+        {chatRoute && drop.over && (
+          <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-accent/70 bg-accent/5 text-sm font-medium text-accent">
+            Drop to add to this chat
+          </div>
+        )}
+        {!signals && (
+          <button
+            type="button"
+            onClick={() => setSignals(true)}
+            aria-label="Open signals: News and Polymarket"
+            aria-expanded={signals}
+            className="fixed top-3 right-3 z-30 hidden items-center gap-1.5 rounded-full border border-raised bg-panel/80 px-3 py-1.5 text-sm text-muted-foreground shadow-lg backdrop-blur outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            data-testid="signals-toggle"
+          >
+            <Newspaper className="size-4 text-accent" aria-hidden="true" />
+            News · Polymarket
+          </button>
+        )}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-raised/70 bg-background/85 px-3 backdrop-blur md:hidden">
           <button
             type="button"
@@ -86,16 +110,33 @@ export function ConsoleLayout() {
           <Link to="/" aria-label="Midbook home" className="rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Logo />
           </Link>
+          <button
+            type="button"
+            aria-label="Open signals: News and Polymarket"
+            onClick={() => setSignals(true)}
+            className="ml-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+            data-testid="signals-toggle-mobile"
+          >
+            <Newspaper className="size-5" aria-hidden="true" />
+          </button>
           <Link
             to="/app"
             aria-label="New chat"
-            className="ml-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+            className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
           >
             <Plus className="size-5" aria-hidden="true" />
           </Link>
         </header>
         <Outlet />
       </div>
+      {signals && (
+        <aside
+          aria-label="Signals"
+          className="fixed inset-y-0 right-0 z-50 w-[min(22rem,90vw)] border-l border-raised bg-panel shadow-2xl animate-in slide-in-from-right lg:sticky lg:top-0 lg:z-auto lg:h-svh lg:w-80 lg:shrink-0 lg:bg-panel/40 lg:shadow-none"
+        >
+          <SignalsPanel onClose={() => setSignals(false)} />
+        </aside>
+      )}
     </div>
   )
 }
