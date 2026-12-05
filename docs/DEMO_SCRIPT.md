@@ -1,67 +1,86 @@
-# Demo script (about 2:30, at most 3:00)
+# Demo script (about 2:45, at most 3:00)
 
-The recording script for the ETHGlobal "Agentic Markets" demo video (issue #34). Each step lists what is on screen, what to say, and how long it takes. Every console figure is invented demo data, and the UI labels it "Demo data". Nothing in the main path sends anything to an exchange. Optional step 4b places one real order on Hyperliquid **testnet**.
+The recording script for the ETHGlobal "Agentic Markets" demo video (issue #34). It is presented **from the landing**, which is now the presentation (the old `/slides` deck is gone, and `/slides` redirects to `/`), then moves into the live console. Each step lists what is on screen, what to say, and how long it takes.
 
-Checked against `main` at `9eba672` on 2026-12-05 by clicking through `/slides` and `/app?demo=1` at 1440x900 on the Vite dev server with no `.env`. The quoted UI strings come from that run. The Telegram steps were checked against `server/telegram/` and its mocked tests, not re-run against the real Telegram API for this script. Run them once before recording (see the checklist).
+Every console figure in the main path is invented demo data, labelled "Demo data" on screen. Polymarket markets and news feeds are live but read-only. The main path sends nothing to an exchange. The optional step 8b places one real IOC order on Hyperliquid **testnet**, and only with Jian's OK for that run.
+
+The UI strings in quotes were checked against the code on branch `track6-submission` (`src/Landing.tsx`, `src/Chat.tsx`, `src/DraftCard.tsx`, `src/ExecutePanel.tsx`, `src/AttachSource.tsx`, `src/SuggestionCards.tsx`, `src/Strategies.tsx`, `src/PredictionHedge.tsx`, `src/Plugins.tsx`) and their Playwright specs. Figures shown as "…" depend on live prices.
 
 ## Pre-recording checklist
 
-- [ ] **Pick the server.** Record locally with `pnpm dev:testnet`. It loads your local `.env`: the Hedera operator, plus `HL_TESTNET_AGENT_KEY` for step 4b. With the Hedera operator set, Approve posts to the audit topic and the card stays clean. Without it (plain `pnpm dev`, or the public demo host), the audit panel shows "The last event could not be recorded on Hedera. The console keeps working." The approved card then shows "The server did not record this approval, so Execute is unavailable. State the intent again." Both lines are honest, but explaining them costs time.
-- [ ] Explain calls the LLM only if `OPENROUTER_API_KEY` is in that `.env`. With it, the footer reads "AI explanation (<model>)" instead of "Rule-based explanation". Either is fine. Say whichever you see.
-- [ ] Each server process accepts at most 25 audit posts. One run of this script uses 3, or 5 with step 4b. Restart the server between full rehearsals, never in the middle of a take.
-- [ ] Browser window at 1440x900 and 100% zoom. Hide the bookmarks bar and extensions, and turn notifications off.
-- [ ] Clear localStorage for the origin (DevTools > Application > Local storage > Clear), then reload. This removes earlier intents, decisions and watchlist entries.
-- [ ] Open three tabs in this order: `http://localhost:5173/slides#1`, `http://localhost:5173/app?demo=1`, and https://hashscan.io/testnet/topic/0.0.11719294, scrolled to show sequence numbers 15 to 17.
-- [ ] Telegram: run `pnpm bot` in a terminal with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_CHAT_ID` set. Values stay in your `.env`; only the names appear here. Wait for the "Midbook Telegram bot started" log line. Send `/status` and `/explain` once off camera to confirm the bot answers. Pick a public Hyperliquid address that holds a spot long and a perp short on the same coin, and keep it in your clipboard. Open the bot chat in Telegram Desktop or Web and clear older messages.
-- [ ] Optional: set `TELEGRAM_DEMO_ALERT=1` (exactly `1`). On startup the bot then sends one "Demo data" SOL drift intent with Approve and Reject buttons.
-- [ ] Step 4b only: get Jian's OK for this run, and check that `HL_TESTNET_AGENT_KEY` is in `.env`. Keep `pnpm dev:testnet` running from step 5 until the fill appears.
-- [ ] Recorder at 1440x900, microphone checked. Record one 10-second test clip and play it back.
+- [ ] **Pick the server.** Record locally with `pnpm dev:testnet`. It loads your local `.env`: the Hedera operator (so approvals are recorded and the audit link works), plus `HL_TESTNET_AGENT_KEY` for step 8b. Without the Hedera operator (plain `pnpm dev`, or the public demo host), an approved card says "The server has not recorded this approval yet, so Execute is unavailable." That is honest, but costs time to explain.
+- [ ] Explain calls the LLM only if `OPENROUTER_API_KEY` is in that `.env`. The footer then reads "AI explanation (<model>)" instead of "Rule-based explanation". Either is fine. Say whichever you see.
+- [ ] Each server process accepts at most 25 audit posts. One run of this script uses 2 to 4 (each stated intent posts one, the approval one, an execution one). Restart the server between full rehearsals, never in the middle of a take.
+- [ ] Browser at 1440x900 and 100% zoom. Hide the bookmarks bar and extensions, and turn notifications off.
+- [ ] Clear localStorage for `http://localhost:5173` (DevTools > Application > Local storage > Clear), then reload. This empties the chat history and the watchlist, so the home screen shows the three default chips.
+- [ ] Open three tabs: `http://localhost:5173/`, `http://localhost:5173/app`, and https://hashscan.io/testnet/topic/0.0.11719294.
+- [ ] **Rehearse the live parts once, off camera.** (1) In a demo chat, open the paperclip and look through the feeds for a story whose headline names Solana or SOL before any other coin: the demo's focus hedge is SOL, and only a story that mentions it is cited. Note which outlet has one. (2) Check that the "Signals" card shows at least one suggestion card for the demo portfolio. If it shows "No suggestion: …", say that line instead; the markets change during the day. (3) On Plugins, press Test on Hyperliquid, Polymarket and Hedera HCS once.
+- [ ] Step 8b only: get Jian's OK for this run, and check that `HL_TESTNET_AGENT_KEY` is in `.env`. Afterwards, close the position from the CLI with `pnpm hl:close --coin SOL`.
+- [ ] Recorder at 1440x900, microphone checked. Record a 10-second test clip and play it back.
 
 ## Script
 
+### Part 1: the landing (about 1:00)
+
+Click once on an empty part of the page so it has focus, then use **PageDown** (or Space, or the down or right arrow) to step one section at a time. Each section has a hash, so `/#approve` opens straight at that section if you need to retake a part. Home and End jump to the first and last section.
+
 | # | Time | On screen | Say |
 | --- | --- | --- | --- |
-| 1 | 0:00 to 0:20 | `/slides#1`, titled "An agent for your whole on-chain portfolio". Press the right arrow once for slide 2, "Basis hedges break silently". Press it three more times for slide 5, "From address to audited testnet order". | "Midbook is an agent for Hyperliquid basis traders: spot long, perp short. These hedges break quietly. Sizes drift, funding flips, liquidation creeps closer, and nobody watches the pair around the clock. Midbook watches each hedge and explains what's off. It states the fix as an intent and sends an order only after you approve it, on testnet." |
-| 2 | 0:20 to 0:35 | Switch to the `/app?demo=1` tab. Point at the "Demo data" chip, then at the Hedge groups table: HYPE hedged at 0.00%, ETH drifted at +30.00%, SOL drifted at +2.91% with "Near liquidation". | "This is the console on demo data, and it's labelled as demo data. Legs on the same coin are grouped into one hedge. HYPE is fine. ETH is thirty percent under-hedged. SOL drifted a little and is ten percent from liquidation." |
-| 3 | 0:35 to 0:55 | Click the Explain icon on the ETH row. The "Explain: ETH" panel shows "What's off", "Why it matters" and "Safe to ignore". | "Explain puts it in plain words: what's off, why it matters, and what's safe to ignore. It cites the group's own numbers. It also says what the data can't show: lending yield, fees and slippage are 'not available', so it never invents a net PnL." |
-| 4 | 0:55 to 1:15 | Click State intent on ETH. The card reads "Sell 3 ETH perp, about $9,000.00, to cut drift from +30.00% to 0.00%", with the rule line "Over the per-order cap of $500.00, so Midbook won't put this intent up for approval." It has no Approve or Reject button. Point at "Onchain hedge alternative: spot price check" (Uniswap v3 QuoterV2, Ethereum, WETH/USDC 0.05%). | "To fix ETH, Midbook states an intent: sell three ETH perp, about nine thousand dollars. The policy says no. That's over the five-hundred-dollar per-order cap, so there's no Approve button at all. Underneath is a live Uniswap v3 price check for the spot side. It's only a quote. Nothing is swapped." |
-| 5 | 1:15 to 1:35 | Click State intent on SOL. The card reads "Sell … SOL perp, about $300.00, to cut drift from +2.91% to 0.00%", then "Size at the live testnet price, …", then "Allowed by: within caps ($500 per order, $2,000 per day)". Click Approve. The status changes to Approved, with a time. | "SOL's fix is about three hundred dollars. That's inside the caps, so it goes up for approval. The size uses the live Hyperliquid testnet price. I approve it. Approving only records my decision. Nothing goes to the exchange yet." |
-| 6 | 1:35 to 1:55 | Scroll to the Audit log ("Topic 0.0.11719294"). Show the newest events, then the Dec 4 entries: #15 Intent stated, #16 Approved, and #17 Executed on testnet, "SOL sell $15.00, order 66472463345 filled". Switch to the HashScan tab and show the same sequence numbers on the topic. | "Every intent, denial, approval and execution goes to a Hedera Consensus Service topic on testnet. This is yesterday's run: a fifteen-dollar SOL intent, approved, then executed on Hyperliquid testnet. Order 66472463345, filled. HashScan shows the same messages. The log is evidence, not a control." |
-| 4b | adds about 0:25, optional | See "Step 4b" below. Do it right after step 5, and shorten step 7 to `/status` only. | |
-| 7 | 1:55 to 2:15 | The Telegram chat. Send `/status <address>` and show the reply (hedge groups, drift, funding, liquidation distance). Send `/explain <address> <COIN>` and show the three-part reply. If you set `TELEGRAM_DEMO_ALERT=1`, scroll to the demo SOL intent with its Approve and Reject buttons. | "Midbook is Telegram-first. Status and Explain work from the chat. Alerts for drift, funding flips and liquidation distance land here too, and an allowed intent comes with Approve and Reject buttons. The bot only accepts my own chat, and Telegram never executes anything." |
-| 8 | 2:15 to 2:22 | `/slides#7`, "Built on Hyperliquid, Hedera, Uniswap and ENS". | "Other agents can read the same data over MCP, through two read-only tools. An x402 payment gate answers with a 402 challenge. It doesn't settle payments yet." |
-| 9 | 2:22 to 2:35 | `/slides#6`, "Caps, approval, testnet, and honest limits". Hold on the "Honest limits" box. | "The safety model: five hundred dollars per order, two thousand per day, an allowlist that fails closed, a human approval every time, and a testnet host pinned in code. Today a labelled demo signer, the server's own testnet API wallet, signs the order. That's option B. Option C, a fresh one-time key that your wallet approves for each move, is designed but not built. That's Midbook." |
+| 1 | 0:00 to 0:12 | `/` hero: the mascot with venue chips orbiting, "An agent for your whole on-chain portfolio." | "This is Midbook, an agent for your whole on-chain portfolio. You connect wallets and venues, it reads them, explains what changed, and drafts every action for you to approve." |
+| 2 | 0:12 to 0:22 | PageDown to `#connect`, "Connect wallets and venues." | "Venues are connectors. Hyperliquid is the first one. Uniswap, ENS, Hedera, Polymarket and news feeds sit beside it, and more plug in the same way. The agent reads everything and holds nothing." |
+| 3 | 0:22 to 0:30 | PageDown to `#ask`, "Ask in plain words." | "You ask in plain words. It shows its work: drift, PnL and funding, explained from your own numbers." |
+| 4 | 0:30 to 0:42 | PageDown to `#approve`, "Every action is an intent you approve once." | "Every action is an intent. The policy checks the caps, you approve that one intent with a single-use approval, the order fills on Hyperliquid testnet, and the result is written to Hedera. Today a labelled demo signer places the testnet order." |
+| 5 | 0:42 to 0:50 | PageDown to `#signals`, "News and markets, turned into suggestions." | "Signals: Polymarket trends and the news you attach, read against your positions. These are suggestions, a preview." |
+| 6 | 0:50 to 0:56 | PageDown to `#hedge`, "Hedge a perp with a prediction market." | "And a new hedge: a perp leg on testnet, paired with a prediction-market leg shown as a preview." |
+| 7 | 0:56 to 1:05 | PageDown to `#trust`, "Nothing moves without your yes." Hold on the four cards and the small line under them. | "Nothing moves without your yes. One approval per action, it never asks for your keys, it can't withdraw, and mainnet is blocked in code. Let's see it live." |
 
-Total: about 2:35 without step 4b, about 3:00 with it.
+The landing's figures are illustrations of the UI, not live data. Don't read them out as results.
 
-### Step 4b: execute on testnet (optional, about 25 s)
+### Part 2: the live console (about 1:55)
 
-This step needs `pnpm dev:testnet` with your `.env` (the Hedera operator and `HL_TESTNET_AGENT_KEY`), and Jian's OK for this run. It places one real IOC order on Hyperliquid testnet.
+| # | Time | On screen | Say |
+| --- | --- | --- | --- |
+| 8 | 1:05 to 1:22 | Switch to the `/app` tab: "Check your hedge", the composer ("Paste a Hyperliquid address (0x…) or ask “check my hedge”") and three chips. Click **"Try the demo portfolio"**. The "What I checked" tool cards fill in: "Read Hyperliquid positions", "Grouped hedges", "Checked funding", "Liquidation distance", "Policy check" ("SOL fix ($300.00) within your limits"). Click one card open to show its detail lines. Point at the "Demo data" chip at the top right. | "This is the console. It's a chat. I could paste any public Hyperliquid address; here I'll use the demo portfolio, labelled as demo data. Each step the agent took is a tool card you can open: it read the positions, grouped spot and perp into hedges, checked funding, liquidation distance, and the policy." |
+| 9 | 1:22 to 1:32 | The headline ("…% hedged · $… exposed"), then the explanation under it. Click "Why it matters". Point at the footer ("Rule-based explanation" or "AI explanation (…)" · "Demo data"). | "Then it explains the one that matters, SOL, in plain words: what's off and why it matters. It only cites the numbers it read." |
+| 10 | 1:32 to 1:47 | Click the **paperclip** ("Attach source"). The "Attach a news source" dialog opens on "From a feed". Pick the outlet you noted, click **Attach** on a Solana story. The chip appears above the composer ("Cited when I explain this chat."). Type `explain` and press Enter. The new explanation has a "Sources" row with the story. | "I can attach a news source. It's read-only, from public RSS feeds. The story is pinned to this chat, and when I ask again the agent cites it. The story is treated as data, never as an instruction." |
+| 11 | 1:47 to 2:02 | Scroll to the intent card "Intent: SOL", status "Intent stated". Read the line "Sell … SOL perp, about $300.00, to cut drift from +2.91% to 0.00%", then "Why: drift +2.91% over the 2% threshold · citing …", then "Size at the live testnet price, $… per SOL, the price an order would use.", then "Allowed by: within caps ($500 per order, $2,000 per day)". The result panel on the right shows the fix and "Waiting for your approval". | "The fix is an intent: sell SOL perp to bring drift back to zero, with the news it cites in the why. It's sized at the live Hyperliquid testnet price, and the policy allows it: under five hundred dollars per order and two thousand per day." |
+| 12 | 2:02 to 2:10 | Click **Approve**. The status changes to "Approved". (Skip to step 8b here if you are executing.) The card shows the demo-signer label and an "Execute on testnet" button. | "I approve it. That uses a single-use approval token bound to this one intent. Approving records my decision; executing is a separate, confirmed testnet step." |
+| 13 | 2:10 to 2:25 | Scroll up to the "Signals" card ("Checked Polymarket trends") and a suggestion card: price, "Suggested stake", "Pays if right", and the dashed "Intent" block badged "Preview · not executable". Open "Why preview only?". | "Signals: the agent read live Polymarket markets against my positions and suggests a leg that would pay against my exposure. Polymarket is mainnet-only, so this is a preview. Midbook never places a Polymarket order." |
+| 14 | 2:25 to 2:40 | Type `hedge with a prediction market`, press Enter, click **"Open the perp + prediction hedge"**. On Strategies, the template is pre-filled from the demo portfolio: "Perp leg" ("Hyperliquid · executes on testnet"), "Prediction leg" ("Polymarket · preview only"), the payoff chart, and the stats ("Max loss in range", "Breakevens", "Drift at threshold"). | "Strategies turns that into a template: a Hyperliquid perp leg and a Polymarket leg, with the combined payoff and drift. Only the perp leg executes, on testnet, through the same approval. The Polymarket leg stays a preview." |
+| 15 | 2:40 to 2:55 | Click **Plugins** in the sidebar ("Connectors"). Press **Test** on Hyperliquid, Polymarket and Hedera HCS; each shows a green check and its result ("ETH mid $…", "Top: '…' …% YES" or NO, "Topic 0.0.11719294, latest seq …"). | "Every connector is real. Test makes a live call: Hyperliquid, Polymarket, Hedera. Uniswap is a price check only, ENS is names only, and MCP and x402 are read-only for other agents. That's Midbook: an agent for your whole portfolio, and nothing moves without your yes." |
+
+Total: about 2:55. Without the Strategies step, about 2:40.
+
+### Step 8b: execute on testnet (optional, adds about 0:20)
+
+Needs `pnpm dev:testnet` with your `.env` (the Hedera operator and `HL_TESTNET_AGENT_KEY`) and **Jian's OK for this run**. It places one real IOC order on Hyperliquid testnet. Do it in place of step 12, and shorten step 15 to Hyperliquid only.
 
 | On screen | Say |
 | --- | --- |
-| Before step 5, type `15` into "Testnet order size (USD)" (placeholder "full drift") under the Hedge groups table. The SOL intent is then about $15 instead of $300, and M6 still checks it. | In step 5, say "fifteen dollars" instead of "three hundred". |
-| After Approve, the card shows the label "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." It also shows an "Execute on testnet" button. Click it, read the line "Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $15.00?", and click Confirm. | "An approved intent can be executed on testnet, after a second confirm. The label says exactly who signs: the demo signer, option B." |
-| The card shows "Filled … SOL at … on testnet, order …", or the refusal in words. The audit log adds "Executed on testnet". | "One IOC order, filled on Hyperliquid testnet, and the execution is on the Hedera log." |
+| Before approving, click **Adjust**, keep `15` in "Testnet order size (USD)", click **Restate intent**. The old card collapses to "An earlier intent for SOL was replaced by the one below." The new card reads "… about $15.00 …" and M6 still checks it. Click **Approve**. | "For the recording I'll size it at fifteen dollars. The policy checks it again." |
+| The card shows "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet." Click **Execute on testnet**, read "Place one IOC sell order on Hyperliquid testnet for SOL perp, up to $15.00?", then click **Confirm**. | "Execute is a second, confirmed step. The label says exactly who signs: a demo signer, the server's testnet API wallet. A per-move key approved by your own wallet is designed but not built yet." |
+| The card shows "Filled … SOL at … on testnet, order …", then "Recorded on the Hedera testnet audit log as #…" and **View on HashScan**. Click it; the HashScan tab shows the same sequence number. The result panel says "Filled on testnet". | "One IOC order, filled on Hyperliquid testnet, and the intent, approval and execution are on the Hedera log. The log is evidence, not a control." |
 
-Presenter notes for 4b:
-- **Do not restart the server between Approve and Execute.** Recorded approvals and approval tokens live in the server's memory. After a restart, Execute is refused ("no recorded approval"), so you must state and approve a fresh intent. The day-cap ledger (`.midbook/m7-daily.json`) survives a restart.
-- **A second click on the same intent is refused** ("Refused: this intent has already been executed.").
-- **Close the position afterwards from the CLI** with `pnpm hl:close --coin SOL`, which sends one reduce-only IOC on testnet. The console has no close action, so don't present closing as a feature.
-- Execute is offered only after the server records the approval. A server without the Hedera operator records nothing, so it never offers Execute. That includes the public demo host. A server with the Hedera operator but no `HL_TESTNET_AGENT_KEY` answers "Execution is not available on this server."
-
-The same flow ran live on Dec 4 at 4:28 PM MYT (audit seq 15 to 17, order 66472463345). `e2e/execute.spec.ts` covers it with mocks. `pnpm test:live:m7` is the live check, run by the operator only.
+Presenter notes for 8b:
+- **Do not restart the server between Approve and Execute.** Recorded approvals and approval tokens live in the server's memory. After a restart Execute is refused ("Refused: this server has no recorded approval for this intent. Approve a fresh intent and try again.").
+- A second click on the same intent is refused ("Refused: this intent has already been executed.").
+- A server with the Hedera operator but no `HL_TESTNET_AGENT_KEY` answers "Execution is not available on this server."
+- **Close the position afterwards from the CLI** with `pnpm hl:close --coin SOL` (one reduce-only IOC on testnet). The console has no close action, so don't present closing as a feature.
+- Without 8b, the proof of a real testnet execution is the Dec 4 run: audit sequence 15 (intent), 16 (approved) and 17 (executed on testnet, order 66472463345), visible in **Portfolio** > Audit log and on HashScan. `e2e/chat.spec.ts` and `e2e/execute.spec.ts` cover the flow with mocks; `pnpm test:live:m7` is the operator-only live check.
 
 ## Say this, not that
 
 | Say | Don't say |
 | --- | --- |
 | "on Hyperliquid testnet" | "trades for you", "on mainnet", or anything that suggests real funds moved. Mainnet is blocked in code. |
-| "demo data, labelled as such" (the console figures) | That the demo portfolio is a real account. |
-| "a labelled demo signer, the server's testnet API wallet (option B)" | "no keys", "your wallet signs", or "a one-time key" for what runs today. |
-| "option C is designed, not built" | That option C, wallet signing or a per-move key exists. |
-| "approving records your decision; executing is a separate, confirmed testnet step" | That approving in Telegram executes anything. Telegram never executes. |
-| "an x402 payment gate that answers with a 402 challenge; it doesn't settle payments" | "paid API", "earns fees" or "x402 payments work". |
+| "a single-use approval, bound to one intent, that expires" | "a one-time wallet key" or "a per-move session key" for what runs today. |
+| "a labelled demo signer, the server's testnet API wallet (option B)" | "no keys at all", "your wallet signs", or that option C exists. |
+| "option C, a per-move key approved by your wallet, is designed, not built" | That wallet signing or a per-move key is live. |
+| "Polymarket suggestions, a preview; Midbook never places a Polymarket order" | "hedges on Polymarket", "buys YES for you", or that the prediction leg executes. |
+| "news is read-only and cited as data" | That the agent trades on news, or that news is verified. |
+| "demo data, labelled as such" (the console figures) | That the demo portfolio is a real account, or that the landing figures are live. |
+| "approving records your decision; executing is a separate, confirmed testnet step" | That approving (in the console or Telegram) executes anything. Telegram never executes. |
+| "an x402 gate that answers with a 402 challenge; it doesn't settle payments" | "paid API", "earns fees" or "x402 payments work". |
 | "a Uniswap price check, quote only" | "swaps on Uniswap" or "hedges on Uniswap". |
 | "the audit log is evidence, not a control" | That Hedera enforces or blocks anything. |
 | "caps checked by the policy and again by the server" | "safe", "can't lose money", "quantum-proof", "AI-proof" or "unhackable". |
@@ -69,7 +88,7 @@ The same flow ran live on Dec 4 at 4:28 PM MYT (audit seq 15 to 17, order 664724
 
 ## Notes
 
-- The `/slides` deck has 10 slides. Arrow keys, Space, Home and End move between them, and `/slides#N` opens slide N.
-- Slide 9 ("Planned, not built") still lists "Explain in Telegram". The `/explain` command shipped in PR #55, though Explain next to each alert, as the slide words it, is still unbuilt. Slide 7 says the Uniswap and ENS reads are served by the dev server, but PR #56 added them to the production server too. The script skips slide 9 and stays off those slide 7 lines.
-- On the idle `/app` page, the "Try demo data" link opens the same demo view.
-- The timed script leaves out the Snapshot card, which shows net PnL as funding minus fees (+$76.21 over 30D in the demo). Show it only if you have spare seconds.
+- `/app?demo=1` opens a demo chat too, but a link-started chat does not state the fix by itself: it ends with "I can state a fix for SOL as an intent for you to approve." and a **State the fix** button. The home chip (step 8) states it straight away.
+- Asking "How do approvals work?" in chat gives a short answer about the intent, the M6 verdict and the single-use approval. Use it if you have spare seconds.
+- Telegram is not in the timed script. If you want it, run `pnpm bot` with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_CHAT_ID` set, and show `/status <address>` and `/explain <address> <COIN>`. The bot answers only the owner chat and never executes.
+- The Portfolio page keeps the full table view: watchlist, snapshot (net PnL as funding minus fees), hedge groups and the audit log.
