@@ -9,7 +9,7 @@ import { citeWhy } from "./cite.ts"
 import { MAX_EXCERPT, newsSourceOfUrl, sameArticle } from "./news.ts"
 import type { AttachedSource } from "./types.ts"
 
-// The explain route takes at most five sources (server/explain.ts); a session pins at most that many.
+// The explain route takes at most five sources (the server explain parser); a session pins at most that many.
 export const MAX_ATTACHED = 5
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x)

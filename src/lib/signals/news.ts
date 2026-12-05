@@ -5,7 +5,7 @@ import { NEWS_SOURCE_NAMES, NEWS_SOURCES, type AttachedSource, type NewsArticle,
 
 export const NOT_ALLOWED_TEXT = "Only CoinDesk, The Block, Decrypt and Cointelegraph links for now"
 
-// The outlets' own hosts, the same list as server/news/news.ts (which the browser cannot import).
+// The outlets' own hosts, the same list as the server news module (which the browser cannot import).
 const HOSTS: Record<NewsSourceId, string[]> = {
   coindesk: ["www.coindesk.com", "coindesk.com"],
   theblock: ["www.theblock.co", "theblock.co"],
@@ -55,12 +55,11 @@ const ERROR_TEXT: Record<NewsError, string> = {
 
 // A failed news call, with the server's fixed code (null when the reply itself was unreadable).
 export class NewsFetchError extends Error {
-  constructor(
-    readonly code: NewsError | null,
-    message: string,
-  ) {
+  readonly code: NewsError | null
+  constructor(code: NewsError | null, message: string) {
     super(message)
     this.name = "NewsFetchError"
+    this.code = code
   }
 }
 
@@ -118,7 +117,7 @@ export async function fetchArticle(url: string, signal?: AbortSignal, doFetch: t
   return body.article
 }
 
-// The explain route takes excerpts of at most 600 characters (server/explain.ts), so a source is stored that size.
+// The explain route takes excerpts of at most 600 characters (the server explain parser), so a source is stored that size.
 export const MAX_EXCERPT = 600
 const clipText = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`)
 
