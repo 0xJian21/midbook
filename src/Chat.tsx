@@ -305,7 +305,8 @@ function Thread({ s }: { s: Session }) {
               )}
             </div>
           ))}
-          <div ref={end} />
+          {/* Scrolled to on a new message; the margin keeps the last message clear of the sticky composer. */}
+          <div ref={end} className="scroll-mb-36" />
         </div>
         <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
