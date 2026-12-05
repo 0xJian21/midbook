@@ -12,6 +12,7 @@ export type ChatIntent =
   | { kind: "fix" }
   | { kind: "recheck" }
   | { kind: "help" }
+  | { kind: "trust" }
   | { kind: "need_address"; asked: "explain" | "fix" | "recheck" }
 
 const ADDRESS_IN_TEXT = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/
@@ -21,6 +22,7 @@ const PARTIAL_ADDRESS = /\b0x[0-9a-fA-F]{4,}/
 const EXPLAIN = /\b(explain|why|what'?s (?:off|wrong)|tell me more|details?)\b/i
 const FIX = /\b(fix|rebalance|re-?hedge|hedge it|propose|intent|adjust)\b/i
 const RECHECK = /\b(check|refresh|re-?run|again|status|my hedge|update|reload)\b/i
+const TRUST = /\b(approv\w*|one-time|withdraw\w*|safe|security|custody|permissions?)\b/i
 const DEMO = /\b(demo|sample|example portfolio)\b/i
 
 export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
@@ -30,6 +32,7 @@ export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
   if (address) return { kind: "check", address }
   if (PARTIAL_ADDRESS.test(text)) return { kind: "bad_address" }
   if (DEMO.test(text)) return { kind: "demo" }
+  if (TRUST.test(text)) return { kind: "trust" }
   const asked = EXPLAIN.test(text) ? "explain" : FIX.test(text) ? "fix" : RECHECK.test(text) ? "recheck" : null
   if (asked === null) return { kind: "help" }
   return hasTarget ? { kind: asked } : { kind: "need_address", asked }
@@ -37,6 +40,9 @@ export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
 
 export const HELP_TEXT =
   "I'm Midbook, an agent for your on-chain portfolio. Hyperliquid is the first connector. Paste a Hyperliquid address (0x…) and I'll read its positions, group your spot + perp hedges, check funding, liquidation distance and the policy caps, explain what's off, and state a fix for you to approve. Or ask for the demo portfolio. I don't chat about anything else, and I never ask for keys."
+
+export const TRUST_TEXT =
+  "Midbook is read-only by default and can never withdraw. When a fix is needed I state it as an intent: the size, the drift before and after, and the M6 policy verdict ($500 per order, $2,000 per day, Hyperliquid testnet only). You approve each move with a one-time, single-use key that expires; nothing standing is kept. Every intent, approval and fill is written to the Hedera testnet audit log."
 
 export const SECRET_TEXT =
   "I never ask for, accept or store seed phrases or private keys, and you should never paste one here. Midbook reads public data only; when an action is needed you approve it with a one-time key."

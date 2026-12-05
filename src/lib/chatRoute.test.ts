@@ -41,6 +41,11 @@ describe("routeMessage", () => {
     expect(routeMessage("Check my hedge", false)).toEqual({ kind: "need_address", asked: "recheck" })
   })
 
+  it("answers how approvals keep funds safe", () => {
+    expect(routeMessage("How do approvals work?", false)).toEqual({ kind: "trust" })
+    expect(routeMessage("can midbook withdraw my funds", true)).toEqual({ kind: "trust" })
+  })
+
   it("answers anything else with help, not a made-up chat", () => {
     expect(routeMessage("hello", false)).toEqual({ kind: "help" })
     expect(routeMessage("what's the weather", true)).toEqual({ kind: "help" })
