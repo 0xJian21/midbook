@@ -30,6 +30,7 @@
     "@hashgraph/sdk": "^2.81.0",
     "@noble/hashes": "^2.4.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@xyflow/react": "^12.12.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.87.0",
