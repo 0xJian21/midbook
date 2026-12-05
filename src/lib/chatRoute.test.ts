@@ -55,6 +55,15 @@ describe("routeMessage", () => {
     expect(routeMessage("can midbook withdraw my funds", true)).toEqual({ kind: "trust" })
   })
 
+  it("opens the perp + prediction-market hedge template, with or without a portfolio", () => {
+    expect(routeMessage("hedge with a prediction market", true)).toEqual({ kind: "prediction" })
+    expect(routeMessage("perp + polymarket", false)).toEqual({ kind: "prediction" })
+    expect(routeMessage("Perps and Polymarket?", true)).toEqual({ kind: "prediction" })
+    expect(routeMessage("can I hedge my ETH on Polymarket", true)).toEqual({ kind: "prediction" })
+    // A plain mention of Polymarket is the trends step, not this template.
+    expect(routeMessage("what is polymarket", true)).toEqual({ kind: "trends" })
+  })
+
   it("answers anything else with help, not a made-up chat", () => {
     expect(routeMessage("hello", false)).toEqual({ kind: "help" })
     expect(routeMessage("what's the weather", true)).toEqual({ kind: "help" })

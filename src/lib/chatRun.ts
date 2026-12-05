@@ -36,7 +36,7 @@ function say(sessionId: string, m: NewAgentMessage): string {
   return id
 }
 
-const sayText = (sessionId: string, text: string, extra: { tone?: "info" | "alert"; action?: "fix" } = {}) =>
+const sayText = (sessionId: string, text: string, extra: { tone?: "info" | "alert"; action?: "fix" | "prediction" } = {}) =>
   say(sessionId, { kind: "text", text, ...extra })
 
 function patch<M extends AgentMessage>(sessionId: string, id: string, change: (m: M) => M) {
@@ -57,6 +57,8 @@ export async function sendMessage(sessionId: string, text: string, { userInitiat
       return void sayText(sessionId, HELP_TEXT)
     case "trust":
       return void sayText(sessionId, TRUST_TEXT)
+    case "prediction":
+      return void sayText(sessionId, predictionText(s.target), { action: "prediction" })
     case "bad_address":
       return void sayText(sessionId, BAD_ADDRESS_TEXT, { tone: "alert" })
     case "need_address":
@@ -75,6 +77,13 @@ export async function sendMessage(sessionId: string, text: string, { userInitiat
       return void stateFix(sessionId)
   }
 }
+
+// The template opens on /app/strategies, pre-filled from this session (see Chat.tsx TextView).
+const predictionText = (t: ChatTarget | undefined) =>
+  `${t ? `Here is the perp + prediction-market hedge for ${targetLabel(t)}` : "Here is the perp + prediction-market hedge template"}: ` +
+  "a Hyperliquid perp leg plus a Polymarket outcome that pays on the move the perp loses on, with the combined payoff. " +
+  "Only the perp leg executes, on Hyperliquid testnet, after your one-time approval. The Polymarket leg is a preview." +
+  (t ? "" : " Paste an address first to pre-fill it from your positions.")
 
 async function runCheck(sessionId: string, target: ChatTarget, userInitiated: boolean) {
   updateSession(sessionId, (s) => ({ ...s, target }))

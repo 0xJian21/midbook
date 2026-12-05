@@ -14,6 +14,7 @@ export type ChatIntent =
   | { kind: "help" }
   | { kind: "trust" }
   | { kind: "trends" }
+  | { kind: "prediction" }
   | { kind: "need_address"; asked: "explain" | "fix" | "recheck" }
 
 const ADDRESS_IN_TEXT = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/
@@ -26,6 +27,8 @@ const RECHECK = /\b(check|refresh|re-?run|again|status|my hedge|update|reload)\b
 const TRUST = /\b(approv\w*|one-time|withdraw\w*|safe|security|custody|permissions?)\b/i
 const TRENDS = /\b(polymarket|trend(?:s|ing)?|prediction markets?)\b/i
 const DEMO = /\b(demo|sample|example portfolio)\b/i
+// The perp + prediction-market hedge template (Track 5): "hedge with a prediction market", "perp + polymarket".
+const PREDICTION = /\bhedge\b.*\bprediction[- ]markets?\b|\bperps?\s*(?:\+|and|&|plus|with)\s*polymarket\b|\bhedge\b.*\bpolymarket\b/i
 
 export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
   // Requests for keys or seeds are refused before anything else is read.
@@ -33,6 +36,8 @@ export function routeMessage(text: string, hasTarget: boolean): ChatIntent {
   const address = text.match(ADDRESS_IN_TEXT)?.[0]
   if (address) return { kind: "check", address }
   if (PARTIAL_ADDRESS.test(text)) return { kind: "bad_address" }
+  // "perp + polymarket" is the hedge template; a bare "polymarket" is the trends step.
+  if (PREDICTION.test(text)) return { kind: "prediction" }
   if (TRENDS.test(text)) return { kind: "trends" }
   if (DEMO.test(text)) return { kind: "demo" }
   if (TRUST.test(text)) return { kind: "trust" }
