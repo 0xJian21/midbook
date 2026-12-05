@@ -631,3 +631,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | --- | --- | --- |
 | `docs/prompts/track2-chat-console.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for HANDOVER_V2 Track 2 (chat-first console shell, chat flow, history, portfolio move), summarised. |
 | `src/lib/chatStore.ts`, `src/lib/chatStore.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Chat sessions in localStorage (create, title from the first message, rename, delete, cap, validated reads, interrupted runs settled on load); never stores approval tokens. |
+| `src/lib/chatRoute.ts`, `src/lib/chatRoute.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Rule-based chat message routing: key requests refused first (M6 screen), address detection, demo, follow-ups (explain, fix, recheck), honest help reply. |
