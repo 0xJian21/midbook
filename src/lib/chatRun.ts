@@ -30,6 +30,7 @@ import { asksForSecret } from "./policy/screen"
 import { streamChat, type ChatAttachment, type ChatEvent } from "./chatClient"
 import { readWalletSession } from "./walletSession"
 import { DEFAULT_PERMISSIONS } from "./permissions"
+import { DEFAULT_PERP_USD } from "./predictionHedge"
 import type { AgentStep, AgentTurnMessage } from "./chatStore"
 
 const scopeOf = (t: ChatTarget | undefined): "demo" | "live" => (t?.kind === "demo" ? "demo" : "live")
@@ -80,7 +81,7 @@ export async function sendMessage(
     case "prediction": {
       sayText(sessionId, predictionText(s.target))
       const u = findSession(sessionId)?.snapshot?.focus ?? "BTC"
-      return void say(sessionId, { kind: "calculator", underlying: u, side: "short", sizeUsd: 400, marketId: null })
+      return void say(sessionId, { kind: "calculator", underlying: u, side: "short", sizeUsd: DEFAULT_PERP_USD, marketId: null })
     }
     case "bad_address":
       return void sayText(sessionId, BAD_ADDRESS_TEXT, { tone: "alert" })

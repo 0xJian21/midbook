@@ -1,10 +1,7 @@
-import { useSyncExternalStore } from "react"
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router"
+import { Navigate, useNavigate, useSearchParams } from "react-router"
 import { ChartCandlestick, Hand, Layers } from "lucide-react"
 import { ConsoleModal, ListItem } from "@/ConsoleModal"
-import { PredictionHedge } from "@/PredictionHedge"
 import { Button } from "@/components/ui/button"
-import { getSessions, subscribeSessions } from "@/lib/chatStore"
 import { LIQ_DISTANCE_ALERT_PCT, formatUsd } from "@/lib/hedge"
 import { loadPermissions } from "@/lib/permissions"
 
@@ -74,19 +71,18 @@ function strategies(): Strategy[] {
         { label: "Perp leg", detail: "Hyperliquid testnet order" },
         { label: "Polymarket leg", detail: "Preview only, never traded", preview: true },
       ],
-      use: { label: "Open the hedge page", to: "/app/prediction" },
+      use: { label: "Use in chat", to: `/app?ask=${encodeURIComponent("Hedge a BTC perp with a Polymarket market.")}` },
     },
   ]
 }
 
 // /app/strategies: what the agent runs, in a Claude-settings-style modal. ?s=<id> picks one. The old
-// ?template=prediction link now opens the prediction hedge page.
+// ?template=prediction link now opens a chat with the hedge question ready to send.
 export function StrategiesPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   if (params.get("template") === "prediction") {
-    const session = params.get("session")
-    return <Navigate to={`/app/prediction${session ? `?session=${encodeURIComponent(session)}` : ""}`} replace />
+    return <Navigate to={`/app?ask=${encodeURIComponent("Hedge a BTC perp with a Polymarket market.")}`} replace />
   }
   const all = strategies()
   const picked = params.get("s")
@@ -178,26 +174,3 @@ export function StrategiesPage() {
   )
 }
 
-// /app/prediction: Hedge in prediction market, pre-filled from the chat session in ?session= when there is one.
-export function PredictionPage() {
-  const [params] = useSearchParams()
-  const sessions = useSyncExternalStore(subscribeSessions, getSessions)
-  const session = sessions.find((s) => s.id === params.get("session"))
-  return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Hedge in prediction market</h1>
-        <p className="text-muted-foreground">
-          Pair a Hyperliquid perp with a Polymarket outcome. Only the perp leg executes, on testnet, after your single-use approval; the Polymarket leg
-          is a preview.
-        </p>
-      </header>
-      <section className="min-w-0 rounded-2xl border border-raised bg-panel/60 p-5" data-testid="strategy-prediction">
-        <PredictionHedge key={session?.id ?? "none"} session={session} />
-      </section>
-      <Link to={session ? `/app/c/${session.id}` : "/app"} className="text-sm text-accent underline-offset-4 hover:underline" data-testid="strategy-prediction-chat">
-        {session ? "Back to the chat" : "Ask in chat: \u201chedge with a prediction market\u201d"}
-      </Link>
-    </main>
-  )
-}

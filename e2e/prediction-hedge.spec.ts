@@ -57,8 +57,15 @@ async function openFromDemoChat(page: Page) {
   await page.getByLabel("Message Midbook").fill("hedge with a prediction market")
   await page.getByRole("button", { name: "Send" }).click()
   await expect(page.getByTestId("agent-text").last()).toContainText("perp + prediction-market hedge for the demo portfolio")
-  await page.getByTestId("chat-open-prediction").click()
-  await expect(page).toHaveURL(/\/app\/prediction\?session=/)
+  // The calculator opens inline in the chat (v4): the standalone page is gone.
+  await expect(page.getByTestId("chat-calculator")).toBeVisible()
+}
+
+async function openInChat(page: Page) {
+  await page.goto("/app")
+  await page.getByLabel("Message Midbook").fill("hedge with a prediction market")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByTestId("chat-calculator")).toBeVisible()
 }
 
 test("chat opens the template: chart, stats, preview-only Polymarket leg, perp leg approved and executed on testnet", async ({ page }) => {
@@ -125,10 +132,6 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   expect(executed).toHaveLength(1)
   expect(executed[0]).toMatchObject({ underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 100, scope: "demo" })
   expect(exchange).toHaveLength(0)
-
-  // Back to the chat that opened it.
-  await page.getByTestId("strategy-prediction-chat").click()
-  await expect(page).toHaveURL(/\/app\/c\//)
 })
 
 test("a long leg is chart-only, an over-cap perp leg is denied, and a failed market list says so", async ({ page }) => {
@@ -139,9 +142,11 @@ test("a long leg is chart-only, an over-cap perp leg is denied, and a failed mar
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page.getByTestId("strategy-prediction").locator("[data-approval=true]")).toContainText("You approve")
   await page.getByTestId("strategy-use-prediction").click()
-  await expect(page).toHaveURL(/\/app\/prediction$/)
+  // "Use in chat" puts the question in the input; the user sends it.
+  await expect(page.getByLabel("Message Midbook")).toHaveValue("Hedge a BTC perp with a Polymarket market.")
+  await page.getByRole("button", { name: "Send" }).click()
   const t = page.getByTestId("prediction-hedge")
-  await expect(t.getByTestId("ph-context")).toContainText("No chat portfolio")
+  await expect(t.getByTestId("ph-context")).toContainText("Pick the legs below")
   await t.getByTestId("ph-underlying").selectOption("SOL")
   await expect(t.getByTestId("ph-poly-question")).toBeVisible()
 
@@ -182,7 +187,7 @@ test("market view: BTC first, Long and Short, live odds cards pick the question,
       json: { ok: true, fetchedAt: 1, markets: [btc("7", "Will Bitcoin dip to $80,000 by December 31, 2026?", 0.4), btc("8", "Will Bitcoin dip to $70,000 by December 31, 2026?", 0.2)] },
     }),
   )
-  await page.goto("/app/prediction")
+  await openInChat(page)
   const v = page.getByTestId("pm-view")
   await expect(v.getByTestId("pm-coin-BTC")).toHaveAttribute("aria-pressed", "true")
   await expect(v.getByTestId("pm-price")).toContainText("$90,000")

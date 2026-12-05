@@ -159,7 +159,7 @@ export function PredictionHedge({ session, initial }: { session?: Session; initi
             {scope === "demo" && <Badge className="bg-status-drifting-bg text-status-drifting">Demo data</Badge>}
           </>
         ) : (
-          "No chat portfolio: pick the legs yourself, or open this from a chat."
+          "Pick the legs below. Ask me to check your hedge first to pre-fill them from your positions."
         )}
       </p>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
-import { Blocks, Check, ChartCandlestick, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { Blocks, Check, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
 import { SignalsPanel } from "@/SignalsPanel"
 import { useSignalDrop } from "@/useSignals"
 import { WalletButton } from "@/WalletButton"
@@ -9,7 +9,6 @@ import { deleteStored, getSessions, renameStored, subscribeSessions, type Sessio
 
 const NAV = [
   { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
-  { to: "/app/prediction", label: "Hedge in prediction market", icon: ChartCandlestick },
   { to: "/app/strategies", label: "Strategies", icon: Layers },
   { to: "/app/plugins", label: "Plugins", icon: Blocks },
 ]
