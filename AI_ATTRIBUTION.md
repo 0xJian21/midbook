@@ -630,3 +630,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | Path | Author | Notes |
 | --- | --- | --- |
 | `src/App.tsx`, `src/Console.tsx`, `src/Landing.tsx`, `e2e/landing.spec.ts` (Slides removal) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | HANDOVER_V2 Track 1: `/slides` route, `src/Slides.tsx` and `e2e/slides.spec.ts` deleted; the console sidebar and landing footer links to it removed. |
+| `src/App.tsx` (lazy console) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 1: the `/app` console loads as its own chunk (`React.lazy`), so `/` ships about 311 kB of JS instead of 865 kB. |
