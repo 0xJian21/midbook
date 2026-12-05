@@ -19,7 +19,7 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm typecheck`
 - `pnpm lint`
 - `pnpm test:unit`: Vitest unit tests (`src/`, `server/`, `scripts/` `*.test.ts`)
-- `pnpm start`: production server (after `pnpm build`): serves `dist/` plus `/api/explain`, `/api/audit`, `/api/execute`, `POST /api/mcp` and `GET /api/x402/summary` via the same modules as the Vite plugins (`server/api/`)
+- `pnpm start`: production server (after `pnpm build`): serves `dist/` plus `/api/explain`, `/api/audit`, `/api/execute`, `POST /api/mcp`, `GET /api/x402/summary` and `GET /api/connectors` via the same modules as the Vite plugins (`server/api/`)
 - `pnpm mcp`: stdio MCP server (read-only `group_summary` and `explain_group`). `pnpm mcp:smoke` is the opt-in live check and is not part of `pnpm test`
 - `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock held by the Node process, update_id dedupe, persisted offset, no webhook)
 - `pnpm test`: Vitest, then Playwright
