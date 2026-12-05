@@ -316,7 +316,7 @@ export function PredictionHedge({ session }: { session?: Session }) {
             <Stat label="Max loss in range" value={signedUsd(payoff.summary.maxLossInRange)} note={payoff.summary.lossUnbounded ? "no floor past the range" : undefined} testid="ph-stat-maxloss" />
             <Stat
               label="Breakevens"
-              value={payoff.summary.breakevens.length ? payoff.summary.breakevens.map(formatPrice).join(", ") : "None"}
+              value={payoff.summary.breakevens.length ? shownBreakevens(payoff.summary.breakevens).map(formatPrice).join(", ") : "None"}
               testid="ph-stat-breakevens"
             />
             <Stat
@@ -362,6 +362,9 @@ export function PredictionHedge({ session }: { session?: Session }) {
     </div>
   )
 }
+
+// A cover stake rounded to the cent can leave a second root a few cents past the threshold: show one of them.
+const shownBreakevens = (xs: number[]) => xs.filter((x, i) => i === 0 || x - xs[i - 1] > xs[i - 1] * 0.001)
 
 const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
 

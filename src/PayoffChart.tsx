@@ -19,7 +19,7 @@ const SERIES = [
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 })
 const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
-const tick = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v) < 10_000 ? plain.format(Math.abs(v)) : compact.format(Math.abs(v))}`
+const tick = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v) < 1000 ? plain.format(Math.abs(v)) : compact.format(Math.abs(v))}`
 
 const signed = (v: number) => `${v >= 0 ? "+" : "−"}${formatUsd(Math.abs(v))}`
 
@@ -79,7 +79,8 @@ export function PayoffChart({ points, threshold, entry, height = 240 }: { points
               x={threshold}
               stroke={LABEL}
               strokeDasharray="3 3"
-              label={{ value: `threshold ${tick(threshold)}`, position: "insideTopLeft", fill: LABEL, fontSize: 11, fontFamily: "var(--font-figure)" }}
+              label={{ value: `threshold ${tick(threshold)}`, // Drawn on the side of the line with more room, so it is never clipped.
+                position: threshold > (first + last) / 2 ? "insideTopRight" : "insideTopLeft", fill: LABEL, fontSize: 11, fontFamily: "var(--font-figure)" }}
             />
             <Tooltip cursor={{ stroke: LABEL, strokeOpacity: 0.4, strokeDasharray: "3 3" }} content={<TooltipBox />} isAnimationActive={false} />
             {SERIES.map((s) => (
