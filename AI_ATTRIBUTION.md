@@ -720,3 +720,8 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/Chat.tsx` (scroll margin) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The scroll-to-latest target gets a bottom scroll margin so a reply's button is not hidden behind the sticky composer. |
 | `docs/screenshots/v2/track5/*.png` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 5 screenshots at 1440x900 and 390x844 from the live dev server (real Gamma markets and HL mark, demo portfolio session, ETH short $300 with YES on "reach $2,400" sized to cover): chat entry, template, payoff chart and stats, legs after approval and a mocked testnet fill (only /api/audit and /api/execute mocked; no order, no Hedera post). |
 | `docs/prompts/track5-hedge.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The Track 5 task prompt, summarised. |
+## Track 6 Submission (branch `track6-submission`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `README.md` (v2) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 6: judge-ready README for the v2 positioning (an agent for your whole on-chain portfolio, venues as connectors, a single-use approval per action; option B demo signer today, option C not built), Try it for the landing, chat, demo, Plugins and Strategies, a real / demo / testnet / preview table, sponsor integrations with code and test paths, security summary, fresh-clone counts, the Signals and connectors routes; every `/slides` mention removed. |
