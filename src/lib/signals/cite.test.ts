@@ -57,3 +57,11 @@ describe("citeWhy", () => {
     expect(citeWhy([btc], "ETH")).toBeNull()
   })
 })
+
+describe("quoted headlines", () => {
+  it("does not quote a quoted title twice", async () => {
+    const { citation } = await import("./cite")
+    const line = citation({ title: "‘Memecoins are back’", url: "https://cointelegraph.com/news/x", sourceName: "Cointelegraph" })
+    expect(line).toBe("Cointelegraph: 'Memecoins are back'")
+  })
+})

@@ -24,7 +24,8 @@ function shortDate(iso: string | null | undefined): string | null {
 
 // "CoinDesk: 'ETH ETF outflows …' (Dec 5)". Whitespace is collapsed so a title cannot break the line.
 export function citation(s: AttachedSource): string {
-  const title = clip(s.title.replace(/\s+/g, " ").trim(), MAX_TITLE)
+  // Outer quotes on the title are dropped, so a quoted headline is not quoted twice.
+  const title = clip(s.title.replace(/\s+/g, " ").trim().replace(/^['"‘’“”]+|['"‘’“”]+$/g, ""), MAX_TITLE)
   const date = shortDate(s.publishedAt)
   return `${s.sourceName.replace(/\s+/g, " ").trim()}: '${title}'${date ? ` (${date})` : ""}`
 }
