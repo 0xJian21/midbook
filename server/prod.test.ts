@@ -692,3 +692,23 @@ describe("one implementation", () => {
 })
 
 afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+describe("/api/connectors", () => {
+  it("GET lists connectors from env presence only, and never echoes a value", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", TELEGRAM_BOT_TOKEN: "sentinel-token", HL_TESTNET_AGENT_KEY: "sentinel-key" } })
+    const r = await call("GET", "/api/connectors")
+    expect(r.status).toBe(200)
+    const body = json(r)
+    expect(body.offline).toBe(true)
+    const telegram = body.connectors.find((c: { id: string }) => c.id === "telegram")
+    expect(telegram.status).toBe("configured")
+    const hl = body.connectors.find((c: { id: string }) => c.id === "hyperliquid")
+    expect(hl.capabilities[1].status).toBe("testnet")
+    expect(r.body).not.toContain("sentinel")
+  })
+
+  it("405s POST", async () => {
+    await start()
+    expect((await call("POST", "/api/connectors")).status).toBe(405)
+  })
+})
