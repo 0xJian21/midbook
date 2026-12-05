@@ -630,3 +630,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | Path | Author | Notes |
 | --- | --- | --- |
 | `server/api/connectors-route.ts`, `server/api/connectors-route.test.ts`, `server/connectors/vite-plugin.ts`, `server/prod-server.ts`, `server/prod.test.ts`, `vite.config.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `GET /api/connectors`: connector list with status from env presence only (never values) plus static capabilities, mounted in the dev server and `pnpm start`; unit tests with fake env objects and a prod-server test. |
+| `src/lib/connectors.ts`, `src/lib/connectors.test.ts`, `src/lib/hyperliquid.ts` (`fetchMid`) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Plugins page client: the `/api/connectors` shape (shared with the route), its validation, and each connector's real "Test" call through existing helpers and endpoints, with fake-fetch tests. |

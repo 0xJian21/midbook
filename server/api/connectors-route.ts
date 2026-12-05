@@ -4,22 +4,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
 import { HcsConfigError, readConfigTopicId, resolveTopicId } from "../hcs/config.ts"
+import type { Connector, ConnectorsResponse } from "../../src/lib/connectors.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
 
 type Env = Record<string, string | undefined>
-
-export type ConnectorStatus = "live" | "read_only" | "testnet" | "configured" | "not_configured" | "coming_soon"
-export type CapabilityKind = "read" | "quote" | "resolve" | "audit" | "execute" | "tools" | "paywall" | "alerts" | "explain"
-export type Capability = { kind: CapabilityKind; label: string; status: ConnectorStatus }
-export type Connector = {
-  id: string
-  name: string
-  summary: string
-  status: ConnectorStatus
-  capabilities: Capability[]
-  note: string
-}
-export type ConnectorsResponse = { connectors: Connector[]; offline: boolean }
 
 export type ConnectorsInput = {
   env: Env

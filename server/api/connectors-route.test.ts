@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { handleConnectors, listConnectors, type Connector } from "./connectors-route.ts"
+import type { Connector } from "../../src/lib/connectors.ts"
+import { handleConnectors, listConnectors } from "./connectors-route.ts"
 
 // Fake env objects only. Values are sentinels so a leak into the reply is detectable.
 const SECRET = "sentinel-secret-value"
