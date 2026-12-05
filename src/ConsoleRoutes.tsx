@@ -4,7 +4,7 @@ import { Console } from "./Console"
 import { ConsoleLayout } from "./ConsoleLayout"
 import { PluginsPage } from "./Plugins"
 import { SettingsPage } from "./Settings"
-import { StrategiesPage } from "./Strategies"
+import { PredictionPage, StrategiesPage } from "./Strategies"
 
 // Every /app route, split out of App.tsx so the landing does not load the console bundle.
 export default function ConsoleRoutes() {
@@ -16,6 +16,7 @@ export default function ConsoleRoutes() {
         <Route path="portfolio" element={<Console />} />
         <Route path="plugins" element={<PluginsPage />} />
         <Route path="strategies" element={<StrategiesPage />} />
+        <Route path="prediction" element={<PredictionPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
     </Routes>

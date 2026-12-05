@@ -394,7 +394,7 @@ function TextView({ m, s }: { m: TextMessage; s: Session }) {
       </p>
       {m.action === "prediction" && (
         <Link
-          to={`/app/strategies?template=prediction&session=${s.id}`}
+          to={`/app/prediction?session=${s.id}`}
           className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
           data-testid="chat-open-prediction"
         >

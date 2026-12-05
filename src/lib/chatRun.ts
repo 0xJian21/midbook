@@ -79,7 +79,7 @@ export async function sendMessage(sessionId: string, text: string, { userInitiat
   }
 }
 
-// The template opens on /app/strategies, pre-filled from this session (see Chat.tsx TextView).
+// The template opens on /app/prediction, pre-filled from this session (see Chat.tsx TextView).
 const predictionText = (t: ChatTarget | undefined) =>
   `${t ? `Here is the perp + prediction-market hedge for ${targetLabel(t)}` : "Here is the perp + prediction-market hedge template"}: ` +
   "a Hyperliquid perp leg plus a Polymarket outcome that pays on the move the perp loses on, with the combined payoff. " +
