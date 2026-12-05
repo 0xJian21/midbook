@@ -49,9 +49,9 @@ const UPCOMING: Connector[] = [
     id: "news",
     name: "News",
     summary: "Attach crypto news sources the agent can cite.",
-    status: "coming_soon",
-    capabilities: [{ kind: "read", label: "Read RSS", status: "coming_soon" }],
-    note: "Read-only RSS feeds from major crypto outlets (no key).",
+    status: "read_only",
+    capabilities: [{ kind: "read", label: "Read RSS", status: "live" }],
+    note: "Live, read-only RSS from CoinDesk, The Block, Decrypt and Cointelegraph (no key). Attach a story in chat and the agent cites it.",
   },
 ]
 
