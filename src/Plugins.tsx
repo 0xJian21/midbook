@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react"
-import { Dialog } from "radix-ui"
+import { useSearchParams } from "react-router"
+import { BrandMark } from "@/BrandMark"
+import { ConsoleModal, ListItem } from "@/ConsoleModal"
+import { GENERIC_SETUP, SETUP } from "@/lib/connectorSetup"
 import {
-  Bot,
   CircleCheck,
   CircleDashed,
   CircleMinus,
@@ -15,11 +17,7 @@ import {
   Plug,
   Plus,
   Radio,
-  ReceiptText,
   RefreshCw,
-  Send,
-  Sparkles,
-  X,
   type LucideIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -48,30 +46,11 @@ const STATUS_STYLE: Record<ConnectorStatus, { icon: LucideIcon; fill: string; te
   coming_soon: { icon: Clock, fill: OFF, text: "text-muted-foreground" },
 }
 
-// Monogram chips for venues, lucide icons for services. No third-party logo files.
-const MARK: Record<string, { mono?: string; icon?: LucideIcon }> = {
-  hyperliquid: { mono: "HL" },
-  uniswap: { mono: "UNI" },
-  ens: { mono: "ENS" },
-  hedera: { mono: "HBAR" },
-  polymarket: { mono: "POLY" },
-  mcp: { icon: Plug },
-  x402: { icon: ReceiptText },
-  telegram: { icon: Send },
-  openrouter: { icon: Sparkles },
-  news: { icon: Newspaper },
-}
+// Brand marks (BrandMark) for venues and services; a lucide icon for the rest.
+const ICON: Record<string, LucideIcon> = { news: Newspaper, "more-dexs": Plug }
 
-function Mark({ id }: { id: string }) {
-  const m = MARK[id] ?? { icon: Plug }
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/5 bg-gradient-to-br from-[#1c2b44] to-[#131f33] text-[#c9d4e6] shadow-inner"
-    >
-      {m.mono ? <span className="font-figure text-[0.7rem] font-semibold tracking-tight">{m.mono}</span> : m.icon && <m.icon className="size-4.5" />}
-    </span>
-  )
+function Mark({ id, className }: { id: string; className?: string }) {
+  return <BrandMark id={id} fallback={ICON[id] ?? Plug} className={className} />
 }
 
 export function StatusBadge({ status, testId }: { status: ConnectorStatus; testId?: string }) {
@@ -146,22 +125,18 @@ function TestRow({ connector }: { connector: Connector }) {
   )
 }
 
-function ConnectorCard({ connector }: { connector: Connector }) {
-  const soon = connector.status === "coming_soon"
+function Detail({ connector }: { connector: Connector }) {
+  const setup = SETUP[connector.id] ?? GENERIC_SETUP
   return (
-    <article
-      data-testid={`plugin-card-${connector.id}`}
-      aria-labelledby={`plugin-name-${connector.id}`}
-      className={`flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-[#24344f] ${soon ? "opacity-80" : ""}`}
-    >
-      <header className="flex items-start gap-3">
-        <Mark id={connector.id} />
+    <article data-testid={`plugin-card-${connector.id}`} aria-labelledby={`plugin-name-${connector.id}`} className="flex min-w-0 flex-col gap-5 p-5 sm:p-6">
+      <header className="flex items-start gap-3.5">
+        <Mark id={connector.id} className="size-12" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <h3 id={`plugin-name-${connector.id}`} className="text-[0.95rem] font-semibold text-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 id={`plugin-name-${connector.id}`} className="text-lg font-semibold">
               {connector.name}
             </h3>
-            <StatusBadge status={connector.status} testId={`plugin-status-${connector.id}`} />
+            <StatusBadge status={connector.status} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{connector.summary}</p>
         </div>
@@ -172,82 +147,69 @@ function ConnectorCard({ connector }: { connector: Connector }) {
         ))}
       </ul>
       <p className="text-xs leading-relaxed text-[#74829a]">{connector.note}</p>
-      <div className="mt-auto border-t border-border pt-3">
+      <section aria-labelledby={`setup-${connector.id}`} className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
+        <h4 id={`setup-${connector.id}`} className="text-sm font-semibold">
+          How to connect
+        </h4>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          {setup.steps.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ol>
+        <pre className="overflow-x-auto rounded-lg border border-border bg-[#0a1019] p-3 font-figure text-xs leading-relaxed text-[#c9d4e6]" data-testid={`plugin-config-${connector.id}`}>
+          {setup.config}
+        </pre>
+      </section>
+      <div className="border-t border-border pt-4">
         <TestRow connector={connector} />
       </div>
     </article>
   )
 }
 
-// Always listed in the Add dialog: any DEX with an MCP server plugs in the same way.
-const MORE_DEXS = {
-  id: "more-dexs",
-  name: "More DEXs via MCP",
-  summary: "Any venue that exposes read tools over MCP plugs in the same way.",
-}
+// Always offered under Add connector: any DEX with an MCP server plugs in the same way.
+const MORE_DEXS = { id: "more-dexs", name: "More DEXs via MCP", summary: "Any venue that exposes read tools over MCP plugs in the same way." }
 
-function AddConnectorDialog({ upcoming }: { upcoming: Connector[] }) {
+function AddConnector({ upcoming }: { upcoming: Connector[] }) {
   const items = [...upcoming.map((c) => ({ id: c.id, name: c.name, summary: c.summary, note: c.note })), { ...MORE_DEXS, note: "" }]
   return (
-    <Dialog.Root>
-      <Dialog.Trigger asChild>
-        <button
-          type="button"
-          data-testid="plugin-add"
-          className="group flex min-h-48 min-w-0 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#24344f] bg-transparent p-5 text-center text-muted-foreground transition-colors outline-none hover:border-accent/60 hover:bg-card/40 hover:text-foreground focus-visible:ring-3 focus-visible:ring-accent/50"
-        >
-          <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-accent transition-transform group-hover:scale-105">
-            <Plus className="size-5" aria-hidden="true" />
-          </span>
-          <span className="text-sm font-semibold text-foreground">Add connector</span>
-          <span className="max-w-60 text-xs">News sources and more DEXs. Read-only first.</span>
-        </button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <Dialog.Content
-          data-testid="plugin-add-dialog"
-          className="dark fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground shadow-2xl shadow-black/50 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <Dialog.Title className="text-lg font-semibold">Add a connector</Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                Each venue is a connector. Hyperliquid was the first; these are next.
-              </Dialog.Description>
+    <div className="flex flex-col gap-5 p-5 sm:p-6" data-testid="plugin-add-dialog">
+      <div>
+        <h3 className="text-lg font-semibold">Add a connector</h3>
+        <p className="mt-1 text-sm text-muted-foreground">Each venue is a connector. Hyperliquid was the first; these are next.</p>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {items.map((c) => (
+          <li key={c.id} data-testid={`plugin-add-${c.id}`} className="flex items-start gap-3 rounded-xl border border-border bg-background/40 p-3">
+            <Mark id={c.id} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold">{c.name}</span>
+                <StatusBadge status="coming_soon" />
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{c.summary}</p>
+              {c.note && <p className="mt-1 text-xs text-[#74829a]">{c.note}</p>}
             </div>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Close">
-                <X aria-hidden="true" />
-              </Button>
-            </Dialog.Close>
-          </div>
-          <ul className="flex flex-col gap-2">
-            {items.map((c) => (
-              <li key={c.id} data-testid={`plugin-add-${c.id}`} className="flex items-start gap-3 rounded-xl border border-border bg-background/40 p-3">
-                <Mark id={c.id} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{c.name}</span>
-                    <StatusBadge status="coming_soon" />
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{c.summary}</p>
-                  {c.note && <p className="mt-1 text-xs text-[#74829a]">{c.note}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="flex gap-3 rounded-xl border border-accent/25 bg-accent/5 p-4 text-sm">
-            <KeyRound className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-            <p className="text-muted-foreground">
-              <span className="font-medium text-foreground">Connecting is read-only first.</span> Midbook reads balances and markets and holds
-              nothing. When an action is needed, the agent drafts an intent and you approve it with a one-time key: single use, scoped to
-              that action, and expiring.
-            </p>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </li>
+        ))}
+      </ul>
+      <section className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
+        <h4 className="text-sm font-semibold">How to connect your own</h4>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          {GENERIC_SETUP.steps.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ol>
+        <pre className="overflow-x-auto rounded-lg border border-border bg-[#0a1019] p-3 font-figure text-xs text-[#c9d4e6]">{GENERIC_SETUP.config}</pre>
+      </section>
+      <div className="flex gap-3 rounded-xl border border-accent/25 bg-accent/5 p-4 text-sm">
+        <KeyRound className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+        <p className="text-muted-foreground">
+          <span className="font-medium text-foreground">Connecting is read-only first.</span> Midbook reads balances and markets and holds nothing.
+          When an action is needed, the agent drafts an intent and you give it a single-use approval: scoped to that action, and expiring.
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -271,9 +233,12 @@ function Summary({ connectors }: { connectors: Connector[] }) {
   )
 }
 
-// The Plugins page content only (no app shell): the chat console renders it at /app/plugins inside its sidebar layout.
+const ADD = "add"
+
+// /app/plugins: the connectors in a Claude-settings-style modal over the chat. ?c=<id> picks one.
 export function PluginsPage() {
   const [load, setLoad] = useState<Load>({ state: "loading" })
+  const [params, setParams] = useSearchParams()
   const reload = useCallback(() => {
     setLoad({ state: "loading" })
     fetchConnectors()
@@ -293,70 +258,90 @@ export function PluginsPage() {
   const connectors = load.state === "ok" ? load.data.connectors : []
   const active = connectors.filter((c) => c.status !== "coming_soon")
   const upcoming = connectors.filter((c) => c.status === "coming_soon")
+  const picked = params.get("c")
+  const selected = picked === ADD ? ADD : (active.find((c) => c.id === picked) ?? active[0])
+  const pick = (id: string) => setParams((p) => (p.set("c", id), p), { replace: true })
+
+  const list = (
+    <div className="flex flex-col gap-3">
+      {load.state === "ok" && (
+        <div className="px-2 pt-1">
+          <Summary connectors={connectors} />
+        </div>
+      )}
+      {load.state === "loading" && <div className="h-64 animate-pulse rounded-xl bg-raised/40" aria-busy="true" aria-label="Loading connectors" />}
+      <ul className="flex flex-col gap-0.5" data-testid="plugin-grid">
+        {active.map((c) => (
+          <li key={c.id}>
+            <ListItem
+              selected={selected !== ADD && selected?.id === c.id}
+              onSelect={() => pick(c.id)}
+              icon={<Mark id={c.id} className="size-7 rounded-lg" />}
+              label={c.name}
+              trailing={<StatusDot status={c.status} testId={`plugin-status-${c.id}`} />}
+              testId={`plugin-item-${c.id}`}
+            />
+          </li>
+        ))}
+      </ul>
+      {load.state === "ok" && (
+        <button
+          type="button"
+          onClick={() => pick(ADD)}
+          data-testid="plugin-add"
+          className={`flex items-center gap-2.5 rounded-lg border border-dashed px-2 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+            selected === ADD ? "border-accent/60 bg-raised text-foreground" : "border-[#24344f] text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span className="grid size-7 place-items-center rounded-lg border border-border bg-card text-accent">
+            <Plus className="size-4" aria-hidden="true" />
+          </span>
+          Add connector
+        </button>
+      )}
+    </div>
+  )
+
+  const detail =
+    load.state === "error" ? (
+      <div role="alert" data-testid="plugin-load-error" className="m-5 flex flex-wrap items-center gap-3 rounded-xl border border-status-breached/30 bg-[#34141b] px-4 py-3 text-sm text-status-breached">
+        <CircleX className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1">Could not load connectors: {load.message}</span>
+        <Button variant="outline" size="sm" onClick={reload}>
+          Retry
+        </Button>
+      </div>
+    ) : load.state === "loading" ? null : (
+      <>
+        {load.data.offline && (
+          <p data-testid="plugin-offline" className="mx-5 mt-5 flex items-center gap-2 rounded-xl border border-status-drifting/30 bg-[#2e2410] px-4 py-3 text-sm text-status-drifting">
+            <CircleDashed className="size-4 shrink-0" aria-hidden="true" />
+            Offline test mode: this server's network reads (quotes, ENS, audit) are switched off, so their tests fail.
+          </p>
+        )}
+        {selected === ADD ? <AddConnector upcoming={upcoming} /> : selected && <Detail key={selected.id} connector={selected} />}
+      </>
+    )
 
   return (
-    <section className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 px-4 py-8 sm:px-8 sm:py-10" aria-labelledby="plugins-title">
-      <header className="flex flex-col gap-3">
-        <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-accent uppercase">
-          <Bot className="size-3.5" aria-hidden="true" /> Plugins
-        </p>
-        <h1 id="plugins-title" className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Connectors
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Midbook is an agent for your whole on-chain portfolio. Every venue is a connector, and Hyperliquid is the first one. Each card shows
-          what this server can really do right now. Press Test to make a live call.
-        </p>
-        {load.state === "ok" && <Summary connectors={connectors} />}
-      </header>
+    <ConsoleModal
+      title="Plugins"
+      description="Every venue is a connector. Each one shows what this server can really do right now; press Test to make a live call."
+      list={list}
+      detail={detail}
+      showDetail={picked !== null || load.state === "error"}
+      onBack={() => setParams((p) => (p.delete("c"), p), { replace: true })}
+      testId="plugins-modal"
+    />
+  )
+}
 
-      {load.state === "ok" && load.data.offline && (
-        <p data-testid="plugin-offline" className="flex items-center gap-2 rounded-xl border border-status-drifting/30 bg-[#2e2410] px-4 py-3 text-sm text-status-drifting">
-          <CircleDashed className="size-4 shrink-0" aria-hidden="true" />
-          Offline test mode: this server's network reads (quotes, ENS, audit) are switched off, so their tests fail.
-        </p>
-      )}
-
-      {load.state === "loading" && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading connectors">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-56 animate-pulse rounded-2xl border border-border bg-card/60" />
-          ))}
-        </div>
-      )}
-
-      {load.state === "error" && (
-        <div role="alert" data-testid="plugin-load-error" className="flex flex-wrap items-center gap-3 rounded-xl border border-status-breached/30 bg-[#34141b] px-4 py-3 text-sm text-status-breached">
-          <CircleX className="size-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">Could not load connectors: {load.message}</span>
-          <Button variant="outline" size="sm" onClick={reload}>
-            Retry
-          </Button>
-        </div>
-      )}
-
-      {load.state === "ok" && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="plugin-grid">
-            {active.map((c) => (
-              <ConnectorCard key={c.id} connector={c} />
-            ))}
-            <AddConnectorDialog upcoming={upcoming} />
-          </div>
-          {upcoming.length > 0 && (
-            <section aria-labelledby="plugins-next" className="flex flex-col gap-4">
-              <h2 id="plugins-next" className="text-sm font-semibold text-muted-foreground">
-                Coming next
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {upcoming.map((c) => (
-                  <ConnectorCard key={c.id} connector={c} />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-    </section>
+function StatusDot({ status, testId }: { status: ConnectorStatus; testId: string }) {
+  const s = STATUS_STYLE[status]
+  return (
+    <span data-testid={testId} className={`inline-flex shrink-0 items-center gap-1 text-[11px] ${s.text}`} title={STATUS_WORD[status]}>
+      <s.icon className="size-3" aria-hidden="true" />
+      <span>{STATUS_WORD[status]}</span>
+    </span>
   )
 }
