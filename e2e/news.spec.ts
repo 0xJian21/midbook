@@ -219,7 +219,7 @@ test("390px: the dialog and the chips fit without sideways scrolling", async ({ 
 
 test("Plugins: News is read-only and live, and its Test shows the latest headline", async ({ page }) => {
   await page.route("**/api/news/feed**", (route) => route.fulfill(json(200, { ok: true, fetchedAt: 1, items: [ETH_ITEM] })))
-  await page.goto("/app/plugins")
+  await page.goto("/app/plugins?c=news")
   await expect(page.getByTestId("plugin-status-news")).toHaveText("Read-only")
   await expect(page.getByTestId("plugin-card-news")).toContainText("Read RSS")
   await page.getByTestId("plugin-test-news").click()

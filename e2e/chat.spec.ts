@@ -243,7 +243,7 @@ test.describe("390px", () => {
     await page.getByRole("button", { name: "Open menu" }).click()
     const drawer = page.getByTestId("drawer")
     await expect(drawer).toBeVisible()
-    for (const name of ["New chat", "Strategies", "Plugins", "Portfolio", "Settings and account"]) {
+    for (const name of ["New chat", "Portfolio", "Hedge in prediction market", "Strategies", "Plugins", "Settings and account"]) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible()
     }
     await expect(drawer.getByRole("link", { name: "Check 0x3333…3333" })).toBeVisible()
@@ -265,12 +265,21 @@ test("the sidebar links every console page and no longer links Overview or Slide
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveCount(0)
   await expect(sidebar.getByRole("link", { name: "Slides" })).toHaveCount(0)
   for (const [name, heading] of [
-    ["Strategies", "Strategies"],
-    ["Plugins", "Connectors"],
     ["Portfolio", "Portfolio"],
+    ["Hedge in prediction market", "Hedge in prediction market"],
     ["Settings and account", "Settings and account"],
   ]) {
     await sidebar.getByRole("link", { name, exact: true }).click()
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible()
+  }
+  // Strategies and Plugins open as modals over the chat.
+  for (const [name, testId] of [
+    ["Strategies", "strategies-modal"],
+    ["Plugins", "plugins-modal"],
+  ]) {
+    await sidebar.getByRole("link", { name, exact: true }).click()
+    await expect(page.getByTestId(testId)).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId(testId)).toHaveCount(0)
   }
 })

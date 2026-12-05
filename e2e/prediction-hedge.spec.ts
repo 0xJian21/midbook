@@ -58,7 +58,7 @@ async function openFromDemoChat(page: Page) {
   await page.getByRole("button", { name: "Send" }).click()
   await expect(page.getByTestId("agent-text").last()).toContainText("perp + prediction-market hedge for the demo portfolio")
   await page.getByTestId("chat-open-prediction").click()
-  await expect(page).toHaveURL(/\/app\/strategies\?template=prediction&session=/)
+  await expect(page).toHaveURL(/\/app\/prediction\?session=/)
 }
 
 test("chat opens the template: chart, stats, preview-only Polymarket leg, perp leg approved and executed on testnet", async ({ page }) => {
@@ -133,10 +133,13 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
 
 test("a long leg is chart-only, an over-cap perp leg is denied, and a failed market list says so", async ({ page }) => {
   await mockAll(page)
+  // From the Strategies modal: pick the template, then open its page.
   await page.goto("/app/strategies")
   await expect(page.getByTestId("strategy-basis")).toBeVisible()
-  await page.getByTestId("strategy-prediction-open").click()
-  await expect(page).toHaveURL(/template=prediction/)
+  await page.getByTestId("strategy-item-prediction").click()
+  await expect(page.getByTestId("strategy-prediction").locator("[data-approval=true]")).toContainText("You approve")
+  await page.getByTestId("strategy-use-prediction").click()
+  await expect(page).toHaveURL(/\/app\/prediction$/)
   const t = page.getByTestId("prediction-hedge")
   await expect(t.getByTestId("ph-context")).toContainText("No chat portfolio")
   await t.getByTestId("ph-underlying").selectOption("SOL")

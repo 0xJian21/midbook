@@ -32,22 +32,33 @@ async function mockConnectors(page: Page) {
   await page.route("**/api/connectors", (route) => route.fulfill(json(200, CONNECTORS)))
 }
 
-test("cards render each connector's status from /api/connectors", async ({ page }) => {
+test("the modal lists each connector's status from /api/connectors, with details and setup for the picked one", async ({ page }) => {
   await mockConnectors(page)
   await page.goto("/app/plugins")
-  await expect(page.getByRole("heading", { name: "Connectors" })).toBeVisible()
+  const modal = page.getByTestId("plugins-modal")
+  await expect(modal.getByRole("heading", { name: "Plugins" })).toBeVisible()
   await expect(page.getByTestId("plugin-status-hyperliquid")).toHaveText("Live")
   await expect(page.getByTestId("plugin-status-uniswap")).toHaveText("Read-only")
   await expect(page.getByTestId("plugin-status-telegram")).toHaveText("Configured")
   await expect(page.getByTestId("plugin-status-openrouter")).toHaveText("Not configured")
   await expect(page.getByTestId("plugin-status-polymarket")).toHaveText("Read-only")
-  await expect(page.getByTestId("plugin-card-hyperliquid")).toContainText("Execute testnet")
   await expect(page.getByTestId("plugin-status-news")).toHaveText("Read-only")
+  // The first connector is open by default, with How to connect and a sample config (no values).
+  await expect(page.getByTestId("plugin-card-hyperliquid")).toContainText("Execute testnet")
+  await expect(page.getByTestId("plugin-card-hyperliquid")).toContainText("How to connect")
+  await expect(page.getByTestId("plugin-config-hyperliquid")).toContainText("server env only (see .env.example)")
   // Config-only connectors have no live call; Polymarket and News are live, so they have a Test.
+  await page.getByTestId("plugin-item-telegram").click()
   await expect(page.getByTestId("plugin-test-telegram")).toHaveCount(0)
   await expect(page.getByTestId("plugin-card-telegram")).toContainText("Config status only")
+  await expect(page.getByTestId("plugin-config-telegram")).toContainText("pnpm bot")
+  await page.getByTestId("plugin-item-polymarket").click()
   await expect(page.getByTestId("plugin-test-polymarket")).toHaveCount(1)
+  await page.getByTestId("plugin-item-news").click()
   await expect(page.getByTestId("plugin-test-news")).toHaveCount(1)
+  // Closing goes back to the chat.
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL(/\/app$/)
 })
 
 test("a Test button shows the real call's result inline, and an error honestly", async ({ page }) => {
@@ -62,11 +73,14 @@ test("a Test button shows the real call's result inline, and an error honestly",
 
   await page.getByTestId("plugin-test-hyperliquid").click()
   await expect(page.getByTestId("plugin-result-hyperliquid")).toContainText("ETH mid $3,412.50")
+  await page.getByTestId("plugin-item-x402").click()
   await page.getByTestId("plugin-test-x402").click()
   await expect(page.getByTestId("plugin-result-x402")).toContainText("402 Payment Required")
+  await page.getByTestId("plugin-item-mcp").click()
   await page.getByTestId("plugin-test-mcp").click()
   await expect(page.getByTestId("plugin-result-mcp")).toContainText("Tools: group_summary, explain_group")
 
+  await page.getByTestId("plugin-item-hedera").click()
   await page.getByTestId("plugin-test-hedera").click()
   await expect(page.getByTestId("plugin-result-hedera")).toContainText("Failed: Audit read failed (mirror_unavailable)")
 })
@@ -75,33 +89,36 @@ test("a failed connector list shows an error with Retry, never a fake list", asy
   await page.route("**/api/connectors", (route) => route.fulfill(json(500, { error: "Internal error." })))
   await page.goto("/app/plugins")
   await expect(page.getByTestId("plugin-load-error")).toContainText("HTTP 500")
-  await expect(page.getByTestId("plugin-grid")).toHaveCount(0)
+  await expect(page.getByTestId("plugin-grid").locator("li")).toHaveCount(0)
 })
 
-test("Add connector opens a dialog with the upcoming connectors and the one-time key note", async ({ page }) => {
+test("Add connector shows the upcoming connectors, a generic setup and the single-use approval note", async ({ page }) => {
   await mockConnectors(page)
   await page.goto("/app/plugins")
   await page.getByTestId("plugin-add").click()
-  const dialog = page.getByRole("dialog", { name: "Add a connector" })
-  await expect(dialog).toBeVisible()
-  // Polymarket and News are both live (read-only), so they are cards on the page, not upcoming connectors.
-  await expect(dialog.getByTestId("plugin-add-polymarket")).toHaveCount(0)
-  await expect(dialog.getByTestId("plugin-add-news")).toHaveCount(0)
-  await expect(dialog.getByTestId("plugin-add-more-dexs")).toContainText("More DEXs via MCP")
-  await expect(dialog).toContainText("Connecting is read-only first")
-  await expect(dialog).toContainText("one-time key")
-  await page.keyboard.press("Escape")
-  await expect(dialog).toHaveCount(0)
+  const add = page.getByTestId("plugin-add-dialog")
+  await expect(add).toBeVisible()
+  // Polymarket and News are both live (read-only), so they are listed connectors, not upcoming ones.
+  await expect(add.getByTestId("plugin-add-polymarket")).toHaveCount(0)
+  await expect(add.getByTestId("plugin-add-news")).toHaveCount(0)
+  await expect(add.getByTestId("plugin-add-more-dexs")).toContainText("More DEXs via MCP")
+  await expect(add).toContainText("How to connect your own")
+  await expect(add).toContainText("Connecting is read-only first")
+  await expect(add).toContainText("single-use approval")
+  await expect(add).not.toContainText("one-time key")
 })
 
-test("390px layout has no horizontal overflow, with the dialog open too", async ({ page }) => {
+test("390px: the list, then the details with Back, and no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockConnectors(page)
   await page.goto("/app/plugins")
-  await expect(page.getByTestId("plugin-card-hyperliquid")).toBeVisible()
+  await expect(page.getByTestId("plugin-item-hyperliquid")).toBeVisible()
+  await expect(page.getByTestId("plugin-card-hyperliquid")).toBeHidden()
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(await overflow()).toBe(0)
-  await page.getByTestId("plugin-add").click()
-  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.getByTestId("plugin-item-ens").click()
+  await expect(page.getByTestId("plugin-card-ens")).toBeVisible()
   expect(await overflow()).toBe(0)
+  await page.getByRole("button", { name: "Back" }).click()
+  await expect(page.getByTestId("plugin-item-ens")).toBeVisible()
 })

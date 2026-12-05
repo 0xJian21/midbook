@@ -131,7 +131,7 @@ test("a failed trends read says so honestly and shows no markets", async ({ page
 
 test("the Polymarket plugin card is read-only, preview only, and its Test names the top market", async ({ page }) => {
   await mockTrending(page, { status: 200, body: { ok: true, markets: [UPDOWN, DIP], fetchedAt: 1 } })
-  await page.goto("/app/plugins")
+  await page.goto("/app/plugins?c=polymarket")
   const card = page.getByTestId("plugin-card-polymarket")
   await expect(page.getByTestId("plugin-status-polymarket")).toHaveText("Read-only")
   await expect(card).toContainText("Preview only — no execution")
@@ -141,7 +141,7 @@ test("the Polymarket plugin card is read-only, preview only, and its Test names 
 
 test("the Polymarket plugin Test fails honestly", async ({ page }) => {
   await mockTrending(page, { status: 429, body: { ok: false, error: "rate_limited" } })
-  await page.goto("/app/plugins")
+  await page.goto("/app/plugins?c=polymarket")
   await page.getByTestId("plugin-test-polymarket").click()
   await expect(page.getByTestId("plugin-result-polymarket")).toHaveText("Failed: Trends read failed: too many requests, try again in a minute")
 })
