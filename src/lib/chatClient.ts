@@ -1,5 +1,5 @@
 // Browser side of POST /api/chat: sends one turn and reads the NDJSON events as they arrive. The events mirror
-// server/chat/agent.ts (kept as plain types here, never imported from server/).
+// the chat agent on the server (kept as plain types here, never imported).
 import type { Permissions } from "./permissions"
 import type { Portfolio } from "./hyperliquid"
 import type { NewsItem, TrendingMarket } from "./signals/types"
