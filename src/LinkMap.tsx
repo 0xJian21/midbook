@@ -31,7 +31,7 @@ type Bubble = { item: Item; r: number; linked: boolean }
 type MarketData = { market: MarketSignal }
 type BoxData = { title: string; sub: string; kind: "wallet" | "venue" }
 
-const COL = { wallet: 0, venue: 220, position: 450, market: 900 }
+const COL = { wallet: 0, venue: 220, position: 450, market: 1000 }
 
 function BubbleNode({ data }: NodeProps<Node<Bubble>>) {
   const { item, r, linked } = data
@@ -86,7 +86,7 @@ function layout(items: Item[], list: { address: string; portfolio: Portfolio }[]
   const nodes: Node[] = []
   const edges: Edge[] = []
   // Wallets, then venues, then spot bubbles and perp bubbles in their own columns, so a link reads left to right.
-  const colX = { spot: COL.position, perps: COL.position + 190 } as Record<string, number>
+  const colX = { spot: COL.position, perps: COL.position + 290 } as Record<string, number>
   const colY: Record<string, number> = { spot: 0, perps: 0 }
   let wy = 0
   list.forEach((w, wi) => {
