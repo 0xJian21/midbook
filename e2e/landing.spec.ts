@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-const SECTIONS = ["connect", "ask", "approve", "signals", "hedge", "trust"]
+const SECTIONS = ["connect", "ask", "approve", "news", "signals", "hedge", "trust"]
 
 function collectErrors(page: Page) {
   const errors: string[] = []
@@ -39,13 +39,22 @@ async function expectLanding(page: Page) {
   const home = page.locator("header").getByRole("link", { name: "Midbook home" })
   await expect(home).toHaveAttribute("href", "/")
   await expect(page.locator("header img")).toHaveCount(0)
-  await expect(page.getByRole("link", { name: "Security" })).toHaveAttribute("href", "#trust")
+  // The header is the logo and one button.
+  await expect(page.getByTestId("header-try")).toHaveText("Try Midbook")
+  await expect(page.getByTestId("header-try")).toHaveAttribute("href", "/app")
+  await expect(page.locator("header a")).toHaveCount(2)
+  await expect(page.getByText("Hyperliquid first")).toHaveCount(0)
+  const strip = page.getByTestId("integrations")
+  for (const name of ["Hyperliquid", "Uniswap", "Hedera", "ENS", "Polymarket", "Telegram", "x402", "MCP"]) {
+    await expect(strip.getByRole("listitem").filter({ hasText: name })).toHaveCount(1)
+  }
 
   // Five visual sections plus the trust strip, each one headline.
   const titles: Record<string, string> = {
     connect: "Connect wallets and venues.",
     ask: "Ask in plain words.",
     approve: "Every action is an intent you approve once.",
+    news: "The news, read against your book.",
     signals: "News and markets, turned into suggestions.",
     hedge: "Hedge a perp with a prediction market.",
     trust: "Nothing moves without your yes.",
@@ -60,8 +69,8 @@ async function expectLanding(page: Page) {
   for (const name of ["Hyperliquid", "Uniswap", "ENS", "Hedera", "MCP and x402", "Telegram", "Polymarket", "News", "Add connector"]) {
     await expect(connectors.getByRole("listitem").filter({ hasText: name }).first()).toBeVisible()
   }
-  await expect(connectors.getByRole("listitem").first()).toContainText("Hyperliquid")
-  await expect(connectors.getByRole("listitem").first()).toContainText("Live")
+  await expect(connectors.getByRole("list", { name: "Connecting" }).getByRole("listitem")).toHaveText([/Connect wallet/, /Sign in, no gas/, /watch-only/])
+  await expect(connectors.getByRole("listitem").filter({ hasText: "Hyperliquid" })).toContainText("Live")
   await expect(connectors.getByText("watch-only")).toBeVisible()
 
   const chat = page.getByTestId("chat-mock")
@@ -86,13 +95,23 @@ async function expectLanding(page: Page) {
   )
   await expect(page.getByTestId("approve").getByText(/labelled demo signer/)).toBeVisible()
 
+  const news = page.getByTestId("news-mock")
+  await expect(news.getByTestId("news-attached")).toContainText("ETH funding turns negative")
+  await expect(news.getByTestId("news-cited")).toContainText("[1]")
+  await expect(news.getByTestId("news-intent")).toContainText("Why:")
+  await expect(news.getByTestId("news-intent")).toContainText("“ETH funding turns negative as perp shorts pile in”")
+
   const signals = page.getByTestId("signals-mock")
   await expect(signals.getByText("ETH below $3,000 on Dec 31?")).toBeVisible()
   await expect(page.getByTestId("signals-suggestion").getByText("Preview")).toBeVisible()
   await expect(signals.getByText("A suggestion only. Polymarket orders are not wired.")).toBeVisible()
 
   const hedge = page.getByTestId("hedge-mock")
-  await expect(hedge.getByRole("img", { name: /Payoff at expiry/ })).toBeVisible()
+  // The app's market view on example data: Long / Short and the odds cards work, nothing is fetched.
+  await expect(hedge.getByTestId("pm-answer")).toContainText("The hedge pays if BTC ends")
+  await hedge.getByTestId("pm-long").click()
+  await expect(hedge.getByTestId("pm-long")).toHaveAttribute("aria-pressed", "true")
+  await expect(hedge.getByText(/example odds/).first()).toBeVisible()
   await expect(hedge.getByText("Testnet", { exact: true })).toBeVisible()
   await expect(hedge.getByText("Preview", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hedge").getByText(/Polymarket leg is preview only/)).toBeVisible()
@@ -102,7 +121,11 @@ async function expectLanding(page: Page) {
     await expect(trust.getByRole("heading", { name: title })).toBeVisible()
   }
   await expect(trust.getByText(/\(option C\) is not built yet/)).toBeVisible()
-  await expect(page.locator("footer").getByText(/Executes only on Hyperliquid testnet/)).toBeVisible()
+  const footer = page.getByTestId("footer")
+  await expect(footer.getByText("Born at ETHGlobal Agentic Markets 2026")).toBeVisible()
+  await expect(footer.getByRole("link", { name: /0xJian21/ })).toHaveAttribute("href", "https://github.com/0xJian21")
+  await expect(footer.getByTestId("built-on").getByRole("listitem")).toHaveCount(8)
+  await expect(footer.getByText(/not audited/)).toBeVisible()
 
   // Claims that would not be true today.
   await expect(page.getByText(/agent wallet|revoke|transfer/i)).toHaveCount(0)
@@ -119,10 +142,10 @@ test("landing at 1440x900: hero, sections and presenter keys", async ({ page }) 
   await page.goto("/")
   const box = await page.getByTestId("cta-app").boundingBox()
   expect(box!.y + box!.height).toBeLessThanOrEqual(900)
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveCount(7)
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveCount(8)
 
   // Each section fills one screen, so it can be presented on its own.
-  for (const id of SECTIONS.slice(0, 5)) {
+  for (const id of SECTIONS.slice(0, 6)) {
     const h = await page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height)
     expect(h).toBeGreaterThanOrEqual(900)
   }
@@ -160,7 +183,7 @@ test("landing at 390x844 has no horizontal overflow", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
   // Nothing in a section spills past the screen edge (the orbit is decorative and clipped by the hero).
-  for (const id of ["connectors-mock", "chat-mock", "flow-mock", "signals-mock", "hedge-mock"]) {
+  for (const id of ["connectors-mock", "chat-mock", "flow-mock", "news-mock", "signals-mock", "hedge-mock"]) {
     const box = await page.getByTestId(id).boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.x + box!.width).toBeLessThanOrEqual(390)
