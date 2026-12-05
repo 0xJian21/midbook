@@ -672,3 +672,9 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/lib/explain.ts`, `src/lib/explain.test.ts`, `server/explain.ts`, `server/explain.test.ts` (sources) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 3: optional `sources` on the explain input (at most five; title, https url, outlet, short excerpt, date; rebuilt with length caps, anything off is a 400). The prompt carries them in their own escaped <<<SOURCES block marked untrusted data; the template and an accepted model reply both get a "Sources: …" line built from the titles. Backward compatible. |
 | `docs/prompts/signals-server.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the signals server layer (Tracks 3 to 5), summarised. |
 | `CLAUDE.md`, `docs/HANDOVER.md` (signals) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `pnpm start` route list brought up to date (execute-preview, quote, ENS, Polymarket, news); signals rule and env names (names only). |
+
+## Track 5 Perp + prediction hedge (branch `track5-hedge`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `src/lib/predictionHedge.ts`, `src/lib/predictionHedge.test.ts`, `src/lib/draft.ts` (export `intentId`) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 5: pure template logic: hedge-able Polymarket markets for an underlying, the outcome that pays against the perp, default stake (suggestions' rule) and cover stake clamped under the M6 $500 cap, form → payoff inputs, the HL short leg as a normal M6-checked Draft (a long leg is chart-only: the testnet route only opens shorts), the Polymarket leg as a never-executable preview intent, and a plain-words reading; hand-computed unit tests. |
