@@ -19,3 +19,14 @@ export const fetchAgentEns = (doFetch: typeof fetch = fetch) => get("agent=1", d
 // What a row shows: the name when there is one, otherwise the short address.
 export const displayName = (address: string, identity: EnsIdentity | null | undefined, short: (a: string) => string) =>
   identity?.name ?? short(address)
+
+// The address an ENS name points to (for adding "name.eth" to a cluster). null when it has none or the lookup fails.
+export async function fetchEnsAddress(name: string, doFetch: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const res = await doFetch(`/api/ens?name=${encodeURIComponent(name.trim().toLowerCase())}`)
+    const j = (await res.json()) as { ok?: boolean; address?: unknown }
+    return j.ok && typeof j.address === "string" && /^0x[0-9a-fA-F]{40}$/.test(j.address) ? j.address : null
+  } catch {
+    return null
+  }
+}

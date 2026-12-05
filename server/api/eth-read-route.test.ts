@@ -59,6 +59,20 @@ describe("handleQuote", () => {
   })
 })
 
+describe("handleEns ?name=", () => {
+  it("answers address null for a name with no address, and refuses a malformed name without a call", async () => {
+    const f = reverted()
+    expect(await handleEns(get("/?name=Nobody.ETH"), { env: {}, fetch: f })).toEqual({ status: 200, json: { ok: true, name: "nobody.eth", address: null } })
+    const g = reverted()
+    expect(await handleEns(get("/?name=x"), { env: {}, fetch: g })).toEqual({ status: 200, json: { ok: true, name: "x", address: null } })
+    expect(g).not.toHaveBeenCalled()
+  })
+
+  it("says rpc_failed when the RPC is down", async () => {
+    expect(await handleEns(get("/?name=vitalik.eth"), { env: {}, fetch: down() })).toEqual({ status: 502, json: { ok: false, error: "rpc_failed" } })
+  })
+})
+
 describe("handleEns", () => {
   it("answers name null when there is no primary name, and caches it by lowercased address", async () => {
     const f = reverted()

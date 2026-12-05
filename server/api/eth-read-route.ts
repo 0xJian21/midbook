@@ -4,7 +4,7 @@
 // `Sec-Fetch-Site: same-origin`) and a per-IP limit with its own counter per route. Fixed error codes only.
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { RateWindows } from "../explain-guard.ts"
-import { agentIdentity, resolveIdentity, type Identity } from "../ens/ens.ts"
+import { agentIdentity, resolveAddress, resolveIdentity, type Identity } from "../ens/ens.ts"
 import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
 import { getQuote, type QuoteError, type QuoteResult } from "../quote/quote.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
@@ -60,7 +60,7 @@ export async function handleQuote(req: { method?: string; url?: string }, { env,
   return { status: 200, json: r }
 }
 
-// GET /api/ens?address=0x… or GET /api/ens?agent=1. Replies {ok:true,name,avatar} (name null when there is none).
+// GET /api/ens?address=0x…, ?name=x.eth or ?agent=1. Replies {ok:true,name,avatar} (name null when there is none).
 export async function handleEns(req: { method?: string; url?: string }, { env, fetch: doFetch, offline = false, now = Date.now }: EthReadOptions): Promise<Reply> {
   if (req.method !== "GET") return fail(405, "method_not_allowed")
   if (offline) return fail(502, "rpc_failed")
@@ -68,6 +68,14 @@ export async function handleEns(req: { method?: string; url?: string }, { env, f
   const reply = (identity: Identity | null): Reply => ({ status: 200, json: { ok: true, name: identity?.name ?? null, avatar: identity?.avatar ?? null } })
   // The agent's own name: one call per page load, and a failure shows the "Midbook" label, so it is not cached.
   if (q.get("agent") === "1") return reply((await agentIdentity(env, { fetch: doFetch })).ens)
+  // GET /api/ens?name=x.eth: the address the name points to ({ok:true,name,address}, address null when none).
+  const name = q.get("name")
+  if (name !== null) {
+    const n = name.trim().toLowerCase()
+    const r = await resolveAddress(n, { fetch: doFetch, rpcUrl: rpcUrl(env) })
+    if (!r.ok) return fail(502, "rpc_failed")
+    return { status: 200, json: { ok: true, name: n, address: r.address } }
+  }
   const address = q.get("address") ?? ""
   if (!ADDRESS.test(address)) return fail(400, "invalid_address")
   const key = address.toLowerCase()

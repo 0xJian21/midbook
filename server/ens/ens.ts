@@ -140,6 +140,14 @@ export async function resolveName(name: string, deps: Deps): Promise<IdentityRes
   return { ok: true, identity: { name, avatar: await avatarOf(name, deps) } }
 }
 
+// The address a name points to, for adding "name.eth" to a portfolio cluster. A reverted call or no address is none.
+export async function resolveAddress(name: string, deps: Deps): Promise<{ ok: true; address: string | null } | { ok: false }> {
+  if (!isDisplayableName(name)) return { ok: true, address: null }
+  const r = await ethCall(UNIVERSAL_RESOLVER, encodeAddr(name), deps)
+  if (!r.ok) return r.reverted ? { ok: true, address: null } : { ok: false }
+  return { ok: true, address: readAddress(r.result) }
+}
+
 export const AGENT_LABEL = "Midbook"
 
 // What the console and Telegram call for the agent's identity. M11 (MCP metadata) can call it too.
