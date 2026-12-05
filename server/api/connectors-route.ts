@@ -76,7 +76,7 @@ export function listConnectors({ env, signerConfigured, configTopicId }: Connect
           : { kind: "execute", label: "Execute", status: "not_configured" },
       ],
       note: signerConfigured
-        ? "Reads the public info API with no key. Orders go to testnet only, each approved with a one-time key."
+        ? "Reads the public info API with no key. Orders go to testnet only, each needing a single-use approval."
         : "Reads the public info API with no key. Testnet execution is not configured on this server.",
     },
     {

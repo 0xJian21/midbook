@@ -83,7 +83,7 @@ export async function sendMessage(sessionId: string, text: string, { userInitiat
 const predictionText = (t: ChatTarget | undefined) =>
   `${t ? `Here is the perp + prediction-market hedge for ${targetLabel(t)}` : "Here is the perp + prediction-market hedge template"}: ` +
   "a Hyperliquid perp leg plus a Polymarket outcome that pays on the move the perp loses on, with the combined payoff. " +
-  "Only the perp leg executes, on Hyperliquid testnet, after your one-time approval. The Polymarket leg is a preview." +
+  "Only the perp leg executes, on Hyperliquid testnet, after your single-use approval. The Polymarket leg is a preview." +
   (t ? "" : " Paste an address first to pre-fill it from your positions.")
 
 async function runCheck(sessionId: string, target: ChatTarget, userInitiated: boolean) {

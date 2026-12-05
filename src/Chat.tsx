@@ -149,7 +149,7 @@ function LockLine() {
   return (
     <p className="flex items-center justify-center gap-1.5 px-4 pb-4 text-center text-xs text-subtle" data-testid="lock-line">
       <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-      {LOCK_LINE} You approve each move with a one-time key.
+      {LOCK_LINE} You approve each move with a single-use approval.
     </p>
   )
 }
