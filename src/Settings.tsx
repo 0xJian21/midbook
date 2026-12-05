@@ -38,7 +38,7 @@ export function SettingsPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Settings and account</h1>
         <p className="text-muted-foreground">
-          There is no sign-in. Your chats and watchlist live in this browser only; Midbook holds no keys and no funds.
+          Sign in with a wallet from the sidebar, or stay in demo mode. Chats live in this browser only, kept per wallet, with no server account; Midbook holds no keys and no funds.
         </p>
       </header>
 
