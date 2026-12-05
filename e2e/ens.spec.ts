@@ -24,7 +24,7 @@ async function add(page: Page, address: string) {
 test("a watchlist row shows the ENS name and avatar; an address with no name keeps the short address", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
   await mockEns(page, { [ONE]: { name: "alice.eth", avatar: "https://img.example/alice.png" }, [TWO]: null })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await add(page, TWO)
   const rows = page.getByTestId("address-row")
@@ -40,7 +40,7 @@ test("a failed avatar image is dropped and the name stays", async ({ page }) => 
   await mockInfo(page, defaults, perUser)
   await mockEns(page, { [ONE]: { name: "alice.eth", avatar: "https://img.example/alice.png" } })
   await page.route("https://img.example/**", (route) => route.abort())
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await expect(page.getByTestId("address-row")).toHaveText("alice.eth")
   await expect(page.getByTestId("ens-avatar")).toHaveCount(0)
@@ -49,7 +49,7 @@ test("a failed avatar image is dropped and the name stays", async ({ page }) => 
 test("a failed ENS lookup shows the short address", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
   await mockEns(page, {})
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await expect(page.getByTestId("address-row")).toHaveText(short(ONE))
   await expect(page.getByTestId("ens-avatar")).toHaveCount(0)
@@ -57,13 +57,13 @@ test("a failed ENS lookup shows the short address", async ({ page }) => {
 
 test("the agent ENS shows in the header only when it resolves", async ({ page }) => {
   await mockEns(page, {}, { name: "midbook.eth", avatar: null })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await expect(page.getByTestId("agent-ens")).toHaveText("Midbook · midbook.eth")
 })
 
 test("no agent ENS and the demo view invent nothing", async ({ page }) => {
   await mockEns(page, {})
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
   await expect(page.getByTestId("agent-ens")).toHaveCount(0)
   await expect(page.getByTestId("address-row")).toHaveCount(0)

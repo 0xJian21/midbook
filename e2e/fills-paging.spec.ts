@@ -22,7 +22,7 @@ test("30D pages past the first 2000 fills, and All uses userFillsByTime and is n
     bodies.push(route.request().postDataJSON())
     return route.fallback()
   })
-  await page.goto(`/app?address=${DEEP}`)
+  await page.goto(`/app/portfolio?address=${DEEP}`)
   await expect(page.getByTestId("snapshot-fees")).toHaveText("−$25.00")
   await expect(page.getByTestId("snapshot-limited")).toHaveCount(0)
   await button(page, "All").click()

@@ -19,7 +19,7 @@ test("a range click shows Loading, never the failed copy, then the figures witho
     if (delay && (type === "userFunding" || type === "userFillsByTime")) await new Promise((r) => setTimeout(r, 400))
     return route.fallback()
   })
-  await page.goto(`/app?address=${ONE}`)
+  await page.goto(`/app/portfolio?address=${ONE}`)
   await expect(net(page)).toHaveText("+$38.60")
   delay = true
   await button(page, "All").click()

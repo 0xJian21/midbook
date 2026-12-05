@@ -7,7 +7,7 @@ const TOPIC_URL = "https://hashscan.io/testnet/topic/0.0.7654321"
 
 test("live topic: badges, topic link and per-message links", async ({ page }) => {
   await mockAudit(page, liveAudit)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByText("Testnet", { exact: true })).toBeVisible()
   await expect(panel.getByText("Live", { exact: true })).toBeVisible()
@@ -46,7 +46,7 @@ test("live topic: badges, topic link and per-message links", async ({ page }) =>
 
 test("unconfigured: demo data and no HashScan message links", async ({ page }) => {
   await mockAudit(page, unconfiguredAudit)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByText("Demo data", { exact: true })).toBeVisible()
   await expect(panel.getByText("No Hedera topic configured: showing demo events")).toBeVisible()
@@ -57,9 +57,9 @@ test("unconfigured: demo data and no HashScan message links", async ({ page }) =
   expect(await panel.innerText()).not.toMatch(/open_hedge|over_cap|over_order_cap/)
 })
 
-test("/app?demo=1: demo audit rows use the same human policy sentence", async ({ page }) => {
+test("/app/portfolio?demo=1: demo audit rows use the same human policy sentence", async ({ page }) => {
   await mockAudit(page, unconfiguredAudit)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByTestId("audit-event-3")).toContainText("Open hedge denied: over the $500 per-order cap")
   await expect(panel.getByText("Policy decision", { exact: true })).toBeVisible()
@@ -74,7 +74,7 @@ for (const failure of ["fail", "abort"] as const) {
       spotClearinghouseState: spot,
       metaAndAssetCtxs: meta,
     })
-    await page.goto(`/app?address=${ADDRESS}`)
+    await page.goto(`/app/portfolio?address=${ADDRESS}`)
     await expect(page.getByText("Audit log unavailable")).toBeVisible()
     await expect(page.getByRole("heading", { name: "Hedge groups" })).toBeVisible()
     await expect(page.getByRole("row", { name: /^HYPE/ }).first()).toBeVisible()
@@ -87,7 +87,7 @@ test("the panel is read-only: no post button and no POST request", async ({ page
     if (r.url().includes("/api/audit")) methods.push(r.method())
   })
   await mockAudit(page, liveAudit)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await expect(page.getByRole("region", { name: "Audit log" }).getByTestId("audit-event-12")).toBeVisible()
   await expect(page.getByRole("button", { name: /post|submit|send/i })).toHaveCount(0)
   // StrictMode runs the effect twice in dev, so only the method matters.
@@ -99,7 +99,7 @@ test("page load makes no request to Hedera, HashScan or Hashgraph hosts", async 
   const hosts: string[] = []
   page.on("request", (r) => hosts.push(new URL(r.url()).hostname))
   await mockAudit(page, liveAudit)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await expect(page.getByTestId("audit-event-12")).toBeVisible()
   expect(hosts.filter((h) => /hedera|hashscan|hashgraph/i.test(h))).toEqual([])
 })
@@ -135,7 +135,7 @@ test("old on-chain event codes (draft_event, drafted, approved, rejected) render
       stored(22, "drafted", "allow", "within_caps"),
     ],
   })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByTestId("audit-event-22").getByText("Intent stated", { exact: true })).toBeVisible()
   await expect(panel.getByTestId("audit-event-23").getByText("Approved", { exact: true })).toBeVisible()

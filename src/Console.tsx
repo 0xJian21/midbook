@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router"
-import { House, LayoutDashboard, X } from "lucide-react"
+import { X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { AuditLog } from "@/AuditLog"
-import Logo from "@/Logo"
 import { PortfolioView } from "@/PortfolioView"
 import type { OnDraftEvent } from "@/lib/draft"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
@@ -218,114 +217,90 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   )
 
   return (
-    <div className="dark flex min-h-svh bg-background text-foreground">
-      <aside className="sticky top-0 hidden h-svh w-56 shrink-0 flex-col gap-6 border-r p-4 md:flex">
-        <Link
-          to="/"
-          aria-label="Midbook home"
-          className="self-start rounded-sm px-2 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Logo />
-        </Link>
-        <nav aria-label="Console" className="flex flex-col gap-1 text-sm">
-          <span aria-current="page" className="flex items-center gap-2 rounded-md bg-muted px-2 py-1.5 font-medium">
-            <LayoutDashboard aria-hidden="true" className="size-4" />
-            Portfolio
+    <main className="min-w-0 flex-1 space-y-6 p-4 md:p-6">
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-medium">Portfolio</h1>
+        {agentEns && (
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="agent-ens" title="Midbook agent ENS name">
+            <Avatar url={agentEns.avatar} />
+            Midbook · {agentEns.name}
           </span>
-          <Link
-            to="/"
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground outline-none hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <House aria-hidden="true" className="size-4" />
-            Overview
-          </Link>
-        </nav>
-      </aside>
-      <main className="min-w-0 flex-1 space-y-6 p-4 md:p-6">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-medium">Portfolio</h1>
-          {agentEns && (
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="agent-ens" title="Midbook agent ENS name">
-              <Avatar url={agentEns.avatar} />
-              Midbook · {agentEns.name}
-            </span>
-          )}
-        </div>
-        <form onSubmit={submit} className="flex max-w-xl gap-2">
-          <Input
-            aria-label="Wallet address"
-            placeholder="0x…"
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value)
-              setFormError(null)
-            }}
-            spellCheck={false}
-          />
-          <Button type="submit">Add</Button>
-        </form>
-        {error && <ErrorAlert message={error} />}
-        {demo ? (
-          portfolioView
-        ) : watchlist.length === 0 ? (
-          <div className="space-y-2">
-            <p className="text-muted-foreground">Paste a Hyperliquid address to see your PnL.</p>
-            <Link to="/app?demo=1" className="underline">
-              Try demo data
-            </Link>
-          </div>
-        ) : (
-          <>
-            <ul className="max-w-xl space-y-1" aria-label="Watchlist">
-              {watchlist.map((e) => {
-                const k = key(e.address)
-                const errors = [...new Set([portfolios[k]?.error, histories[k]?.error].filter((x): x is string => !!x))]
-                return (
-                  <li key={key(e.address)} className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        aria-label={`Include ${e.address}`}
-                        checked={e.included}
-                        onCheckedChange={(c) => setWatchlist((l) => setIncluded(l, e.address, c === true))}
-                      />
-                      <Avatar url={names[k]?.avatar} />
-                      <span className="font-mono text-sm" title={e.address} data-testid="address-row">
-                        {displayName(e.address, names[k], shortAddress)}
-                      </span>
-                      {!portfolios[k] && <span className="text-sm text-muted-foreground">Loading…</span>}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="ml-auto"
-                        aria-label={`Remove ${e.address}`}
-                        onClick={() => remove(e.address)}
-                      >
-                        <X aria-hidden="true" />
-                      </Button>
-                    </div>
-                    {errors.length > 0 && (
-                      <p role="alert" className="text-sm text-destructive">
-                        {shortAddress(e.address)}: {errors.join("; ")}{" "}
-                        <button type="button" className="underline" onClick={() => retry(e.address)}>
-                          Retry
-                        </button>
-                      </p>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-            {selected.length === 0 ? (
-              <p className="text-muted-foreground">Tick an address to include it in the portfolio.</p>
-            ) : (
-              portfolioView
-            )}
-          </>
         )}
-        <AuditLog />
-      </main>
-    </div>
+      </div>
+      <form onSubmit={submit} className="flex max-w-xl gap-2">
+        <Input
+          aria-label="Wallet address"
+          placeholder="0x…"
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setFormError(null)
+          }}
+          spellCheck={false}
+        />
+        <Button type="submit">Add</Button>
+      </form>
+      {error && <ErrorAlert message={error} />}
+      {demo ? (
+        portfolioView
+      ) : watchlist.length === 0 ? (
+        <div className="space-y-2">
+          <p className="text-muted-foreground">Paste a Hyperliquid address to see your PnL.</p>
+          <Link to="/app/portfolio?demo=1" className="underline">
+            Try demo data
+          </Link>
+        </div>
+      ) : (
+        <>
+          <ul className="max-w-xl space-y-1" aria-label="Watchlist">
+            {watchlist.map((e) => {
+              const k = key(e.address)
+              const errors = [...new Set([portfolios[k]?.error, histories[k]?.error].filter((x): x is string => !!x))]
+              return (
+                <li key={key(e.address)} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      aria-label={`Include ${e.address}`}
+                      checked={e.included}
+                      onCheckedChange={(c) => setWatchlist((l) => setIncluded(l, e.address, c === true))}
+                    />
+                    <Avatar url={names[k]?.avatar} />
+                    <span className="font-mono text-sm" title={e.address} data-testid="address-row">
+                      {displayName(e.address, names[k], shortAddress)}
+                    </span>
+                    {!portfolios[k] && <span className="text-sm text-muted-foreground">Loading…</span>}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="ml-auto"
+                      aria-label={`Remove ${e.address}`}
+                      onClick={() => remove(e.address)}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  </div>
+                  {errors.length > 0 && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {shortAddress(e.address)}: {errors.join("; ")}{" "}
+                      <button type="button" className="underline" onClick={() => retry(e.address)}>
+                        Retry
+                      </button>
+                    </p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {selected.length === 0 ? (
+            <p className="text-muted-foreground">Tick an address to include it in the portfolio.</p>
+          ) : (
+            portfolioView
+          )}
+        </>
+      )}
+      <AuditLog />
+    </main>
   )
 }
 

@@ -3,7 +3,7 @@ import Landing from "./Landing"
 import { BrowserRouter, Route, Routes } from "react-router"
 
 // The console (charts, viem, the info client) loads only on /app, so the landing stays light.
-const Console = lazy(() => import("./Console").then((m) => ({ default: m.Console })))
+const ConsoleRoutes = lazy(() => import("./ConsoleRoutes"))
 
 export default function App() {
   return (
@@ -11,10 +11,10 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route
-          path="/app"
+          path="/app/*"
           element={
             <Suspense fallback={null}>
-              <Console />
+              <ConsoleRoutes />
             </Suspense>
           }
         />

@@ -5,8 +5,8 @@ import { mockInfo } from "./fixtures/mock-info"
 test.use({ viewport: { width: 1440, height: 900 } })
 
 const targets = [
-  { name: "demo", url: "/app?demo=1", explain: "explain-ETH" },
-  { name: "live fixture", url: `/app?address=${ADDRESS}`, explain: "explain-HYPE" },
+  { name: "demo", url: "/app/portfolio?demo=1", explain: "explain-ETH" },
+  { name: "live fixture", url: `/app/portfolio?address=${ADDRESS}`, explain: "explain-HYPE" },
 ]
 
 async function measure(page: Page, explainId: string) {
@@ -54,7 +54,7 @@ for (const t of targets) {
 }
 
 test("draft icon button sits in the actions column at 1440 (demo)", async ({ page }) => {
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   const draft = page.getByTestId("draft-btn-ETH")
   await expect(draft).toBeVisible()
   await expect(draft).toHaveAttribute("aria-label", "State intent")
@@ -69,7 +69,7 @@ test.describe("390px viewport (demo)", () => {
   test.use({ viewport: { width: 390, height: 800 } })
 
   test("hedge groups table scrolls inside its wrapper, the page does not", async ({ page }) => {
-    await page.goto("/app?demo=1")
+    await page.goto("/app/portfolio?demo=1")
     const wrap = page.getByTestId("hedge-groups-table")
     await expect(wrap).toBeVisible()
     const doc = await page.evaluate(() => ({

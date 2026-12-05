@@ -12,7 +12,7 @@ async function add(page: import("@playwright/test").Page, address: string) {
 const accountValue = (page: import("@playwright/test").Page) => page.getByTestId("stat-account-value")
 
 test("empty state shows the exact copy and the demo link", async ({ page }) => {
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await expect(page.getByText(EMPTY, { exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "Try demo data" })).toBeVisible()
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
@@ -20,7 +20,7 @@ test("empty state shows the exact copy and the demo link", async ({ page }) => {
 
 test("add an address, then remove it back to the empty state", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await expect(accountValue(page)).toHaveText(totals.one.accountValue)
   await expect(page.getByTestId("data-source-badge")).toHaveText("Live")
@@ -35,7 +35,7 @@ test("a duplicate in a different hex case is refused with a message and keeps th
   const lower = "0x" + "ab".repeat(20)
   const upper = "0x" + "AB".repeat(20)
   await mockInfo(page, defaults, { [lower]: perUser[ONE] })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, lower)
   await page.getByRole("checkbox", { name: `Include ${lower}` }).uncheck()
   await add(page, upper)
@@ -47,7 +47,7 @@ test("a duplicate in a different hex case is refused with a message and keeps th
 
 test("invalid address shows the error and makes no request", async ({ page }) => {
   const calls = await mockInfo(page, defaults, perUser)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, "0x123")
   await expect(page.getByRole("alert")).toContainText("Invalid address")
   await expect(page.getByText(EMPTY, { exact: true })).toBeVisible()
@@ -56,7 +56,7 @@ test("invalid address shows the error and makes no request", async ({ page }) =>
 
 test("ticking and unticking changes the totals and rows", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await add(page, TWO)
   await expect(accountValue(page)).toHaveText(totals.both.accountValue)
@@ -76,7 +76,7 @@ test("ticking and unticking changes the totals and rows", async ({ page }) => {
 
 test("a failed address stays listed and the totals show a dash, not a partial sum", async ({ page }) => {
   await mockInfo(page, defaults, { [ONE]: perUser[ONE], [TWO]: "fail" })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await expect(accountValue(page)).toHaveText(totals.one.accountValue)
   await add(page, TWO)
@@ -92,7 +92,7 @@ test("a failed address stays listed and the totals show a dash, not a partial su
 
 test("the list and tick state survive a reload and the totals match the ticked subset", async ({ page }) => {
   const calls = await mockInfo(page, defaults, perUser)
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await add(page, ONE)
   await add(page, TWO)
   await expect(accountValue(page)).toHaveText(totals.both.accountValue)
@@ -100,7 +100,7 @@ test("the list and tick state survive a reload and the totals match the ticked s
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
 
   const before = calls.length
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await expect(page.getByRole("checkbox", { name: `Include ${ONE}` })).not.toBeChecked()
   await expect(page.getByRole("checkbox", { name: `Include ${TWO}` })).toBeChecked()
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
@@ -115,7 +115,7 @@ test("the list and tick state survive a reload and the totals match the ticked s
 
 test("?address= adds the address to the watchlist ticked", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
-  await page.goto(`/app?address=${TWO}`)
+  await page.goto(`/app/portfolio?address=${TWO}`)
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
   await expect(page.getByRole("checkbox", { name: `Include ${TWO}` })).toBeChecked()
 })
@@ -125,7 +125,7 @@ test("demo view ignores the watchlist and never calls the info API", async ({ pa
     throw new Error("the demo view must not call the Hyperliquid API")
   })
   await page.addInitScript((a) => localStorage.setItem("midbook.watchlist", JSON.stringify([{ address: a, included: true }])), ONE)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
 })
 
@@ -133,7 +133,7 @@ for (const width of [390, 1440]) {
   test(`address rows are middle-truncated at ${width}px with the full address in the title`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await mockInfo(page, defaults, perUser)
-    await page.goto("/app")
+    await page.goto("/app/portfolio")
     await add(page, ONE)
     const row = page.getByTestId("address-row")
     await expect(row).toHaveText("0x1111…1111")

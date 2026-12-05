@@ -5,7 +5,7 @@ const kinds = (posts: Record<string, unknown>[]) => posts.map((p) => p.kind)
 
 test("draft events are posted once each and shown with their sequence numbers", async ({ page }) => {
   const posts = await mockAuditPosting(page)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible()
 
   // Under-cap SOL: drafted, then approved.
@@ -53,7 +53,7 @@ test("draft events are posted once each and shown with their sequence numbers", 
 
 test("drafting then rejecting an allowed draft posts drafted and rejected", async ({ page }) => {
   const posts = await mockAuditPosting(page)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("audit-event-101")).toBeVisible()
   await page.getByTestId("draft-reject-SOL").click()
@@ -65,7 +65,7 @@ test("drafting then rejecting an allowed draft posts drafted and rejected", asyn
 
 test("reloading with stored decisions posts nothing and keeps the cards", async ({ page }) => {
   const posts = await mockAuditPosting(page)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await page.getByTestId("draft-approve-SOL").click()
   await page.getByTestId("draft-btn-ETH").click()
@@ -85,7 +85,7 @@ test("a failed post shows a small line and does not break the console", async ({
       ? route.fulfill({ json: { configured: true, network: "testnet", topicId: "0.0.7654321", events: [] } })
       : route.fulfill({ status: 503, json: { ok: false, error: "not_configured" } }),
   )
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("audit-post-failed")).toBeVisible()
   await expect(page.getByTestId("draft-status-SOL")).toHaveText("Intent stated")
@@ -98,7 +98,7 @@ test("a failed post shows a small line and does not break the console", async ({
 
 test("approve sends the server's token in a header, not in the event, and a lost token says so", async ({ page }) => {
   const posts = await mockAuditPosting(page)
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("audit-event-101")).toBeVisible()
   await expect(page.getByTestId("draft-restate-SOL")).toHaveCount(0)
@@ -115,7 +115,7 @@ test("when the drafted post fails there is no token: the card says to state the 
       ? route.fulfill({ json: { configured: true, network: "testnet", topicId: "0.0.7654321", events: [] } })
       : route.fulfill({ status: 503, json: { ok: false, error: "not_configured" } }),
   )
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-restate-SOL")).toContainText("State the intent again")
 })
