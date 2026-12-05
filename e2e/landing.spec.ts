@@ -182,3 +182,9 @@ test("landing respects reduced motion", async ({ page }) => {
   const opacity = await page.getByTestId("hedge-mock").evaluate((el) => getComputedStyle(el).opacity)
   expect(opacity).toBe("1")
 })
+
+test("the old /slides link lands on the landing", async ({ page }) => {
+  await page.goto("/slides")
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("An agent for your whole")
+})
