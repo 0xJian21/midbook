@@ -1,92 +1,190 @@
 import { expect, test, type Page } from "@playwright/test"
 
-async function expectLanding(page: Page) {
-  await page.goto("/")
-  const hero = page.getByTestId("hero")
-  await expect(hero.getByText("An agent for your whole on-chain portfolio")).toBeVisible()
-  const cta = page.getByRole("link", { name: "Open console" })
-  await expect(cta).toBeVisible()
-  await expect(cta).toHaveAttribute("href", "/app")
+const SECTIONS = ["connect", "ask", "approve", "signals", "hedge", "trust"]
 
-  const home = page.locator("header").getByRole("link", { name: "Midbook home" })
-  await expect(home).toBeVisible()
-  await expect(home).toHaveAttribute("href", "/")
-  await expect(page.getByRole("link", { name: "Security" })).toHaveAttribute("href", "#security")
-
-  const security = page.getByTestId("security")
-  await expect(security.getByRole("heading", { name: /Security/ })).toBeVisible()
-  await expect(security.getByText("You approve every move", { exact: true })).toBeVisible()
-  await expect(security.getByText(/one-time, trade-only key that can't withdraw to another address/i).first()).toBeVisible()
-  await expect(security.getByText(/used for that one move and never stored/i)).toBeVisible()
-  await expect(security.getByText(/no standing trade key/i).first()).toBeVisible()
-  await expect(page.getByText(/your wallet signs|you sign each move|wallet connects only to sign/i)).toHaveCount(0)
-  await expect(security.getByText(/in the app or Telegram/)).toBeVisible()
-  await expect(security.getByText(/spend cap/i).first()).toBeVisible()
-  await expect(security.getByText(/data, not instructions/i)).toBeVisible()
-  // M7 as built: one approved IOC on testnet, a labelled option B demo signer, option C not built.
-  await expect(security.getByText(/on Hyperliquid testnet only/)).toBeVisible()
-  await expect(security.getByText(/option C, not built yet/)).toBeVisible()
-  await expect(security.getByText(/Mainnet is blocked in code/)).toBeVisible()
-  await expect(page.getByText(/read-only and holds no keys|Phase 1 is read-only|waits for your explicit approval/i)).toHaveCount(0)
-  await expect(page.locator("footer").getByText(/Executes only on Hyperliquid testnet/)).toBeVisible()
-  await expect(page.locator("footer").getByRole("link", { name: "Pitch slides" })).toHaveAttribute("href", "/slides")
-  await expect(page.getByText(/agent wallet|revoke|transfer/i)).toHaveCount(0)
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
-  await expect(page.getByText(/quantum|AI-proof/i)).toHaveCount(0)
-  await expect(page.locator("header img")).toHaveCount(0)
-  await expect(page.getByRole("link", { name: "Open console", exact: true })).toHaveCount(1)
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
-  await expect(page.locator("main svg:not([aria-hidden='true'])")).toHaveCount(0)
-
-  const what = page.getByTestId("what")
-  await expect(what.getByRole("heading", { name: "What Midbook is" })).toBeVisible()
-  await expect(what.getByText(/Hyperliquid basis traders/)).toBeVisible()
-
-  const loop = page.getByTestId("loop")
-  await expect(loop.getByRole("listitem")).toHaveText([
-    /^1\. Paste an address/,
-    /^2\. Explain/,
-    /^3\. Intent/,
-    /^4\. Testnet sign/,
-    /^5\. Result/,
-  ])
-
-  const caps = page.getByTestId("caps")
-  for (const title of ["$500 per order", "$2,000 per day", "Testnet only", "Human approval", "Denied stays denied"]) {
-    await expect(caps.getByRole("heading", { name: title })).toBeVisible()
-  }
-  await expect(caps.getByText(/can't be approved/)).toBeVisible()
-
-  const audit = page.getByTestId("audit")
-  await expect(audit.getByRole("heading", { name: "Audit trail on Hedera" })).toBeVisible()
-  await expect(audit.getByText(/HashScan topic link/)).toBeVisible()
-
-  const demo = page.getByTestId("demo-data")
-  await expect(demo.getByText("Demo data", { exact: true })).toBeVisible()
-  await expect(demo.getByText("Drifting", { exact: true })).toBeVisible()
-  await expect(demo.getByText("+8.0%")).toBeVisible()
-  await expect(demo.getByText("under-hedged", { exact: true })).toBeVisible()
-  await expect(demo.getByText("920 HYPE")).toBeVisible()
-  await expect(demo.getByText("1,000 HYPE")).toBeVisible()
-  await expect(demo.getByText("Invented example, not a live account.")).toBeVisible()
-  await expect(demo.getByText("+10.95% / yr")).toBeVisible()
-  await expect(demo.getByText("42%")).toBeVisible()
+function collectErrors(page: Page) {
+  const errors: string[] = []
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text())
+  })
+  page.on("pageerror", (e) => errors.push(String(e)))
+  return errors
 }
 
-test("landing at desktop size", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
+async function sectionTop(page: Page, id: string) {
+  return page.evaluate((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top), id)
+}
+
+async function expectLanding(page: Page) {
+  await page.goto("/")
+
+  // Hero: the mascot at the centre of the orbit, venues as monogram chips, one headline, two CTAs.
+  const hero = page.getByTestId("hero")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+  await expect(hero.getByRole("heading", { level: 1 })).toHaveText("An agent for your whole on-chain portfolio.")
+  await expect(hero.getByRole("img", { name: "The Midbook mascot" })).toBeVisible()
+  const chips = hero.getByTestId("orbit-chip")
+  await expect(chips).toHaveCount(7)
+  for (const name of ["Hyperliquid", "Uniswap", "Hedera", "Polymarket", "ENS", "Add a DEX"]) {
+    await expect(chips.filter({ hasText: name })).toHaveCount(1)
+  }
+  // Brand assets only: no third-party logo files.
+  await expect(hero.locator("img:not([src^='data:']):not([src^='/'])")).toHaveCount(0)
+  await expect(hero.getByText(/single-use, expiring approval/)).toBeVisible()
+  const cta = hero.getByRole("link", { name: "Open the console" })
+  await expect(cta).toBeVisible()
+  await expect(cta).toHaveAttribute("href", "/app")
+  await expect(hero.getByRole("link", { name: "Try demo" })).toHaveAttribute("href", "/app?demo=1")
+
+  const home = page.locator("header").getByRole("link", { name: "Midbook home" })
+  await expect(home).toHaveAttribute("href", "/")
+  await expect(page.locator("header img")).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Security" })).toHaveAttribute("href", "#trust")
+
+  // Five visual sections plus the trust strip, each one headline.
+  const titles: Record<string, string> = {
+    connect: "Connect wallets and venues.",
+    ask: "Ask in plain words.",
+    approve: "Every action is an intent you approve once.",
+    signals: "News and markets, turned into suggestions.",
+    hedge: "Hedge a perp with a prediction market.",
+    trust: "Nothing moves without your yes.",
+  }
+  for (const id of SECTIONS) {
+    const section = page.getByTestId(id)
+    await section.scrollIntoViewIfNeeded()
+    await expect(section.getByRole("heading", { level: 2 })).toHaveText(titles[id])
+  }
+
+  const connectors = page.getByTestId("connectors-mock")
+  for (const name of ["Hyperliquid", "Uniswap", "ENS", "Hedera", "MCP and x402", "Telegram", "Polymarket", "News", "Add connector"]) {
+    await expect(connectors.getByRole("listitem").filter({ hasText: name }).first()).toBeVisible()
+  }
+  await expect(connectors.getByRole("listitem").first()).toContainText("Hyperliquid")
+  await expect(connectors.getByRole("listitem").first()).toContainText("Live")
+  await expect(connectors.getByText("watch-only")).toBeVisible()
+
+  const chat = page.getByTestId("chat-mock")
+  await expect(chat.getByText("What I checked")).toBeVisible()
+  await expect(chat.locator("details")).toHaveCount(4)
+  await expect(chat.getByText("93% hedged · 0.10 ETH exposed")).toBeVisible()
+  const policy = chat.locator("details").filter({ hasText: "Policy check" })
+  await expect(policy.getByText(/\$500 per order, \$2,000 per day/)).toBeHidden()
+  await policy.locator("summary").click()
+  await expect(policy.getByText(/\$500 per order, \$2,000 per day/)).toBeVisible()
+
+  const flow = page.getByTestId("flow-mock")
+  await expect(flow.getByText("Sell 0.10 ETH-PERP")).toBeVisible()
+  await expect(flow.getByText("$350 of $500 per order")).toBeVisible()
+  await expect(flow.getByText("$350 of $2,000 today")).toBeVisible()
+  await expect(flow.getByText("Single-use approval")).toBeVisible()
+  await expect(flow.getByText("Approved by you")).toBeVisible()
+  await expect(flow.getByText(/testnet/).first()).toBeVisible()
+  await expect(flow.getByRole("link", { name: "View on HashScan" })).toHaveAttribute(
+    "href",
+    "https://hashscan.io/testnet/topic/0.0.11719294",
+  )
+  await expect(page.getByTestId("approve").getByText(/labelled demo signer/)).toBeVisible()
+
+  const signals = page.getByTestId("signals-mock")
+  await expect(signals.getByText("ETH below $3,000 on Dec 31?")).toBeVisible()
+  await expect(page.getByTestId("signals-suggestion").getByText("Preview")).toBeVisible()
+  await expect(signals.getByText("A suggestion only. Polymarket orders are not wired.")).toBeVisible()
+
+  const hedge = page.getByTestId("hedge-mock")
+  await expect(hedge.getByRole("img", { name: /Payoff at expiry/ })).toBeVisible()
+  await expect(hedge.getByText("Testnet", { exact: true })).toBeVisible()
+  await expect(hedge.getByText("Preview", { exact: true })).toBeVisible()
+  await expect(page.getByTestId("hedge").getByText(/Polymarket leg is preview only/)).toBeVisible()
+
+  const trust = page.getByTestId("trust")
+  for (const title of ["One approval per action", "Never asks for your keys", "Can't withdraw", "Mainnet blocked in code"]) {
+    await expect(trust.getByRole("heading", { name: title })).toBeVisible()
+  }
+  await expect(trust.getByText(/\(option C\) is not built yet/)).toBeVisible()
+  await expect(page.locator("footer").getByText(/Executes only on Hyperliquid testnet/)).toBeVisible()
+
+  // Claims that would not be true today.
+  await expect(page.getByText(/agent wallet|revoke|transfer/i)).toHaveCount(0)
+  await expect(page.getByText(/quantum|AI-proof/i)).toHaveCount(0)
+  await expect(page.getByText(/your wallet signs|you sign each move/i)).toHaveCount(0)
+  await expect(page.locator("a[href='/slides']")).toHaveCount(0)
+}
+
+test("landing at 1440x900: hero, sections and presenter keys", async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
   await expectLanding(page)
+
+  await page.goto("/")
   const box = await page.getByTestId("cta-app").boundingBox()
-  expect(box!.y + box!.height).toBeLessThanOrEqual(800)
-  await page.getByRole("link", { name: "Open console" }).click()
+  expect(box!.y + box!.height).toBeLessThanOrEqual(900)
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveCount(7)
+
+  // Each section fills one screen, so it can be presented on its own.
+  for (const id of SECTIONS.slice(0, 5)) {
+    const h = await page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height)
+    expect(h).toBeGreaterThanOrEqual(900)
+  }
+
+  // PageDown, arrows, Space, End and Home move between sections and set the hash.
+  await page.keyboard.press("PageDown")
+  await expect(page).toHaveURL(/#connect$/)
+  await expect.poll(() => sectionTop(page, "connect")).toBe(0)
+  await page.keyboard.press("ArrowRight")
+  await expect(page).toHaveURL(/#ask$/)
+  await expect.poll(() => sectionTop(page, "ask")).toBe(0)
+  await page.keyboard.press(" ")
+  await expect(page).toHaveURL(/#approve$/)
+  await page.keyboard.press("ArrowUp")
+  await expect(page).toHaveURL(/#ask$/)
+  await page.keyboard.press("End")
+  await expect(page).toHaveURL(/#trust$/)
+  await page.keyboard.press("Home")
+  await expect(page).toHaveURL(/#top$/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+
+  // A hash link opens straight on its section.
+  await page.goto("/#hedge")
+  await expect.poll(() => sectionTop(page, "hedge")).toBe(0)
+
+  await page.getByRole("link", { name: "Open the console" }).click()
   await expect(page).toHaveURL(/\/app$/)
+  expect(errors).toEqual([])
 })
 
-test("landing at phone size has no horizontal overflow", async ({ page }) => {
+test("landing at 390x844 has no horizontal overflow", async ({ page }) => {
+  const errors = collectErrors(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await expectLanding(page)
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
+  // Nothing in a section spills past the screen edge (the orbit is decorative and clipped by the hero).
+  for (const id of ["connectors-mock", "chat-mock", "flow-mock", "signals-mock", "hedge-mock"]) {
+    const box = await page.getByTestId(id).boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390)
+  }
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden()
+  await page.goto("/")
+  const box = await page.getByTestId("cta-app").boundingBox()
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844)
+  expect(errors).toEqual([])
+})
+
+test("landing respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/")
+  await expect(page.locator(".landing")).not.toHaveClass(/l-reveal/)
+  const animation = await page.locator(".orbit-ring").first().evaluate((el) => getComputedStyle(el).animationName)
+  expect(animation).toBe("none")
+  // Content is shown without waiting for a scroll reveal.
+  const opacity = await page.getByTestId("hedge-mock").evaluate((el) => getComputedStyle(el).opacity)
+  expect(opacity).toBe("1")
+})
+
+test("the old /slides link lands on the landing", async ({ page }) => {
+  await page.goto("/slides")
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("An agent for your whole")
 })

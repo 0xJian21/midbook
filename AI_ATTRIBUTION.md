@@ -552,7 +552,7 @@ See `docs/prompts/trust-proxy.md` for the full prompt.
 | --- | --- | --- |
 | `docs/prompts/landing-slides.md` | Claude Code (Opus) | The task prompt for this run, verbatim apart from local paths. |
 | `src/Landing.tsx`, `e2e/landing.spec.ts` | Claude Code (Opus) | Security paragraph, security cards and footer rewritten to match M7 as built (testnet only, option B demo signer, option C not built, caps denied not queued); e2e updated. |
-| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. |
+| `src/Slides.tsx`, `src/App.tsx`, `e2e/slides.spec.ts`, `src/Landing.tsx`, `e2e/landing.spec.ts`, `README.md` | Claude Code (Opus) | The `/slides` pitch deck (10 slides, keyboard and hash navigation), its route and e2e, a footer link from the landing page, and a README line. Removed in Track 1 (branch `track1-landing`): the landing is now the presentation. |
 ## Issue #40 follow-ups (branch `feedback-40`)
 
 | Path | Author | Notes |
@@ -625,6 +625,16 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `docs/HANDOVER_V2.md` | human (supplied by Jian) | v2 handover: positioning and Tracks 1 to 6. |
 | `public/favicon.svg` (v2) | human (supplied by Jian) | Replaced the Vite default with the brand-kit idle mascot (`design/brand-kit/mascot/midbook-mascot-idle.svg`). |
 
+## Landing v2 (branch `track1-landing`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `src/App.tsx`, `src/Console.tsx`, `src/Landing.tsx`, `e2e/landing.spec.ts` (Slides removal) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | HANDOVER_V2 Track 1: `/slides` route, `src/Slides.tsx` and `e2e/slides.spec.ts` deleted; the console sidebar and landing footer links to it removed. |
+| `src/App.tsx` (lazy console) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 1: the `/app` console loads as its own chunk (`React.lazy`), so `/` ships about 311 kB of JS instead of 865 kB. |
+| `index.html`, `public/apple-touch-icon.png`, `src/assets/midbook-mascot-idle.svg` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 1: title and meta description for the new positioning, theme-color, an apple-touch-icon resized from the brand-kit app icon, and a copy of the brand-kit idle mascot (human-made asset) for the landing hero. |
+| `src/Landing.tsx`, `src/landing/Orbit.tsx`, `src/landing/Mocks.tsx`, `src/landing/landing.css` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 1 landing v2: orbit hero (idle mascot at the centre, monogram venue chips on slow rings), five sections with one line each and a JSX mock (connectors, chat with collapsible checks, intent to single-use approval to testnet fill and Hedera audit, Polymarket and news suggestion marked preview, perp plus prediction-market payoff chart), a trust strip and footer. Navy grain, scroll reveals with IntersectionObserver and CSS, reduced-motion support, and presenter keys (PageDown, Space, arrows, Home, End) with section hash anchors. Figures are labelled examples. |
+| `e2e/landing.spec.ts`, `e2e/smoke.spec.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 1: Playwright for the hero, every section, honest-claim checks, presenter keys and hash anchors, 1440x900 and 390x844 (no overflow, no console errors) and reduced motion; smoke test follows the new headline and CTA. |
+| `docs/prompts/track1-landing.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Task summary of the Track 1 (landing v2) prompt. |
 ## Track 2 chat console (branch `track2-chat`)
 
 | Path | Author | Notes |
@@ -659,3 +669,5 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/App.tsx` (temporary `/app/plugins` route) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Test-only route rendering `PluginsPage` in a dark wrapper; committed alone (10215f9) so the merge can drop it. Row added here, one commit late. |
 | `CLAUDE.md` (`pnpm start` route list), `docs/prompts/track2-plugins.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `GET /api/connectors` added to the production route list; the Track 2 Plugins task prompt, summarised. |
 | `docs/screenshots/v2/track2/*.png` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 2 PR screenshots at 1440 and 390 (chat home, tool cards, intent and result panel, executed with mocked testnet fill, drawer, Plugins, Strategies, Settings, Portfolio). |
+| `src/ConsoleRoutes.tsx` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The /app nested routes (Track 2) in their own lazily loaded module, so the Track 1 landing keeps its small bundle. |
+| `docs/screenshots/v2/track1/*.png` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 1 PR screenshots of the landing hero and sections at 1440 and 390. |

@@ -1,27 +1,25 @@
-import { ChatPage } from "./Chat"
-import { Console } from "./Console"
-import { ConsoleLayout } from "./ConsoleLayout"
+import { lazy, Suspense } from "react"
 import Landing from "./Landing"
-import { PluginsPage } from "@/Plugins"
-import { SettingsPage } from "./Settings"
-import Slides from "./Slides"
-import { StrategiesPage } from "./Strategies"
-import { BrowserRouter, Route, Routes } from "react-router"
+import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+
+// The console (charts, viem, the info client) loads only on /app, so the landing stays light.
+const ConsoleRoutes = lazy(() => import("./ConsoleRoutes"))
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Landing />} />
-        <Route path="/app" element={<ConsoleLayout />}>
-          <Route index element={<ChatPage />} />
-          <Route path="c/:id" element={<ChatPage />} />
-          <Route path="portfolio" element={<Console />} />
-          <Route path="plugins" element={<PluginsPage />} />
-          <Route path="strategies" element={<StrategiesPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-        </Route>
-        <Route path="/slides" element={<Slides />} />
+        {/* The old /slides deck is now the landing itself. */}
+        <Route path="/slides" element={<Navigate to="/" replace />} />
+        <Route
+          path="/app/*"
+          element={
+            <Suspense fallback={null}>
+              <ConsoleRoutes />
+            </Suspense>
+          }
+        />
       </Routes>
     </BrowserRouter>
   )
