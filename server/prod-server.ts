@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http"
 import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
+import { handleConnectorsHttp } from "./api/connectors-route.ts"
 import { handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
 import { handleExplainHttp } from "./api/explain-route.ts"
@@ -28,7 +29,7 @@ function isApiPath(pathname: string): boolean {
   return p === "/api" || p.startsWith("/api/")
 }
 
-// Production server: dist/ plus the same /api/explain, /api/audit, /api/execute, /api/quote, /api/ens, /api/mcp and /api/x402/summary
+// Production server: dist/ plus the same /api/explain, /api/audit, /api/execute, /api/quote, /api/ens, /api/mcp, /api/x402/summary and /api/connectors
 // modules the Vite plugins mount. `env` is read per request for explain and once here for the audit service, like the
 // plugins. X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop
 // (see clientIp). /api/execute checks approvals against the same AuditService that /api/audit posts
@@ -78,6 +79,7 @@ export function createProdServer(opts: {
       if (pathname === "/api/ens") return await handleEnsHttp(req, res, ethReadOpts)
       if (pathname === "/api/mcp") return await handleMcpHttp(req, res, { env })
       if (pathname === "/api/x402/summary") return handleX402Http(req, res)
+      if (pathname === "/api/connectors") return handleConnectorsHttp(req, res, { env, signerConfigured: () => demoSignerConfigured(env) })
       if (isApiPath(pathname)) {
         res.writeHead(404, { "Content-Type": "application/json" })
         return res.end(JSON.stringify({ error: "Not found." }))
