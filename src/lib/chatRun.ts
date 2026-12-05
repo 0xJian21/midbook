@@ -149,6 +149,14 @@ export async function explainFocus(sessionId: string) {
   }
 }
 
+// From the portfolio's analysis: read the portfolio in a chat (stating nothing), focus the chosen group, then state
+// its fix, at the adjusted size when there is one. Called only from the user's own click.
+export async function fixFromPortfolio(sessionId: string, text: string, underlying: string, notionalUsd?: number) {
+  await sendMessage(sessionId, text, { userInitiated: false })
+  updateSession(sessionId, (s) => (s.snapshot ? { ...s, snapshot: { ...s.snapshot, focus: underlying } } : s))
+  return stateFix(sessionId, notionalUsd)
+}
+
 // States the fix for the focus group (optionally at a fixed USD notional, the Adjust size) and posts its
 // drafted event. Called only from the user's own send or click.
 export function stateFix(sessionId: string, notionalUsd?: number): boolean {

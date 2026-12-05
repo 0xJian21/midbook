@@ -139,11 +139,11 @@ export function parseLinks(raw: string | null): Link[] {
 // ---- The rule-based analysis behind "Analyse portfolio" ----
 
 export type Finding = { id: "concentration" | "unhedged" | "drift" | "funding"; title: string; text: string; tone: "ok" | "warn" }
-export type Analysis = { findings: Finding[]; drifted: HedgeGroup[] }
+export type Analysis = { findings: Finding[]; drifted: { address: string; group: HedgeGroup }[] }
 
 const usd = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`
 
-export function analysePortfolio(items: Item[], list: { portfolio: Portfolio }[], driftThreshold: number): Analysis {
+export function analysePortfolio(items: Item[], list: { address: string; portfolio: Portfolio }[], driftThreshold: number): Analysis {
   const findings: Finding[] = []
   const total = totalUsd(items.filter((i) => !STABLECOINS.has(i.coin)))
   const byCoin = new Map<string, number>()
@@ -158,7 +158,8 @@ export function analysePortfolio(items: Item[], list: { portfolio: Portfolio }[]
       tone: share > 50 ? "warn" : "ok",
     })
   }
-  const groups = list.flatMap(({ portfolio: p }) => groupLegs(p.positions, p.balances, p.markets))
+  const owned = list.flatMap(({ address, portfolio: p }) => groupLegs(p.positions, p.balances, p.markets).map((group) => ({ address, group })))
+  const groups = owned.map((o) => o.group)
   const hedged = groups.filter((g) => g.hedged)
   const gap = hedged.reduce((s, g) => s + Math.abs((g.spotNotional ?? 0) - g.perpShortNotional), 0)
   const naked = groups.filter((g) => !g.hedged)
@@ -172,12 +173,14 @@ export function analysePortfolio(items: Item[], list: { portfolio: Portfolio }[]
         : `${usd(gap)} left open inside your hedges${nakedUsd >= 1 ? `, plus ${usd(nakedUsd)} with no hedge at all (${naked.map((g) => g.underlying).join(", ")})` : ""}.`,
     tone: gap + nakedUsd >= 1 ? "warn" : "ok",
   })
-  const drifted = hedged.filter((g) => isDriftAlert(g.drift, driftThreshold)).sort((a, b) => Math.abs(b.drift!) - Math.abs(a.drift!))
+  const drifted = owned
+    .filter((o) => o.group.hedged && isDriftAlert(o.group.drift, driftThreshold))
+    .sort((a, b) => Math.abs(b.group.drift!) - Math.abs(a.group.drift!))
   findings.push({
     id: "drift",
     title: "Drift",
     text: drifted.length
-      ? `${drifted.map((g) => `${g.underlying} ${g.drift! > 0 ? "+" : ""}${g.drift!.toFixed(2)}%`).join(", ")} past your ${driftThreshold}% threshold.`
+      ? `${drifted.map(({ group: g }) => `${g.underlying} ${g.drift! > 0 ? "+" : ""}${g.drift!.toFixed(2)}%`).join(", ")} past your ${driftThreshold}% threshold.`
       : `All ${hedged.length} hedge ${hedged.length === 1 ? "group is" : "groups are"} within ${driftThreshold}%.`,
     tone: drifted.length ? "warn" : "ok",
   })

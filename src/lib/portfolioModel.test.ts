@@ -63,12 +63,12 @@ describe("analysePortfolio", () => {
     expect(a.findings.map((f) => f.id)).toEqual(["concentration", "unhedged", "drift", "funding"])
     expect(a.findings[0].text).toContain("HYPE is")
     expect(a.findings[2].text).toContain("past your 2% threshold")
-    expect(a.drifted.map((g) => g.underlying)).toEqual(expect.arrayContaining(["SOL"]))
+    expect(a.drifted.map((d) => d.group.underlying)).toEqual(expect.arrayContaining(["SOL"]))
     expect(a.findings[3].text).toMatch(/earn about \$/)
   })
 
   it("the threshold decides what counts as drifted (ETH is 30% off, SOL 2.9%)", () => {
-    expect(analysePortfolio(items, list, 5).drifted.map((g) => g.underlying)).toEqual(["ETH"])
+    expect(analysePortfolio(items, list, 5).drifted.map((d) => d.group.underlying)).toEqual(["ETH"])
     expect(analysePortfolio(items, list, 50).drifted).toHaveLength(0)
   })
 })
