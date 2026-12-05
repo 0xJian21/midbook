@@ -7,6 +7,8 @@ import type { ExecuteResult } from "./execute"
 import type { Explanation } from "./explain"
 import type { HedgeGroup } from "./hedge"
 import { shortAddress } from "./format"
+import { cleanSources } from "./signals/attach"
+import type { AttachedSource } from "./signals/types"
 
 export const CHATS_KEY = "midbook.chats.v1"
 export const MAX_SESSIONS = 50
@@ -36,7 +38,15 @@ export type CheckMessage = Base & {
   headline?: Headline
   error?: string
 }
-export type ExplainMessage = Base & { role: "agent"; kind: "explain"; underlying: string; source: "demo" | "live"; state: ExplainBlock }
+export type ExplainMessage = Base & {
+  role: "agent"
+  kind: "explain"
+  underlying: string
+  source: "demo" | "live"
+  state: ExplainBlock
+  // The attached news sources sent with this explanation (the ones that mention the underlying).
+  sources?: AttachedSource[]
+}
 export type PlanMessage = Base & {
   role: "agent"
   kind: "plan"
@@ -46,6 +56,8 @@ export type PlanMessage = Base & {
   group: HedgeGroup
   exec?: ExecuteResult
   auditSeq?: number
+  // The news sources the "why" cited when the intent was decided. A drafted intent cites the session's current ones.
+  cited?: AttachedSource[]
 }
 export type AgentMessage = TextMessage | CheckMessage | ExplainMessage | PlanMessage
 export type ChatMessage = UserMessage | AgentMessage
@@ -66,6 +78,8 @@ export type Session = {
   updatedAt: number
   target?: ChatTarget
   snapshot?: Snapshot
+  // News sources the user pinned to this chat (Track 3). Untrusted third-party text.
+  sources?: AttachedSource[]
   messages: ChatMessage[]
 }
 
@@ -117,13 +131,28 @@ const interrupted: Explanation = {
   source: "template",
 }
 
+// Stored sources are re-checked on every read: only well-formed ones on the outlet allowlist are kept.
+function cleanStoredSources(s: Session): Session {
+  const has = (x: object) => "sources" in x || "cited" in x
+  if (!has(s) && !s.messages.some(has)) return s
+  return {
+    ...s,
+    ...(s.sources === undefined ? {} : { sources: cleanSources(s.sources) }),
+    messages: s.messages.map((m) => {
+      if (m.role === "agent" && m.kind === "explain" && m.sources !== undefined) return { ...m, sources: cleanSources(m.sources) }
+      if (m.role === "agent" && m.kind === "plan" && m.cited !== undefined) return { ...m, cited: cleanSources(m.cited) }
+      return m
+    }),
+  }
+}
+
 const isRunning = (m: CheckMessage | ExplainMessage) => (m.kind === "check" ? m.status === "running" : m.state.status === "loading")
 
 export function parseSessions(raw: string | null): Session[] {
   try {
     const parsed: unknown = JSON.parse(raw ?? "[]")
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(isSession).map(settle).sort((a, b) => b.updatedAt - a.updatedAt)
+    return parsed.filter(isSession).map(settle).map(cleanStoredSources).sort((a, b) => b.updatedAt - a.updatedAt)
   } catch {
     // Corrupt JSON: start empty.
     return []
