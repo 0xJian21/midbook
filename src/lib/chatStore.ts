@@ -130,11 +130,12 @@ export function parseSessions(raw: string | null): Session[] {
   }
 }
 
-// The sidebar title: the address for an address check, else the first words of the message.
+// The sidebar title: the address for an address check, "Demo portfolio" for the demo, else the first words.
 export function titleFor(text: string): string {
   const t = text.trim().replace(/\s+/g, " ")
   const address = t.match(/0x[0-9a-fA-F]{40}/)?.[0]
   if (address) return `Check ${shortAddress(address)}`
+  if (/\bdemo\b/i.test(t)) return "Demo portfolio"
   if (t.length <= TITLE_MAX) return t || "New chat"
   return t.slice(0, TITLE_MAX - 1).trimEnd() + "…"
 }

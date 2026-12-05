@@ -38,8 +38,11 @@ describe("titleFor", () => {
   it("names an address chat by its short address", () => {
     expect(titleFor(`please check ${A}`)).toBe("Check 0x2222…2222")
   })
+  it("names the demo chat", () => {
+    expect(titleFor("Show me the demo portfolio")).toBe("Demo portfolio")
+  })
   it("uses the first words of anything else, trimmed", () => {
-    expect(titleFor("  Try   the demo  ")).toBe("Try the demo")
+    expect(titleFor("  How do   approvals work?  ")).toBe("How do approvals work?")
     const long = titleFor("a".repeat(100))
     expect(long.length).toBe(48)
     expect(long.endsWith("…")).toBe(true)
