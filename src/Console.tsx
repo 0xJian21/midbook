@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router"
 import { X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -10,7 +10,7 @@ import { PortfolioView } from "@/PortfolioView"
 import type { OnDraftEvent } from "@/lib/draft"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
 import { aggregatePortfolios } from "@/lib/aggregate"
-import { displayName, fetchAgentEns, fetchEnsIdentity, type EnsIdentity } from "@/lib/ens"
+import { displayName, fetchAgentEns, fetchEnsAddress, fetchEnsIdentity, type EnsIdentity } from "@/lib/ens"
 import { shortAddress } from "@/lib/format"
 import { aggregateHistories, pickHistory, RANGE_WIDTH, type History, type Range } from "@/lib/history"
 import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
@@ -18,11 +18,13 @@ import {
   addAddress,
   INVALID_ADDRESS,
   parseWatchlist,
+  clusterNameKey,
   removeAddress,
   setIncluded,
-  STORAGE_KEY,
+  watchlistKey,
   type WatchEntry,
 } from "@/lib/watchlist"
+import { PortfolioOverview } from "@/PortfolioOverview"
 
 // Portfolio and history load separately and fail independently: a failed history never hides the positions,
 // and it makes the Net PnL '—' for any selection that includes the address. A portfolio is loaded once per
@@ -39,7 +41,7 @@ const DEMO_VIEW = aggregatePortfolios([{ address: "demo", portfolio: DEMO_PORTFO
 const DEMO_HISTORY = demoHistory()
 
 function initialWatchlist(paramAddress: string): WatchEntry[] {
-  const saved = parseWatchlist(localStorage.getItem(STORAGE_KEY))
+  const saved = parseWatchlist(localStorage.getItem(watchlistKey()))
   if (!ADDRESS_RE.test(paramAddress)) return saved
   const added = addAddress(saved, paramAddress)
   return added.ok ? added.list : saved
@@ -52,6 +54,8 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [draft, setDraft] = useState(paramAddress)
   const [formError, setFormError] = useState<string | null>(null)
   const [watchlist, setWatchlist] = useState(() => initialWatchlist(paramAddress))
+  const [clusterName, setClusterName] = useState(() => localStorage.getItem(clusterNameKey()) || "My cluster")
+  const [resolving, setResolving] = useState(false)
   const [range, setRange] = useState<Range>("30D")
   // "Today" for the history windows is fixed when the console opens, so a render and a fetch always agree on
   // which days a range means. Reload to roll over midnight.
@@ -73,7 +77,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const error = formError ?? (paramInvalid ? INVALID_ADDRESS : null)
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(watchlist))
+    localStorage.setItem(watchlistKey(), JSON.stringify(watchlist))
   }, [watchlist])
 
   useEffect(
@@ -136,14 +140,24 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
     }
   }, [watchlist, histories, range, now, demo])
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    const next = draft.trim()
+    let next = draft.trim()
     if (!next) return
+    // An ENS name (anything with a dot that is not an address) is resolved to the address it points to.
+    let label: string | undefined
+    if (!next.startsWith("0x") && next.includes(".")) {
+      setResolving(true)
+      const address = await fetchEnsAddress(next)
+      setResolving(false)
+      if (!address) return setFormError(`${next} does not point to an address.`)
+      label = next.toLowerCase()
+      next = address
+    }
     const added = addAddress(watchlist, next)
     if (!added.ok) return setFormError(added.error)
     setFormError(null)
-    setWatchlist(added.list)
+    setWatchlist(label ? added.list.map((x) => (x.address === next ? { ...x, label } : x)) : added.list)
     setDraft("")
     setParams({ address: next })
   }
@@ -201,8 +215,17 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   // Loading until a fetch has failed: the history effect starts one for any ticked address the cache does not
   // cover, so "no history and no failure for this range" is always a load in flight, never a skipped click.
   const loading = !demo && history === null && selected.every((s) => s.history !== null || histories[key(s.address)]?.failed !== range)
+  const loadedNow = demo
+    ? [{ address: "demo", portfolio: DEMO_PORTFOLIO }]
+    : selected.flatMap((s) => (s.portfolio ? [{ address: s.address, portfolio: s.portfolio }] : []))
+  // Stable between renders while the same portfolios are loaded, so the overview and the map do not re-lay out.
+  const loadedKey = loadedNow.map((l) => `${l.address}:${l.portfolio.fetchedAt}`).join(",")
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const loaded = useMemo(() => loadedNow, [loadedKey])
   const portfolioView = (
-    <PortfolioView
+    <>
+      {loaded.length > 0 && <PortfolioOverview list={loaded} demo={demo} />}
+      <PortfolioView
       p={view}
       history={history}
       range={range}
@@ -214,6 +237,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
       scope={demo ? "demo" : liveScope}
       onDraftEvent={onDraftEvent}
     />
+    </>
   )
 
   return (
@@ -227,10 +251,29 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
           </span>
         )}
       </div>
-      <form onSubmit={submit} className="flex max-w-xl gap-2">
+      <div className="flex max-w-xl items-center gap-2">
+        <label className="sr-only" htmlFor="cluster-name">
+          Cluster name
+        </label>
+        <input
+          id="cluster-name"
+          value={clusterName}
+          maxLength={40}
+          onChange={(e) => {
+            setClusterName(e.target.value)
+            localStorage.setItem(clusterNameKey(), e.target.value)
+          }}
+          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 text-lg font-medium outline-none hover:border-raised focus-visible:border-ring"
+          data-testid="cluster-name"
+        />
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {watchlist.filter((w) => w.included).length} of {watchlist.length} counted
+        </span>
+      </div>
+      <form onSubmit={(e) => void submit(e)} className="flex max-w-xl gap-2">
         <Input
           aria-label="Wallet address"
-          placeholder="0x…"
+          placeholder="0x… or name.eth (EVM, Hyperliquid)"
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value)
@@ -238,7 +281,9 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
           }}
           spellCheck={false}
         />
-        <Button type="submit">Add</Button>
+        <Button type="submit" disabled={resolving}>
+          {resolving ? "Resolving…" : "Add"}
+        </Button>
       </form>
       {error && <ErrorAlert message={error} />}
       {demo ? (
@@ -266,7 +311,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
                     />
                     <Avatar url={names[k]?.avatar} />
                     <span className="font-mono text-sm" title={e.address} data-testid="address-row">
-                      {displayName(e.address, names[k], shortAddress)}
+                      {e.label ?? displayName(e.address, names[k], shortAddress)}
                     </span>
                     {!portfolios[k] && <span className="text-sm text-muted-foreground">Loading…</span>}
                     <Button
