@@ -732,3 +732,10 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `docs/SPEC.md` (v2 scope) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 6: "Out of scope" now says execution stays Hyperliquid testnet only while read-only and preview connectors (Uniswap quote, ENS, Polymarket preview, news RSS) sit beside it, and names the perp + prediction hedge template; Surfaces mentions the chat console and the landing as the presentation. |
 | `docs/PLAN.md` (v2 status) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 6: M12 notes the `/slides` deck removed in v2 (the landing is the presentation), and the decision log records the v2 positioning and the open track PRs. |
 | `docs/prompts/track6-submission.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The Track 6 task prompt (cleanup and submission), recorded. |
+
+## v3 (branch per track, from `main` after #65)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `docs/HANDOVER_V3.md` | Claude (claude.ai), for Jian | The v3 handover from Jian's feedback on v2: decisions (single-use approval wording, wallet login with browser-only storage, "Hedge in prediction market", Permissions in Settings) and Tracks A to E with priority and prompts. Added unchanged. |
+| `design/references/desk-swart/footer.png` | Jian (screenshot) | Footer reference for Track A9, a screenshot of desk-swart.vercel.app. Inspiration only, not copied. |
