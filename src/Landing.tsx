@@ -368,7 +368,7 @@ export default function Landing() {
         </div>
       </footer>
 
-      <nav aria-label="Sections" className="fixed top-1/2 right-6 z-30 hidden -translate-y-1/2 flex-col gap-3 lg:flex">
+      <nav aria-label="Sections" className="fixed top-1/2 right-3 z-30 hidden -translate-y-1/2 flex-col lg:flex">
         {SECTIONS.map((s, i) => (
           <a
             key={s.id}
@@ -379,8 +379,10 @@ export default function Landing() {
               e.preventDefault()
               goTo(i)
             }}
-            className="l-dot block size-2 rounded-full bg-white/25 outline-none hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
-          />
+            className="group grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+          >
+            <span className="l-dot size-2 rounded-full bg-white/25 group-hover:bg-white/60" />
+          </a>
         ))}
       </nav>
     </div>

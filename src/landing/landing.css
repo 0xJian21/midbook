@@ -442,7 +442,7 @@
     transform 0.3s var(--ease-out);
 }
 
-.l-dot[aria-current="true"] {
+[aria-current="true"] > .l-dot {
   background: var(--l-text);
   transform: scale(1.4);
 }
