@@ -672,3 +672,9 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/lib/explain.ts`, `src/lib/explain.test.ts`, `server/explain.ts`, `server/explain.test.ts` (sources) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 3: optional `sources` on the explain input (at most five; title, https url, outlet, short excerpt, date; rebuilt with length caps, anything off is a 400). The prompt carries them in their own escaped <<<SOURCES block marked untrusted data; the template and an accepted model reply both get a "Sources: …" line built from the titles. Backward compatible. |
 | `docs/prompts/signals-server.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | The task prompt for the signals server layer (Tracks 3 to 5), summarised. |
 | `CLAUDE.md`, `docs/HANDOVER.md` (signals) | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | `pnpm start` route list brought up to date (execute-preview, quote, ENS, Polymarket, news); signals rule and env names (names only). |
+
+## Track 4 Polymarket (branch `track4-polymarket`)
+
+| Path | Author | Notes |
+| --- | --- | --- |
+| `src/lib/signals/polymarket.ts`, `src/lib/signals/polymarket.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Track 4: browser client for GET /api/polymarket/trending: AbortSignal, strict parse (whole reply refused on any malformed market; links only to polymarket.com/event pages), server error codes in plain words. |
