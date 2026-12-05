@@ -11,7 +11,9 @@ import type { Suggestion } from "./signals/suggest"
 import { cleanSources } from "./signals/attach"
 import type { AttachedSource } from "./signals/types"
 
-export const CHATS_KEY = "midbook.chats.v1"
+import { CHATS_KEY, chatsKeyFor, readWalletSession } from "./walletSession"
+
+export { CHATS_KEY }
 export const MAX_SESSIONS = 50
 const TITLE_MAX = 48
 
@@ -217,13 +219,15 @@ export const upsertSession = (list: Session[], s: Session) => [s, ...list.filter
 
 // ---- The shared store (useSyncExternalStore). Loaded on first use, written on every change. ----
 
+// Chats belong to the signed-in wallet (their own storage key) or, with no wallet, to demo mode.
 let sessions: Session[] | null = null
+let key = CHATS_KEY
 const listeners = new Set<() => void>()
 
 function write(next: Session[]) {
   sessions = next
   try {
-    localStorage.setItem(CHATS_KEY, JSON.stringify(next))
+    localStorage.setItem(key, JSON.stringify(next))
   } catch {
     // Storage full or blocked: the chat still works this session, it just will not survive a reload.
   }
@@ -232,9 +236,10 @@ function write(next: Session[]) {
 
 export function getSessions(): Session[] {
   if (sessions === null) {
+    key = chatsKeyFor(readWalletSession()?.address ?? null)
     let raw: string | null = null
     try {
-      raw = localStorage.getItem(CHATS_KEY)
+      raw = localStorage.getItem(key)
     } catch {
       // Blocked storage reads as empty.
     }
@@ -263,6 +268,12 @@ export function updateSession(id: string, change: (s: Session) => Session) {
 export const renameStored = (id: string, title: string) => write(renameSession(getSessions(), id, title))
 export const deleteStored = (id: string) => write(deleteSession(getSessions(), id))
 export const clearStored = () => write([])
+
+// The wallet changed: load the chats saved for the new one.
+export function reloadSessions() {
+  sessions = null
+  listeners.forEach((l) => l())
+}
 
 // Tests only: forget the loaded list so the next read comes from storage again.
 export const resetForTests = () => {
