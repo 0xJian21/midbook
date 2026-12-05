@@ -6,6 +6,7 @@ import { clearStored, getSessions, subscribeSessions } from "@/lib/chatStore"
 import { fetchAgentEns, type EnsIdentity } from "@/lib/ens"
 import { formatUsd } from "@/lib/hedge"
 import { DEFAULT_POLICY_CONFIG } from "@/lib/policy/config"
+import { PermissionsCard } from "@/PermissionsCard"
 import { parseWatchlist, STORAGE_KEY } from "@/lib/watchlist"
 
 type Audit = { status: "loading" } | { status: "ok"; configured: boolean; topicId: string | null } | { status: "error" }
@@ -40,6 +41,8 @@ export function SettingsPage() {
           There is no sign-in. Your chats and watchlist live in this browser only; Midbook holds no keys and no funds.
         </p>
       </header>
+
+      <PermissionsCard />
 
       <Card title="Watchlist addresses">
         {watchlist.length === 0 ? (
@@ -94,7 +97,7 @@ export function SettingsPage() {
             Hyperliquid testnet only, one approved IOC order per intent, {formatUsd(DEFAULT_POLICY_CONFIG.maxOrderUsd)} per order and{" "}
             {formatUsd(DEFAULT_POLICY_CONFIG.maxDayUsd)} per day. Without the operator's testnet signer it answers “not available”.
           </Note>
-          <Note label="Approval">One-time key per action: each approval token is single-use, kept in memory only and expires.</Note>
+          <Note label="Approval">A single-use approval per action: each approval token works once, is kept in memory only and expires.</Note>
         </ul>
       </Card>
 
