@@ -41,13 +41,13 @@ test("cards render each connector's status from /api/connectors", async ({ page 
   await expect(page.getByTestId("plugin-status-telegram")).toHaveText("Configured")
   await expect(page.getByTestId("plugin-status-openrouter")).toHaveText("Not configured")
   await expect(page.getByTestId("plugin-status-polymarket")).toHaveText("Read-only")
-  await expect(page.getByTestId("plugin-status-news")).toHaveText("Coming soon")
   await expect(page.getByTestId("plugin-card-hyperliquid")).toContainText("Execute testnet")
   await expect(page.getByTestId("plugin-status-news")).toHaveText("Read-only")
-  // Config-only connectors have no live call; upcoming ones have no Test either.
+  // Config-only connectors have no live call; Polymarket and News are live, so they have a Test.
   await expect(page.getByTestId("plugin-test-telegram")).toHaveCount(0)
   await expect(page.getByTestId("plugin-card-telegram")).toContainText("Config status only")
-  await expect(page.getByTestId("plugin-test-polymarket")).toHaveCount(0)
+  await expect(page.getByTestId("plugin-test-polymarket")).toHaveCount(1)
+  await expect(page.getByTestId("plugin-test-news")).toHaveCount(1)
 })
 
 test("a Test button shows the real call's result inline, and an error honestly", async ({ page }) => {
