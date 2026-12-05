@@ -81,7 +81,7 @@ MCP server exposing read and explain tools (and state intent, no execute); x402 
 
 ### M12 Landing + brand
 Real landing at `/`, name/logo, demo video, "keys and quantum" note, README polish.
-- Status: landing page merged (PRs #5, #8, #10, #47); the keys note is [KEYS.md](KEYS.md) (PR #20, no quantum-proof or AI-proof claim); the `/slides` pitch deck is merged (PR #54). The demo video is not in the repo yet.
+- Status: landing page merged (PRs #5, #8, #10, #47); the keys note is [KEYS.md](KEYS.md) (PR #20, no quantum-proof or AI-proof claim); the `/slides` pitch deck merged in PR #54 and is removed in v2 (PR #61, open): the landing is now the presentation and `/slides` redirects to `/`. The demo video is not in the repo yet; its script is [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
 - Accept: landing explains product in one screen; demo recorded; note contains no quantum-proof or AI-proof claims.
 - Pre-deploy checklist:
   - [x] Pre-deploy: /api/explain needs a rate limit and an origin check before any public deploy. Status: merged (PR #14, `server/explain-guard.ts`); not a public deploy. A deploy must set `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`.
@@ -103,3 +103,4 @@ Small focused commits, one AI_ATTRIBUTION.md row per new file, Playwright check 
 - 2026-12-04, 5:16 AM MYT: No standing trade key; the user approves each move. An agent wallet remains a possible later opt-in tier.
 - 2026-12-04, 5:24 AM MYT: A spike found that browser wallets reject HL's chainId-1337 order typed data, so Jian chose option C (per-move one-time key execution) with option B (the Origami model: a short-lived trade-only session agent, with M6 gating every move) as the fallback.
 - 2026-12-04, 3:31 PM MYT: Jian authorized M7 on Hyperliquid testnet only, with the M6 caps and an interrogate review before merge. The box has only an authorized testnet API wallet (no master key), so the demo signer is the option B fallback; mainnet is hard-blocked in code and any mainnet order needs his separate OK.
+- 2026-12-05: v2 positioning ([HANDOVER_V2.md](HANDOVER_V2.md)): an agent for your whole on-chain portfolio, with venues as connectors and Hyperliquid first. Tracks 1 to 5 are on PRs #60 to #64 (chat-first console and Plugins, landing as the presentation, Polymarket preview suggestions, news sources, perp + prediction hedge template), integrated with the Track 6 docs on branch `track6-submission`. Execution stays Hyperliquid testnet only with the option B demo signer; Polymarket is preview only.
