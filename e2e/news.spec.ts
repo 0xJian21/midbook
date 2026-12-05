@@ -42,7 +42,7 @@ async function mockAll(page: Page) {
     return route.fulfill({
       json: {
         whatsOff: "ETH drift is +30.00%, over the 2% threshold, so ETH is under-hedged.",
-        whyItMatters: `About $90.00 of ETH is not offset by the short.${cited.length ? ` Sources: ${cited.map((s) => `${s.sourceName}: '${s.title}'`).join("; ")}.` : ""}`,
+        whyItMatters: `About $90.00 of ETH is not offset by the short.${cited.length ? ` Sources: ${cited.map((s) => `${s.sourceName}: “${s.title}”`).join("; ")}.` : ""}`,
         safeToIgnore: "",
         source: "template",
       },
@@ -85,7 +85,7 @@ async function startChat(page: Page) {
   await expect(page.getByTestId("draft-card-ETH")).toBeVisible()
 }
 
-const CITE = "CoinDesk: 'ETH ETF outflows hit $400M as basis trades unwind' (Dec 5)"
+const CITE = "CoinDesk: “ETH ETF outflows hit $400M as basis trades unwind” (Dec 5)"
 
 test("attach from a feed: chip, cited explanation, intent why, remove, reload keeps it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -129,7 +129,7 @@ test("attach from a feed: chip, cited explanation, intent why, remove, reload ke
   await expect(latest.getByTestId("explain-source-link")).toHaveText(CITE)
   await expect(latest.getByTestId("explain-source-link")).toHaveAttribute("rel", "noopener noreferrer")
   await latest.getByTestId("chat-explain-toggle").click()
-  await expect(latest.getByTestId("chat-explain-more")).toContainText(`Sources: CoinDesk: '${ETH_ITEM.title}'`)
+  await expect(latest.getByTestId("chat-explain-more")).toContainText(`Sources: CoinDesk: “${ETH_ITEM.title}”`)
   // The first explanation, from before the attach, has no sources row.
   await expect(page.getByTestId("chat-explain").first().getByTestId("explain-sources")).toHaveCount(0)
 
@@ -189,7 +189,7 @@ test("paste a URL: a disallowed link is refused before any request; an allowed o
   await expect(dialog).toHaveCount(0)
   await expect(page.getByTestId("source-chip")).toHaveCount(2)
   await expect(page.getByTestId("source-chip").nth(1)).toContainText("Decrypt")
-  await expect(page.getByTestId("draft-why-ETH")).toContainText("Decrypt: 'Ethereum staking queue clears'")
+  await expect(page.getByTestId("draft-why-ETH")).toContainText("Decrypt: “Ethereum staking queue clears”")
 })
 
 test("the feed tab switches outlets and shows a failed feed honestly with Retry", async ({ page }) => {

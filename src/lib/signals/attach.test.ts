@@ -65,7 +65,7 @@ describe("attach and detach", () => {
 describe("intentWhy", () => {
   const draft = { underlying: "ETH", driftBefore: 30 } as Draft
   it("names the drift and cites a source that mentions the underlying", () => {
-    expect(intentWhy(draft, [sol, eth])).toBe("Why: drift +30.00% over the 2% threshold · citing CoinDesk: 'ETH ETF outflows hit $400M as basis trades unwind' (Dec 5)")
+    expect(intentWhy(draft, [sol, eth])).toBe("Why: drift +30.00% over the 2% threshold · citing CoinDesk: “ETH ETF outflows hit $400M as basis trades unwind” (Dec 5)")
   })
   it("leaves the citation out when no source is relevant", () => {
     expect(intentWhy(draft, [sol])).toBe("Why: drift +30.00% over the 2% threshold")
