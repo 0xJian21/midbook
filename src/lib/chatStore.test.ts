@@ -15,6 +15,7 @@ import {
   updateSession,
   upsertSession,
   type CheckMessage,
+  type TrendsMessage,
   type Session,
 } from "./chatStore"
 
@@ -123,6 +124,17 @@ describe("parseSessions", () => {
     const s = { ...createSession(1, "r"), messages: [running] }
     const [back] = parseSessions(JSON.stringify([s]))
     expect(back.messages[0]).toMatchObject({ kind: "check", status: "error" })
+  })
+
+  it("keeps a trends turn and settles one that was running when the page closed", () => {
+    const done: TrendsMessage = { id: "d", at: 1, role: "agent", kind: "trends", source: "demo", status: "done", suggestions: [] }
+    const running: TrendsMessage = { ...done, id: "r", status: "running" }
+    const s = { ...createSession(1, "t"), messages: [done, running] }
+    const [back] = parseSessions(JSON.stringify([s]))
+    expect(back.messages[0]).toEqual(done)
+    expect(back.messages[1]).toMatchObject({ kind: "trends", status: "error", error: expect.stringContaining("page reload") })
+    const broken = { ...createSession(2, "b"), messages: [{ ...done, suggestions: "x" }] }
+    expect(parseSessions(JSON.stringify([broken]))).toEqual([])
   })
 
   it("never stores an approval token", () => {

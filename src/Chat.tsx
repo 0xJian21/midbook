@@ -5,6 +5,7 @@ import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
 import { Mascot, type MascotState } from "@/Mascot"
 import { ResultPanel } from "@/ResultPanel"
+import { TrendsView } from "@/SuggestionCards"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
@@ -94,6 +95,7 @@ function Home({ onSend }: { onSend: (text: string) => void }) {
   const chips = [
     { label: "Try the demo portfolio", text: "Show me the demo portfolio" },
     ...watched.map((w) => ({ label: `Check ${shortAddress(w.address)}`, text: `Check ${w.address}` })),
+    { label: "What's trending on Polymarket?", text: "What's trending on Polymarket?" },
     { label: "How do approvals work?", text: "How do approvals work?" },
   ].slice(0, 3)
   return (
@@ -229,7 +231,7 @@ const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedi
 
 function isBusy(s: Session) {
   return s.messages.some(
-    (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading")),
+    (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading") || (m.kind === "trends" && m.status === "running")),
   )
 }
 
@@ -368,6 +370,7 @@ function AgentMessageView({
   if (m.kind === "text") return <TextView m={m} s={s} />
   if (m.kind === "check") return <CheckView m={m} />
   if (m.kind === "explain") return <ExplainView m={m} />
+  if (m.kind === "trends") return <TrendsView m={m} />
   return <PlanView m={m} s={s} latest={m.id === latestPlanId} inlinePanel={inlinePanel} />
 }
 

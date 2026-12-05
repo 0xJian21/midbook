@@ -26,6 +26,15 @@ describe("routeMessage", () => {
     expect(routeMessage(`here is my seed phrase, check ${A}`, false)).toEqual({ kind: "secret" })
   })
 
+  it("asks for Polymarket trends, with or without a portfolio", () => {
+    for (const t of ["polymarket", "What's trending on Polymarket?", "trends", "any prediction markets for me?"]) {
+      expect(routeMessage(t, false)).toEqual({ kind: "trends" })
+      expect(routeMessage(t, true)).toEqual({ kind: "trends" })
+    }
+    // An address still wins: it is read first, and the trends step follows the check.
+    expect(routeMessage(`polymarket for ${A}`, false)).toEqual({ kind: "check", address: A })
+  })
+
   it("starts the demo", () => {
     expect(routeMessage("Try the demo portfolio", false)).toEqual({ kind: "demo" })
   })
