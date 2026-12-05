@@ -9,6 +9,13 @@ import { InteractiveMascot, Mascot, type MascotState } from "@/Mascot"
 import { ResultPanel } from "@/ResultPanel"
 import { TrendsView } from "@/SuggestionCards"
 import { SourceChips, SourceLinks } from "@/SourceChips"
+import { AttachmentChip, SelectedChips } from "@/SelectedChips"
+import { takeSelected } from "@/lib/signals/selection"
+import { loadFeed, type Feed } from "@/lib/signals/feed"
+import { tokenPrice } from "@/lib/signals/tokens"
+import { Sparkline } from "@/Sparkline"
+import { newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
+import type { ChatAttachment } from "@/lib/chatClient"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
@@ -32,8 +39,6 @@ import {
   type ToolStep,
 } from "@/lib/chatStore"
 import { DATA_SOURCE_LABEL } from "@/lib/demo"
-import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
-import { shortAddress } from "@/lib/format"
 import { detachSource, intentWhy } from "@/lib/signals/attach"
 
 const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
@@ -55,11 +60,11 @@ export function ChatPage() {
   const session = id ? sessions.find((s) => s.id === id) : undefined
   const started = useRef(false)
 
-  function start(text: string, userInitiated: boolean) {
+  function start(text: string, userInitiated: boolean, attachments: ChatAttachment[] = []) {
     const s = createSession(Date.now())
     saveSession(s)
     navigate(`/app/c/${s.id}`, { replace: !userInitiated })
-    void sendMessage(s.id, text, { userInitiated })
+    void sendMessage(s.id, text, { userInitiated, attachments })
   }
 
   // A link-started chat (?demo=1, ?address=) reads and explains, but states no fix until the user asks.
@@ -74,7 +79,7 @@ export function ChatPage() {
     if (!id) startFromLink()
   }, [id])
 
-  if (!id) return <Home onSend={(t) => start(t, true)} />
+  if (!id) return <Home onSend={(t, a) => start(t, true, a)} />
   if (!session) {
     return (
       <main className="grid flex-1 place-items-center p-6 text-center">
@@ -94,43 +99,95 @@ export function ChatPage() {
 
 // ---- Home: an empty chat ----
 
-function Home({ onSend }: { onSend: (text: string) => void }) {
-  const [watched] = useState(() => parseWatchlist(localStorage.getItem(watchlistKey())).slice(0, 1))
+function Home({ onSend }: { onSend: (text: string, attachments?: ChatAttachment[]) => void }) {
+  const [feed, setFeed] = useState<Feed | null>(null)
+  useEffect(() => {
+    loadFeed().then(setFeed, () => setFeed({ news: [], markets: [], tokens: [], failed: ["news", "markets", "tokens"] }))
+  }, [])
   const chips = [
-    { label: "Try the demo portfolio", text: "Show me the demo portfolio" },
-    ...watched.map((w) => ({ label: `Check ${shortAddress(w.address)}`, text: `Check ${w.address}` })),
-    { label: "What's trending on Polymarket?", text: "What's trending on Polymarket?" },
+    { label: "Check my hedge", text: "Check my hedge: drift, funding and liquidation distance." },
+    { label: "Hedge BTC with a prediction market", text: "Hedge a BTC perp with a Polymarket market." },
     { label: "How do approvals work?", text: "How do approvals work?" },
-  ].slice(0, 3)
+  ]
+  const news = (feed?.news ?? []).slice(0, 3)
   return (
     <main className="relative flex flex-1 flex-col overflow-hidden">
       <Glow />
-      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pt-10 pb-6 md:pt-0">
-        <InteractiveMascot state="idle" className="h-16 md:h-20" />
-        <h1 className="mt-5 text-center text-[2rem] leading-tight font-semibold tracking-tight md:text-5xl">Check your hedge</h1>
-        <p className="mt-3 max-w-md text-center text-base text-muted-foreground md:text-lg">
-          Paste a Hyperliquid address. I'll read your positions, explain the drift and ask before I change anything.
-        </p>
-        <Composer className="mt-8 w-full" onSend={onSend} big autoFocus />
-        <ul className="mt-4 grid w-full gap-3 sm:grid-cols-3" aria-label="Suggestions">
+      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pt-10 pb-6 md:pt-0">
+        <InteractiveMascot state="idle" className="h-14 self-start md:h-16" />
+        <h1 className="mt-4 text-[2rem] leading-tight font-semibold tracking-tight md:text-[2.5rem]">What should we look at?</h1>
+        <p className="mt-2 text-base text-muted-foreground">Ask about your positions, a coin or a market. Nothing moves without your yes.</p>
+        <Composer className="mt-6 w-full" onSend={(t) => onSend(t, takeSelected())} big autoFocus />
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Suggestions">
           {chips.map((c) => (
             <li key={c.label}>
               <button
                 type="button"
-                onClick={() => onSend(c.text)}
-                className="h-full w-full rounded-2xl border border-raised/60 bg-panel/50 px-4 py-3.5 text-left text-sm text-foreground/90 outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => onSend(c.text, takeSelected())}
+                className="rounded-full border border-raised/70 bg-panel/50 px-3.5 py-1.5 text-sm text-foreground/90 outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {c.label}
               </button>
             </li>
           ))}
         </ul>
-        <p className="mt-6 text-center text-sm text-subtle">
-          Hyperliquid is the first connector; more venues plug in the same way.{" "}
-          <Link to="/app/plugins" className="text-muted-foreground underline-offset-4 hover:underline">
-            Plugins
-          </Link>
-        </p>
+        <section className="mt-7" aria-labelledby="home-news" data-testid="home-news">
+          <h2 id="home-news" className="text-sm text-muted-foreground">
+            From today's news
+          </h2>
+          <ul className="mt-2 space-y-2">
+            {feed === null
+              ? [0, 1, 2].map((i) => <li key={i} className="h-9 w-3/4 animate-pulse rounded-full bg-raised/40" />)
+              : news.map((n) => (
+                  <li key={n.url}>
+                    <button
+                      type="button"
+                      onClick={() => onSend(`What does this mean for my positions? “${n.title}”`, [newsAttachment(n)])}
+                      className="inline-flex max-w-full items-center gap-2 rounded-full bg-raised/50 py-1.5 pr-3.5 pl-1.5 text-left text-sm text-foreground/90 outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="home-news-prompt"
+                    >
+                      {n.image ? <img src={n.image} alt="" referrerPolicy="no-referrer" className="size-6 shrink-0 rounded-full object-cover" /> : <span className="size-6 shrink-0 rounded-full bg-raised" />}
+                      <span className="truncate">{n.title}</span>
+                    </button>
+                  </li>
+                ))}
+          </ul>
+        </section>
+        {(feed === null || feed.tokens.length > 0) && (
+          <section className="mt-7" aria-labelledby="home-tokens" data-testid="home-tokens">
+            <h2 id="home-tokens" className="text-sm text-muted-foreground">
+              Trending tokens
+            </h2>
+            <ul className="mt-2 flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {feed === null
+                ? [0, 1, 2, 3].map((i) => <li key={i} className="h-[74px] w-40 shrink-0 animate-pulse rounded-2xl bg-raised/40" />)
+                : feed.tokens.map((t) => (
+                    <li key={t.id} className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSend(`What's going on with ${t.symbol}?`, [tokenAttachment(t)])}
+                        className="w-40 rounded-2xl border border-raised/70 bg-panel/50 p-3 text-left outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
+                        data-testid="home-token"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          {t.image && <img src={t.image} alt="" referrerPolicy="no-referrer" className="size-4 rounded-full" />}
+                          <span className="truncate text-sm font-semibold">{t.symbol}</span>
+                          {t.change24h !== null && (
+                            <span className={`ml-auto font-figure text-xs ${t.change24h >= 0 ? "text-status-healthy" : "text-status-breached"}`}>
+                              {`${t.change24h >= 0 ? "+" : ""}${t.change24h.toFixed(1)}%`}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1.5 flex items-end justify-between gap-2">
+                          <span className="font-figure text-sm">{tokenPrice(t.priceUsd)}</span>
+                          <Sparkline values={t.sparkline} className="h-6 w-14" />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+            </ul>
+          </section>
+        )}
       </div>
       <LockLine />
     </main>
@@ -191,10 +248,12 @@ function Composer({
   return (
     <form
       onSubmit={submit}
-      className={`flex items-end gap-2 rounded-[28px] border border-raised bg-panel/90 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)] transition-colors focus-within:border-accent/50 ${
+      className={`rounded-[28px] border border-raised bg-panel/90 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)] transition-colors focus-within:border-accent/50 ${
         big ? "p-2.5 pl-5" : attach ? "p-2 pl-1.5" : "p-2 pl-4"
       } ${className}`}
     >
+      <SelectedChips />
+      <div className="flex items-end gap-2">
       {attach}
       <textarea
         ref={ref}
@@ -206,7 +265,7 @@ function Composer({
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
         }}
         aria-label="Message Midbook"
-        placeholder="Paste a Hyperliquid address (0x…) or ask “check my hedge”"
+        placeholder="Ask about your positions, a coin or a market"
         spellCheck={false}
         className={`max-h-40 min-w-0 flex-1 resize-none bg-transparent leading-6 text-foreground outline-none placeholder:text-subtle ${
           big ? "py-2.5 text-base" : "py-2 text-[15px]"
@@ -222,6 +281,7 @@ function Composer({
       >
         <ArrowUp className="size-5" aria-hidden="true" />
       </button>
+      </div>
     </form>
   )
 }
@@ -303,7 +363,7 @@ function Thread({ s }: { s: Session }) {
         <div className="mx-auto w-full max-w-3xl flex-1 space-y-7 px-4 pt-5 pb-8 md:px-6" data-testid="chat-thread">
           {list.map((b, i) => (
             <div key={b.user?.id ?? b.agent[0]?.id ?? i} className="space-y-5">
-              {b.user && b.user.role === "user" && <UserBubble text={b.user.text} />}
+              {b.user && b.user.role === "user" && <UserBubble text={b.user.text} attachments={b.user.attachments} />}
               {b.agent.length > 0 && (
                 <div className="space-y-4">
                   <AgentHeader state={mascotFor(b.agent, busy && i === list.length - 1)} />
@@ -322,7 +382,7 @@ function Thread({ s }: { s: Session }) {
         <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
             <SourceChips sources={s.sources ?? []} onRemove={(url) => updateSession(s.id, (x) => detachSource(x, url, Date.now()))} />
-            <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true })} disabled={busy} attach={<AttachSource session={s} />} />
+            <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true, attachments: takeSelected() })} disabled={busy} attach={<AttachSource session={s} />} />
           </div>
           <div className="pt-2.5">
             <LockLine />
@@ -340,9 +400,16 @@ function Thread({ s }: { s: Session }) {
   )
 }
 
-function UserBubble({ text }: { text: string }) {
+function UserBubble({ text, attachments = [] }: { text: string; attachments?: ChatAttachment[] }) {
   return (
-    <div className="flex justify-end">
+    <div className="flex flex-col items-end gap-2">
+      {attachments.length > 0 && (
+        <ul className="flex max-w-[85%] flex-wrap justify-end gap-1.5" aria-label="Attached" data-testid="user-attachments">
+          {attachments.map((a) => (
+            <AttachmentChip key={a.kind === "news" ? a.url : a.id} a={a} />
+          ))}
+        </ul>
+      )}
       <p
         className="max-w-[85%] rounded-3xl rounded-br-lg bg-raised px-4 py-2.5 text-[15px] leading-6 break-words whitespace-pre-wrap"
         data-testid="user-message"
