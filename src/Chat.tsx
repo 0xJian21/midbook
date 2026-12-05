@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown, CircleAlert, Loader2, Lock } from "lucide-react"
+import { AgentTurnView, CalculatorView } from "@/AgentTurn"
 import { AttachSource } from "@/AttachSource"
 import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
@@ -238,7 +239,7 @@ const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedi
 
 function isBusy(s: Session) {
   return s.messages.some(
-    (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading") || (m.kind === "trends" && m.status === "running")),
+    (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading") || (m.kind === "trends" && m.status === "running") || (m.kind === "agent" && (m.status === "thinking" || m.status === "working"))),
   )
 }
 
@@ -381,6 +382,8 @@ function AgentMessageView({
   if (m.kind === "check") return <CheckView m={m} />
   if (m.kind === "explain") return <ExplainView m={m} />
   if (m.kind === "trends") return <TrendsView m={m} />
+  if (m.kind === "agent") return <AgentTurnView m={m} />
+  if (m.kind === "calculator") return <CalculatorView m={m} s={s} />
   return <PlanView m={m} s={s} latest={m.id === latestPlanId} inlinePanel={inlinePanel} />
 }
 

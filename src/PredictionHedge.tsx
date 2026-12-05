@@ -65,19 +65,22 @@ type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
 
 // The "Perp + prediction-market hedge" template (Track 5). The HL perp leg becomes a normal intent (M6
 // verdict, single-use approval token, ExecutePanel → testnet only); the Polymarket leg is preview only.
-export function PredictionHedge({ session }: { session?: Session }) {
+// initial: the chat agent's starting values when the calculator opens inside a chat (v4).
+export type HedgeStart = { underlying: string; side: PerpSide; notionalUsd: number; marketId: string | null }
+
+export function PredictionHedge({ session, initial }: { session?: Session; initial?: HedgeStart }) {
   const scope: "demo" | "live" = session?.target?.kind === "demo" ? "demo" : "live"
-  const [underlying, setUnderlying] = useState(() => startUnderlying(session))
+  const [underlying, setUnderlying] = useState(() => initial?.underlying ?? startUnderlying(session))
   const group: HedgeGroup | undefined = session?.snapshot?.groups.find((g) => g.underlying === underlying)
   const position = group?.perp && Number(group.perp.szi) !== 0 ? group.perp : undefined
-  const [side, setSide] = useState<PerpSide>(() => (position && Number(position.szi) > 0 ? "long" : "short"))
-  const [notional, setNotional] = useState(String(DEFAULT_PERP_USD))
+  const [side, setSide] = useState<PerpSide>(() => initial?.side ?? (position && Number(position.szi) > 0 ? "long" : "short"))
+  const [notional, setNotional] = useState(String(initial?.notionalUsd ?? DEFAULT_PERP_USD))
   const [useOpen, setUseOpen] = useState(false)
   const [markLoad, setMark] = useState<Loaded<number> | null>(null)
   const [marketsLoad, setMarkets] = useState<Loaded<TrendingMarket[]> | null>(null)
   const mark = loadOf(markLoad, underlying)
   const markets = loadOf(marketsLoad, underlying)
-  const [marketId, setMarketId] = useState<string | null>(null)
+  const [marketId, setMarketId] = useState<string | null>(initial?.marketId ?? null)
   const [outcome, setOutcome] = useState<string | null>(null)
   const [stake, setStake] = useState<string | null>(null)
   const [plan, setPlan] = useState<Plan | null>(null)
