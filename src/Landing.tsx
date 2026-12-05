@@ -1,9 +1,11 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
-import { ArrowRight, Ban, KeyRound, Lock, ShieldCheck } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Ban, KeyRound, Lock, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
 import { Orbit } from "@/landing/Orbit"
-import { ChatMock, ConnectorsMock, FlowMock, HedgeMock, SignalsMock } from "@/landing/Mocks"
+import { ChatMock, ConnectorsMock, FlowMock, NewsMock, SignalsMock } from "@/landing/Mocks"
+import { HedgeDemo } from "@/landing/HedgeDemo"
+import { BrandMark } from "@/BrandMark"
 import "@/landing/landing.css"
 
 // The landing doubles as the presentation: one idea per screen, and PageDown, Space or the
@@ -13,6 +15,7 @@ const SECTIONS = [
   { id: "connect", label: "Connect" },
   { id: "ask", label: "Ask" },
   { id: "approve", label: "Approve" },
+  { id: "news", label: "News" },
   { id: "signals", label: "Signals" },
   { id: "hedge", label: "Hedge" },
   { id: "trust", label: "Trust" },
@@ -166,7 +169,7 @@ function Section({
         <header className={`${layout === "flip" ? "lg:order-2" : ""} ${stack ? "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-20" : ""}`}>
           <div>
             <p className="l-kicker" data-reveal>
-              <span className="text-[#e8eef6]">0{index}</span> · {kicker}
+              <span className="text-[#e8eef6]">{String(index).padStart(2, "0")}</span> · {kicker}
             </p>
             <h2 id={`${id}-title`} className="l-h2 mt-4" data-reveal style={d(80)}>
               {title}
@@ -189,6 +192,33 @@ const TRUST = [
   { icon: ShieldCheck, title: "Mainnet blocked in code", text: "Testnet only, $500 per order, $2,000 per day." },
 ]
 
+const INTEGRATIONS = [
+  { id: "hyperliquid", name: "Hyperliquid" },
+  { id: "uniswap", name: "Uniswap" },
+  { id: "hedera", name: "Hedera" },
+  { id: "ens", name: "ENS" },
+  { id: "polymarket", name: "Polymarket" },
+  { id: "telegram", name: "Telegram" },
+  { id: "x402", name: "x402" },
+  { id: "mcp", name: "MCP" },
+]
+
+// The strip under the hero: what Midbook reads, writes to or speaks.
+function Integrations() {
+  return (
+    <div className="relative z-10 border-t border-white/[0.07] bg-[#060a14]/60 backdrop-blur-sm" data-testid="integrations">
+      <ul className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-5 sm:px-10 lg:justify-between">
+        {INTEGRATIONS.map((x) => (
+          <li key={x.id} className="flex items-center gap-2 text-sm text-[#b4c0d4]">
+            <BrandMark id={x.id} className="size-6" />
+            {x.name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
 
 export default function Landing() {
@@ -202,20 +232,13 @@ export default function Landing() {
           <Link to="/" aria-label="Midbook home" className={linkFocus}>
             <Logo />
           </Link>
-          <nav aria-label="Landing" className="flex items-center gap-6 text-sm">
-            <a href="#approve" className={`hidden text-[#b4c0d4] hover:text-[#e8eef6] sm:inline ${linkFocus}`}>
-              How it works
-            </a>
-            <a href="#trust" className={`text-[#b4c0d4] hover:text-[#e8eef6] ${linkFocus}`}>
-              Security
-            </a>
-            <Link
-              to="/app"
-              className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
-            >
-              Console
-            </Link>
-          </nav>
+          <Link
+            to="/app"
+            data-testid="header-try"
+            className="rounded-full bg-[#e8eef6] px-4 py-2 text-sm font-medium text-[#0b1020] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+          >
+            Try Midbook
+          </Link>
         </div>
       </header>
 
@@ -231,39 +254,36 @@ export default function Landing() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#060a14] via-[#060a14]/70 to-transparent"
           />
-          <div className="relative z-10 mx-auto mt-auto w-full max-w-[1320px] px-6 pb-10 sm:px-10 sm:pb-14 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
-            <div className="hero-rise">
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-[#b4c0d4]">
-                <span className="size-1.5 rounded-full bg-[#2dd4a7]" aria-hidden="true" />
-                Hyperliquid first · more venues plug in
-              </p>
-              <h1 id="hero-title" className="l-display mt-5 text-[clamp(2.6rem,1rem+5vw,5.6rem)]">
+          <div className="relative z-10 mx-auto mt-auto w-full max-w-[1320px] px-6 pb-10 sm:px-10 sm:pb-14 lg:my-auto lg:pb-0">
+            <div className="lg:max-w-[560px]">
+              <h1 id="hero-title" className="l-display hero-rise text-[clamp(2.6rem,1rem+4.4vw,4.9rem)]">
                 An agent for your whole <span className="whitespace-nowrap">on-chain</span> portfolio.
               </h1>
-            </div>
-            <div className="hero-rise mt-6 lg:mt-0 lg:pb-2" style={d(120)}>
-              <p className="l-sub max-w-[40ch]">
-                Connect wallets and venues. Midbook reads them, explains what changed, and drafts every action for you to approve with a single-use, expiring approval.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Link
-                  to="/app"
-                  data-testid="cta-app"
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#e8eef6] px-6 font-medium text-[#0b1020] outline-none transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-[#6e8bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060a14]"
-                >
-                  Open the console
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/app?demo=1"
-                  data-testid="cta-demo"
-                  className="inline-flex h-12 items-center rounded-full border border-white/15 bg-white/[0.04] px-6 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
-                >
-                  Try demo
-                </Link>
+              <div className="hero-rise mt-6" style={d(120)}>
+                <p className="l-sub max-w-[40ch]">
+                  Connect wallets and venues. Midbook reads them, explains what changed, and drafts every action for you to approve with a single-use, expiring approval.
+                </p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Link
+                    to="/app"
+                    data-testid="cta-app"
+                    className="inline-flex h-12 items-center gap-2 rounded-full bg-[#e8eef6] px-6 font-medium text-[#0b1020] outline-none transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-[#6e8bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060a14]"
+                  >
+                    Open the console
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to="/app?demo=1"
+                    data-testid="cta-demo"
+                    className="inline-flex h-12 items-center rounded-full border border-white/15 bg-white/[0.04] px-6 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+                  >
+                    Try demo
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
+          <Integrations />
         </section>
 
         <Section
@@ -304,8 +324,18 @@ export default function Landing() {
         </Section>
 
         <Section
-          id="signals"
+          id="news"
           index={4}
+          kicker="News"
+          title="The news, read against your book."
+          sub="Attach a story from an allowlisted outlet. Midbook cites it in the answer and quotes it in the intent's why, so you can see what moved the call."
+        >
+          <NewsMock />
+        </Section>
+
+        <Section
+          id="signals"
+          index={5}
           kicker="Signals"
           title="News and markets, turned into suggestions."
           sub="Polymarket trends and the sources you attach, read against your positions. Preview."
@@ -315,13 +345,13 @@ export default function Landing() {
 
         <Section
           id="hedge"
-          index={5}
-          kicker="Hedge"
+          index={6}
+          kicker="Hedge in prediction market"
           layout="flip"
           title="Hedge a perp with a prediction market."
-          sub="The perp leg runs on testnet through the same approval. The Polymarket leg is preview only."
+          sub="Pick Long or Short, pick a question, and see when the hedge pays. The perp leg runs on testnet through the same approval. The Polymarket leg is preview only."
         >
-          <HedgeMock />
+          <HedgeDemo />
         </Section>
 
         <section id="trust" data-testid="trust" aria-labelledby="trust-title" className="l-section">
@@ -348,23 +378,57 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.07]">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-6 py-10 text-sm text-[#8b99ae] sm:px-10 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
-            <Logo />
-            <p>Reads public data. Executes only on Hyperliquid testnet; mainnet is blocked in code. Built for ETHGlobal Agentic Markets.</p>
+      <footer className="border-t border-white/[0.07]" data-testid="footer">
+        <div className="mx-auto max-w-[1240px] px-6 py-14 text-[#8b99ae] sm:px-10">
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+            <div className="space-y-3">
+              <Logo />
+              <p className="text-[#e8eef6]">Born at ETHGlobal Agentic Markets 2026</p>
+            </div>
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-2 text-[#e8eef6]">
+              <a href="#approve" className={`hover:text-white ${linkFocus}`}>
+                How it works
+              </a>
+              <a href="#trust" className={`hover:text-white ${linkFocus}`}>
+                Security
+              </a>
+              <Link to="/app" className={`hover:text-white ${linkFocus}`}>
+                Try Midbook
+              </Link>
+              <Link to="/app?demo=1" className={`hover:text-white ${linkFocus}`}>
+                Demo
+              </Link>
+            </nav>
           </div>
-          <nav aria-label="Footer" className="flex gap-6">
-            <Link to="/app" className={`hover:text-[#e8eef6] ${linkFocus}`}>
-              Console
-            </Link>
-            <Link to="/app?demo=1" className={`hover:text-[#e8eef6] ${linkFocus}`}>
-              Demo
-            </Link>
-            <a href="https://github.com/0xJian21/midbook" className={`hover:text-[#e8eef6] ${linkFocus}`}>
-              GitHub
-            </a>
-          </nav>
+          <div className="mt-10 grid gap-10 border-t border-dotted border-white/15 pt-10 sm:grid-cols-2 lg:grid-cols-[1fr_2fr]">
+            <div>
+              <p className="l-kicker">Built by</p>
+              <a href="https://github.com/0xJian21" className={`mt-4 inline-flex items-center gap-1 text-xl text-[#e8eef6] hover:text-white ${linkFocus}`}>
+                0xJian21 <ArrowUpRight className="size-4" aria-hidden="true" />
+              </a>
+              <p className="mt-3 text-sm">
+                Code on{" "}
+                <a href="https://github.com/0xJian21/midbook" className={`underline underline-offset-4 hover:text-[#e8eef6] ${linkFocus}`}>
+                  GitHub
+                </a>
+              </p>
+            </div>
+            <div>
+              <p className="l-kicker">Built on</p>
+              <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-3" data-testid="built-on">
+                {INTEGRATIONS.map((x) => (
+                  <li key={x.id} className="flex items-center gap-2 text-[#e8eef6]">
+                    <BrandMark id={x.id} className="size-6" />
+                    {x.name}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 max-w-[52ch] text-sm">Thank you to these teams for the ground this stands on.</p>
+            </div>
+          </div>
+          <p className="mt-12 text-sm">
+            Hyperliquid testnet · not audited · reads public data, executes only on testnet, mainnet blocked in code · not affiliated with the projects above
+          </p>
         </div>
       </footer>
 
