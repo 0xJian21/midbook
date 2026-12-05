@@ -13,6 +13,9 @@ export const MIN_EXPOSURE_USD = 10
 // A binary market priced outside this band is all but decided, so it is no use as a hedge.
 const LIVE_MIN = 0.02
 const LIVE_MAX = 0.98
+// A hedge leg priced above this pays too little to protect anything ($100 at 98¢ wins about $2), so the market
+// is shown as related instead of as a hedge.
+export const HEDGE_MAX_PRICE = 0.6
 
 export type Exposure = {
   underlying: string
@@ -193,7 +196,8 @@ export function suggestHedges(groups: HedgeGroup[], markets: TrendingMarket[], {
     for (const m of markets) {
       if (m.underlying !== e.underlying || !live(m)) continue
       const condition = binary(m) ? parseCondition(m.question) : null
-      out.push(condition ? hedge(e, m, condition) : related(e, m))
+      const h = condition ? hedge(e, m, condition) : null
+      out.push(h && h.intent && h.intent.price <= HEDGE_MAX_PRICE ? h : related(e, m))
     }
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit)

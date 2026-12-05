@@ -123,7 +123,7 @@ describe("suggestHedges", () => {
   })
 
   it("suggests NO on a 'dip' market for a short", () => {
-    const [s] = suggestHedges(short, [market("4", "Will ETH dip to $2,500 in December?", 0.3)])
+    const [s] = suggestHedges(short, [market("4", "Will ETH dip to $2,500 in December?", 0.7)])
     expect(s.intent).toMatchObject({ outcome: "No", pays: { direction: "above", threshold: 2500 } })
     expect(s.text).toContain("stays above $2,500")
   })
@@ -162,5 +162,33 @@ describe("suggestHedges", () => {
     const [s] = suggestHedges(short, [m])
     expect(s).toMatchObject({ kind: "related", intent: null })
     expect(s.text).toContain("(June at 50%)")
+  })
+})
+
+describe("hedge legs that pay too little", () => {
+  it("shows a near-certain leg as related, not as a hedge", async () => {
+    const { suggestHedges, HEDGE_MAX_PRICE } = await import("./suggest")
+    const group = {
+      underlying: "ETH",
+      spot: { coin: "ETH", size: 10, notionalUsd: 30000, markPx: 3000 },
+      perp: { coin: "ETH", size: -7, notionalUsd: 21000, markPx: 3000 },
+    } as unknown as Parameters<typeof suggestHedges>[0][number]
+    const market = (id: string, noPrice: number) => ({
+      id,
+      question: "Will Ethereum reach $3,500 in December?",
+      slug: id,
+      url: `https://polymarket.com/event/${id}`,
+      outcomes: [
+        { name: "Yes", price: 1 - noPrice },
+        { name: "No", price: noPrice },
+      ],
+      volume24h: 1000,
+      endDate: null,
+      underlying: "ETH" as const,
+    })
+    const out = suggestHedges([group], [market("dear", 0.98), market("cheap", 0.4)])
+    const hedges = out.filter((s) => s.kind === "hedge")
+    expect(hedges.every((s) => s.intent!.price <= HEDGE_MAX_PRICE)).toBe(true)
+    expect(out.find((s) => s.market.id === "dear")?.kind ?? "related").toBe("related")
   })
 })
