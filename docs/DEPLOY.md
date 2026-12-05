@@ -104,6 +104,11 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/quote?underlying=ETH&amount=3" -H "Origin: $D"            # 200 (live Uniswap quote; 502 rpc_failed if the RPC is down)
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/ens?address=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" -H "Origin: $D"  # 200 (name vitalik.eth)
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/quote?underlying=ETH&amount=3" -H 'Origin: https://evil.example' # 403
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/connectors"   # 200 (statuses from env presence only, no values)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/polymarket/trending" -H 'Sec-Fetch-Site: same-origin'                 # 200 (502 if Gamma is down)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/news/feed?source=cointelegraph" -H 'Sec-Fetch-Site: same-origin'      # 200 (502 if the feed is down)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/polymarket/trending" -H 'Origin: https://evil.example'                # 403
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/api/news/feed?source=cointelegraph" -H 'Origin: https://evil.example'     # 403
    ```
    The `/api/explain` 400 for `{}` is the expected answer to an invalid body; the point is that it is not 403. For the 429, send more than `MIDBOOK_EXPLAIN_RATE_LIMIT` (default 30) requests in a window and expect `Retry-After`. Then check that `journalctl -u midbook-api` shows no secret values.
 10. Update:
