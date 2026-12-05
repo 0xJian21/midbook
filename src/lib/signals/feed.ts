@@ -15,7 +15,9 @@ export function loadFeed(force = false): Promise<Feed> {
   const feed = (async (): Promise<Feed> => {
     const [news, markets, tokens] = await Promise.allSettled([
       Promise.allSettled(NEWS_SOURCES.map((s) => fetchFeed(s))).then((rs) => {
-        const ok = rs.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+        const seen = new Set<string>()
+        // One card per story, even when two outlets' feeds carry the same link.
+        const ok = rs.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).filter((i) => !seen.has(i.url) && seen.add(i.url))
         if (ok.length === 0) throw new Error("no news")
         return ok.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
       }),

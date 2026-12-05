@@ -6,7 +6,6 @@ import type { Draft } from "./draft"
 import type { ExecuteResult } from "./execute"
 import type { Explanation } from "./explain"
 import type { HedgeGroup } from "./hedge"
-import { shortAddress } from "./format"
 import type { Suggestion } from "./signals/suggest"
 import { cleanSources } from "./signals/attach"
 import type { AttachedSource } from "./signals/types"
@@ -198,7 +197,7 @@ export function parseSessions(raw: string | null): Session[] {
 export function titleFor(text: string): string {
   const t = text.trim().replace(/\s+/g, " ")
   const address = t.match(/0x[0-9a-fA-F]{40}/)?.[0]
-  if (address) return `Check ${shortAddress(address)}`
+  if (address) return "Wallet check"
   if (/\bdemo\b/i.test(t)) return "Demo portfolio"
   if (t.length <= TITLE_MAX) return t || "New chat"
   return t.slice(0, TITLE_MAX - 1).trimEnd() + "…"
@@ -253,7 +252,8 @@ function write(next: Session[]) {
 
 export function getSessions(): Session[] {
   if (sessions === null) {
-    key = chatsKeyFor(readWalletSession()?.address ?? null)
+    const w = readWalletSession()
+    key = chatsKeyFor(w?.address ?? null, w?.userId)
     let raw: string | null = null
     try {
       raw = localStorage.getItem(key)

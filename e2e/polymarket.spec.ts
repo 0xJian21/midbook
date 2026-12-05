@@ -27,7 +27,9 @@ const json = (status: number, body: unknown) => ({ status, contentType: "applica
 async function mockTrending(page: Page, reply: { status: number; body: unknown }) {
   const asked: string[] = []
   await page.route("**/api/polymarket/trending**", (route) => {
-    asked.push(new URL(route.request().url()).searchParams.get("underlyings") ?? "")
+    const u = new URL(route.request().url()).searchParams.get("underlyings") ?? ""
+    // The signals feed on the chat home asks for every underlying; only the chat's own reads are counted.
+    if (u !== "ETH,BTC,SOL,HYPE") asked.push(u)
     return route.fulfill(json(reply.status, reply.body))
   })
   return asked
@@ -100,11 +102,11 @@ test("an address check ends with Polymarket trends and a preview-only suggestion
   expect(executed).toHaveLength(0)
 })
 
-test("the home chip asks for trends with no portfolio: the demo positions, labelled, against live markets", async ({ page }) => {
+test("asking for trends with no portfolio: the demo positions, labelled, against live markets", async ({ page }) => {
   await mockChat(page)
   const asked = await mockTrending(page, { status: 200, body: { ok: true, markets: [DIP, SOL_DIP], fetchedAt: 1 } })
   await page.goto("/app")
-  await page.getByRole("button", { name: "What's trending on Polymarket?" }).click()
+  await send(page, "What's trending on Polymarket?")
   await expect(page.getByTestId("agent-text")).toContainText("matched Polymarket trends against the demo portfolio")
   await expect(page.getByTestId("tool-result-polymarket")).toHaveText("2 markets for ETH and SOL")
   expect(asked).toEqual(["ETH,SOL,HYPE"])

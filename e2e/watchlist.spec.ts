@@ -106,7 +106,7 @@ test("the list and tick state survive a reload and the totals match the ticked s
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
   // Portfolios are refetched on load, not read from storage.
   expect(calls.length).toBeGreaterThan(before)
-  const stored = await page.evaluate(() => localStorage.getItem("midbook.watchlist"))
+  const stored = await page.evaluate(() => localStorage.getItem("midbook.watchlist:0x00000000000000000000000000000000000000a1"))
   expect(JSON.parse(stored!)).toEqual([
     { address: ONE, included: false },
     { address: TWO, included: true },
@@ -124,7 +124,7 @@ test("demo view ignores the watchlist and never calls the info API", async ({ pa
   await page.route("https://api.hyperliquid.xyz/info", () => {
     throw new Error("the demo view must not call the Hyperliquid API")
   })
-  await page.addInitScript((a) => localStorage.setItem("midbook.watchlist", JSON.stringify([{ address: a, included: true }])), ONE)
+  await page.addInitScript((a) => localStorage.setItem("midbook.watchlist:0x00000000000000000000000000000000000000a1", JSON.stringify([{ address: a, included: true }])), ONE)
   await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
 })

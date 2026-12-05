@@ -16,6 +16,7 @@ import { tokenPrice } from "@/lib/signals/tokens"
 import { Sparkline } from "@/Sparkline"
 import { newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
 import type { ChatAttachment } from "@/lib/chatClient"
+import { getWallet, logIn, subscribeWallet } from "@/lib/wallet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
@@ -79,7 +80,7 @@ export function ChatPage() {
     if (!id) startFromLink()
   }, [id])
 
-  if (!id) return <Home onSend={(t, a) => start(t, true, a)} />
+  if (!id) return <Home onSend={(t, a) => start(t, true, a)} ask={params.get("ask")?.slice(0, 500) ?? ""} />
   if (!session) {
     return (
       <main className="grid flex-1 place-items-center p-6 text-center">
@@ -99,8 +100,10 @@ export function ChatPage() {
 
 // ---- Home: an empty chat ----
 
-function Home({ onSend }: { onSend: (text: string, attachments?: ChatAttachment[]) => void }) {
+// ask: text from a "Use in chat" link, put in the input for the user to send (never sent by itself).
+function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttachment[]) => void; ask: string }) {
   const [feed, setFeed] = useState<Feed | null>(null)
+  const signedIn = useSyncExternalStore(subscribeWallet, getWallet) !== null
   useEffect(() => {
     loadFeed().then(setFeed, () => setFeed({ news: [], markets: [], tokens: [], failed: ["news", "markets", "tokens"] }))
   }, [])
@@ -117,13 +120,13 @@ function Home({ onSend }: { onSend: (text: string, attachments?: ChatAttachment[
         <InteractiveMascot state="idle" className="h-14 self-start md:h-16" />
         <h1 className="mt-4 text-[2rem] leading-tight font-semibold tracking-tight md:text-[2.5rem]">What should we look at?</h1>
         <p className="mt-2 text-base text-muted-foreground">Ask about your positions, a coin or a market. Nothing moves without your yes.</p>
-        <Composer className="mt-6 w-full" onSend={(t) => onSend(t, takeSelected())} big autoFocus />
+        {signedIn ? <Composer className="mt-6 w-full" onSend={(t) => onSend(t, takeSelected())} big autoFocus initial={ask} /> : <SignInGate className="mt-6 w-full" />}
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Suggestions">
           {chips.map((c) => (
             <li key={c.label}>
               <button
                 type="button"
-                onClick={() => onSend(c.text, takeSelected())}
+                onClick={() => (signedIn ? onSend(c.text, takeSelected()) : void logIn().catch(() => undefined))}
                 className="rounded-full border border-raised/70 bg-panel/50 px-3.5 py-1.5 text-sm text-foreground/90 outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {c.label}
@@ -142,7 +145,7 @@ function Home({ onSend }: { onSend: (text: string, attachments?: ChatAttachment[
                   <li key={n.url}>
                     <button
                       type="button"
-                      onClick={() => onSend(`What does this mean for my positions? “${n.title}”`, [newsAttachment(n)])}
+                      onClick={() => (signedIn ? onSend(`What does this mean for my positions? “${n.title}”`, [newsAttachment(n)]) : void logIn().catch(() => undefined))}
                       className="inline-flex max-w-full items-center gap-2 rounded-full bg-raised/50 py-1.5 pr-3.5 pl-1.5 text-left text-sm text-foreground/90 outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
                       data-testid="home-news-prompt"
                     >
@@ -165,7 +168,7 @@ function Home({ onSend }: { onSend: (text: string, attachments?: ChatAttachment[
                     <li key={t.id} className="shrink-0">
                       <button
                         type="button"
-                        onClick={() => onSend(`What's going on with ${t.symbol}?`, [tokenAttachment(t)])}
+                        onClick={() => (signedIn ? onSend(`What's going on with ${t.symbol}?`, [tokenAttachment(t)]) : void logIn().catch(() => undefined))}
                         className="w-40 rounded-2xl border border-raised/70 bg-panel/50 p-3 text-left outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
                         data-testid="home-token"
                       >
@@ -194,6 +197,30 @@ function Home({ onSend }: { onSend: (text: string, attachments?: ChatAttachment[
   )
 }
 
+// Chat needs an account: chats are kept per user, and the agent reads that user's wallet.
+function SignInGate({ className = "" }: { className?: string }) {
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
+  async function go() {
+    setState({ busy: true, error: null })
+    try {
+      await logIn()
+      setState({ busy: false, error: null })
+    } catch (e) {
+      const text = e instanceof Error ? e.message.split("\n")[0] : "Sign-in failed."
+      setState({ busy: false, error: /reject|denied|cancel/i.test(text) ? "You cancelled in the wallet." : text })
+    }
+  }
+  return (
+    <div className={`flex flex-wrap items-center gap-3 rounded-[28px] border border-raised bg-panel/90 p-2.5 pl-5 ${className}`} data-testid="sign-in-gate">
+      <p className="min-w-0 flex-1 text-[15px] text-muted-foreground">{state.error ?? "Sign in to chat. Email or wallet, no gas."}</p>
+      <Button className="h-11 rounded-full px-6" onClick={() => void go()} disabled={state.busy} data-testid="sign-in-chat">
+        {state.busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+        Sign in
+      </Button>
+    </div>
+  )
+}
+
 function Glow() {
   return (
     <div
@@ -219,7 +246,9 @@ function Composer({
   autoFocus = false,
   className = "",
   attach,
+  initial = "",
 }: {
+  initial?: string
   onSend: (text: string) => void
   disabled?: boolean
   big?: boolean
@@ -228,7 +257,7 @@ function Composer({
   // The attach-source button, before the text (a saved chat only).
   attach?: ReactNode
 }) {
-  const [text, setText] = useState("")
+  const [text, setText] = useState(initial)
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -328,6 +357,7 @@ function blocks(messages: ChatMessage[]) {
 
 function Thread({ s }: { s: Session }) {
   const busy = isBusy(s)
+  const signedIn = useSyncExternalStore(subscribeWallet, getWallet) !== null
   const lastPlan = s.messages.findLast((m): m is PlanMessage => m.role === "agent" && m.kind === "plan")
   const [panelClosed, setPanelClosed] = useState<string | null>(null)
   const wide = useWide()
@@ -382,7 +412,11 @@ function Thread({ s }: { s: Session }) {
         <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
             <SourceChips sources={s.sources ?? []} onRemove={(url) => updateSession(s.id, (x) => detachSource(x, url, Date.now()))} />
-            <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true, attachments: takeSelected() })} disabled={busy} attach={<AttachSource session={s} />} />
+            {signedIn ? (
+              <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true, attachments: takeSelected() })} disabled={busy} attach={<AttachSource session={s} />} />
+            ) : (
+              <SignInGate />
+            )}
           </div>
           <div className="pt-2.5">
             <LockLine />

@@ -10,11 +10,11 @@ export const CLUSTER_NAME_KEY = "midbook.cluster.name"
 // The cluster belongs to the signed-in wallet (its own key) or, with no wallet, to demo mode (the original key).
 export const watchlistKey = () => {
   const w = readWalletSession()
-  return w ? `${STORAGE_KEY}:${w.address.toLowerCase()}` : STORAGE_KEY
+  return w ? `${STORAGE_KEY}:${w.userId ?? w.address.toLowerCase()}` : STORAGE_KEY
 }
 export const clusterNameKey = () => {
   const w = readWalletSession()
-  return w ? `${CLUSTER_NAME_KEY}:${w.address.toLowerCase()}` : CLUSTER_NAME_KEY
+  return w ? `${CLUSTER_NAME_KEY}:${w.userId ?? w.address.toLowerCase()}` : CLUSTER_NAME_KEY
 }
 export const INVALID_ADDRESS = "Invalid address. Expected 0x followed by 40 hex characters."
 

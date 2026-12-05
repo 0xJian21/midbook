@@ -3,6 +3,7 @@ import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
 import { handleChatHttp } from "./api/chat-route.ts"
 import { handleTokensHttp } from "./api/tokens-route.ts"
+import { handleConfigHttp } from "./api/config-route.ts"
 import { handleConnectorsHttp } from "./api/connectors-route.ts"
 import { handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
@@ -77,6 +78,7 @@ export function createProdServer(opts: {
         return await handleExplainHttp(req, res, { getEnv: () => env, fetch: fetchFn, now: () => now().getTime() })
       }
       if (pathname === "/api/chat") return await handleChatHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
+      if (pathname === "/api/config") return handleConfigHttp(req, res, { env })
       if (pathname === "/api/tokens/trending") return await handleTokensHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)

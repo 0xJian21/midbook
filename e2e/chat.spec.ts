@@ -63,7 +63,7 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   await page.setViewportSize({ width: 1440, height: 900 })
   const { posts, executed, exchange } = await mockAll(page)
   await page.goto("/app")
-  await expect(page.getByRole("heading", { name: "Check your hedge" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "What should we look at?" })).toBeVisible()
   await expect(page.getByTestId("lock-line")).toContainText("Read-only by default. Midbook can never withdraw.")
   await expect(page.getByTestId("result-panel")).toHaveCount(0)
 
@@ -131,12 +131,12 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   const url = page.url()
   await page.reload()
   const history = page.getByTestId("chat-history")
-  await expect(history.getByRole("link", { name: "Check 0x3333…3333" })).toHaveAttribute("aria-current", "page")
+  await expect(history.getByRole("link", { name: "Wallet check" })).toHaveAttribute("aria-current", "page")
   await expect(page.getByTestId("exec-result-ETH")).toHaveText("Filled 0.0299 ETH at 3011.9 on testnet, order 777.")
   await expect(page.getByTestId("tool-cards").getByRole("button")).toHaveCount(5)
 
   // Rename.
-  await history.getByRole("button", { name: "Rename Check 0x3333…3333" }).click()
+  await history.getByRole("button", { name: "Rename Wallet check" }).click()
   await page.getByLabel("Chat name").fill("My ETH basis")
   await page.getByLabel("Chat name").press("Enter")
   await expect(history.getByRole("link", { name: "My ETH basis" })).toBeVisible()
@@ -243,10 +243,10 @@ test.describe("390px", () => {
     await page.getByRole("button", { name: "Open menu" }).click()
     const drawer = page.getByTestId("drawer")
     await expect(drawer).toBeVisible()
-    for (const name of ["New chat", "Portfolio", "Hedge in prediction market", "Strategies", "Plugins", "Settings and account"]) {
+    for (const name of ["New chat", "Portfolio", "Strategies", "Plugins", "Settings and account"]) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible()
     }
-    await expect(drawer.getByRole("link", { name: "Check 0x3333…3333" })).toBeVisible()
+    await expect(drawer.getByRole("link", { name: "Wallet check" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
 
@@ -266,7 +266,6 @@ test("the sidebar links every console page and no longer links Overview or Slide
   await expect(sidebar.getByRole("link", { name: "Slides" })).toHaveCount(0)
   for (const [name, heading] of [
     ["Portfolio", "Portfolio"],
-    ["Hedge in prediction market", "Hedge in prediction market"],
     ["Settings and account", "Settings and account"],
   ]) {
     await sidebar.getByRole("link", { name, exact: true }).click()

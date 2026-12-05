@@ -3,7 +3,7 @@
 import type { ChatTarget, Headline, Risk, Snapshot, ToolStep } from "./chatStore"
 import { describeDraft, draftHedgeFix, ruleLine, type Draft } from "./draft"
 import { DEFAULT_PERMISSIONS, policyFor, type Permissions } from "./permissions"
-import { pct, shortAddress, signedUsd, size, unsignedPct } from "./format"
+import { pct, signedUsd, size, unsignedPct } from "./format"
 import {
   LIQ_DISTANCE_ALERT_PCT,
   formatPrice,
@@ -31,7 +31,9 @@ const cap = (lines: string[]) =>
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`)
 
-export const targetLabel = (t: ChatTarget) => (t.kind === "demo" ? "the demo portfolio" : shortAddress(t.address))
+// Never a raw address on screen: the signed-in wallet is "your wallet", any other read is "this wallet".
+export const targetLabel = (t: ChatTarget, own?: string | null) =>
+  t.kind === "demo" ? "the demo portfolio" : own && own.toLowerCase() === t.address.toLowerCase() ? "your wallet" : "this wallet"
 
 // Spot long vs perp short across the hedged groups: how much of the spot the shorts cover, and the USD left uncovered.
 export function headlineOf(groups: HedgeGroup[], driftPct = DEFAULT_PERMISSIONS.driftPct): Headline {

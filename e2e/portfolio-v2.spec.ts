@@ -83,7 +83,7 @@ test("a Polymarket market dragged from the right panel lands on the map and link
   await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("view-map").click()
   await page.getByTestId("signals-toggle").click()
-  await page.getByTestId("signals-tab-polymarket").click()
+  await page.getByTestId("signals-tab-predictions").click()
   await page.getByTestId("signal-market").dragTo(page.getByTestId("map-canvas"))
   await expect(page.getByTestId("map-market")).toContainText(MARKET.question)
   await page.getByTestId("link-spot").selectOption("demo:spot:USOL")
