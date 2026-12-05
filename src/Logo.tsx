@@ -2,7 +2,7 @@ import { useId } from "react"
 
 // Half-dome mark (1.6:1) with two eyes and a level line, plus the wordmark.
 // Decorative on its own: the wrapping link supplies the accessible name.
-export default function Logo() {
+export default function Logo({ markOnly = false }: { markOnly?: boolean }) {
   const gradientId = useId()
   return (
     <span className="inline-flex items-center gap-2">
@@ -33,12 +33,12 @@ export default function Logo() {
           opacity="0.6"
         />
       </svg>
-      <span
+      {!markOnly && <span
         className="text-xl leading-none tracking-tight"
         style={{ fontFamily: '"Inter", sans-serif', fontWeight: 700 }}
       >
         Midbook
-      </span>
+      </span>}
     </span>
   )
 }

@@ -1,22 +1,43 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
-import { Blocks, Check, Layers, Menu, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { Blocks, Check, ChartCandlestick, Layers, Menu, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { WalletButton } from "@/WalletButton"
 import Logo from "@/Logo"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
 const NAV = [
+  { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
+  { to: "/app/prediction", label: "Hedge in prediction market", icon: ChartCandlestick },
   { to: "/app/strategies", label: "Strategies", icon: Layers },
   { to: "/app/plugins", label: "Plugins", icon: Blocks },
-  { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
 ]
+
+const COLLAPSED_KEY = "midbook.sidebar.collapsed"
+const readCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1"
+  } catch {
+    return false
+  }
+}
 
 const ITEM =
   "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-raised/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-raised aria-[current=page]:text-foreground"
 
-// The console shell: a Claude-desktop-like sidebar (New chat, chat history, nav, Settings) beside the
-// routed page. Below md the sidebar is a drawer behind the menu button.
+// The console shell: a Claude-desktop-like sidebar (New chat, chat history, nav, Settings, wallet) beside the
+// routed page. From md it collapses to icons (remembered); below md it is a drawer behind the menu button.
 export function ConsoleLayout() {
   const location = useLocation()
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const toggle = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1")
+      } catch {
+        // Not remembered; the toggle still works for this visit.
+      }
+      return !c
+    })
   // The drawer is open for the location it was opened at, so any navigation closes it.
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === location.key
@@ -30,8 +51,13 @@ export function ConsoleLayout() {
 
   return (
     <div className="dark flex min-h-svh bg-background font-brand text-foreground">
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 border-r border-raised/70 bg-panel/40 md:flex" aria-label="Sidebar">
-        <SidebarContent />
+      <aside
+        className={`sticky top-0 hidden h-svh shrink-0 border-r border-raised/70 bg-panel/40 transition-[width] duration-200 md:flex ${collapsed ? "w-16" : "w-64"}`}
+        aria-label="Sidebar"
+        data-collapsed={collapsed}
+        data-testid="sidebar"
+      >
+        <SidebarContent collapsed={collapsed} onToggle={toggle} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -74,13 +100,26 @@ export function ConsoleLayout() {
   )
 }
 
-function SidebarContent({ onClose }: { onClose?: () => void }) {
+function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {
+  const item = `${ITEM} ${collapsed ? "justify-center px-0" : ""}`
   return (
-    <div className="flex min-h-0 w-full flex-col gap-3 p-3">
-      <div className="flex items-center justify-between px-1.5 pt-1.5">
+    <div className={`flex min-h-0 w-full flex-col gap-3 ${collapsed ? "items-stretch p-2" : "p-3"}`}>
+      <div className={`flex items-center pt-1.5 ${collapsed ? "flex-col gap-2" : "justify-between px-1.5"}`}>
         <Link to="/" aria-label="Midbook home" className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Logo />
+          <Logo markOnly={collapsed} />
         </Link>
+        {onToggle && (
+          <button
+            type="button"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={onToggle}
+            className="grid size-8 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="sidebar-toggle"
+          >
+            {collapsed ? <PanelLeftOpen className="size-4" aria-hidden="true" /> : <PanelLeftClose className="size-4" aria-hidden="true" />}
+          </button>
+        )}
         {onClose && (
           <button
             type="button"
@@ -94,25 +133,37 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
       </div>
       <Link
         to="/app"
-        className="mt-2 flex items-center gap-2.5 rounded-lg border border-raised bg-raised/40 px-2.5 py-2 text-sm font-medium outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={collapsed ? "New chat" : undefined}
+        title={collapsed ? "New chat" : undefined}
+        className={`mt-2 flex items-center gap-2.5 rounded-lg border border-raised bg-raised/40 py-2 text-sm font-medium outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring ${
+          collapsed ? "justify-center" : "px-2.5"
+        }`}
         data-testid="new-chat"
       >
         <Plus className="size-4 text-accent" aria-hidden="true" />
-        New chat
+        {!collapsed && "New chat"}
       </Link>
-      <History />
+      {collapsed ? <div className="flex-1" /> : <History />}
       <nav aria-label="Console" className="flex flex-col gap-0.5 border-t border-raised/70 pt-3">
         {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={ITEM}>
-            <Icon className="size-4" aria-hidden="true" />
-            {label}
+          <NavLink key={to} to={to} className={item} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}>
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {!collapsed && label}
           </NavLink>
         ))}
       </nav>
-      <NavLink to="/app/settings" className={`${ITEM} border-t border-raised/70 pt-3`}>
-        <Settings className="size-4" aria-hidden="true" />
-        Settings and account
-      </NavLink>
+      <div className="flex flex-col gap-2 border-t border-raised/70 pt-3">
+        <NavLink
+          to="/app/settings"
+          className={item}
+          aria-label={collapsed ? "Settings and account" : undefined}
+          title={collapsed ? "Settings and account" : undefined}
+        >
+          <Settings className="size-4 shrink-0" aria-hidden="true" />
+          {!collapsed && "Settings and account"}
+        </NavLink>
+        <WalletButton collapsed={collapsed} />
+      </div>
     </div>
   )
 }
