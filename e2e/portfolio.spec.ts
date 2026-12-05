@@ -11,7 +11,7 @@ import { mockInfo } from "./fixtures/mock-info"
 
 test("filled portfolio", async ({ page }) => {
   await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot, metaAndAssetCtxs: meta })
-  await page.goto(`/app?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?address=${ADDRESS}`)
 
   await expect(page.getByText("$12,345.67")).toBeVisible()
   await expect(page.getByText("$1,500.00")).toBeVisible()
@@ -45,7 +45,7 @@ test("filled portfolio", async ({ page }) => {
 
 test("submitting an address updates the URL and loads", async ({ page }) => {
   await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot, metaAndAssetCtxs: meta })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await page.getByLabel("Wallet address").fill(ADDRESS)
   await page.getByRole("button", { name: "Add" }).click()
   await expect(page).toHaveURL(new RegExp(`address=${ADDRESS}`))
@@ -58,13 +58,13 @@ test("empty portfolio", async ({ page }) => {
     spotClearinghouseState: emptySpot,
     metaAndAssetCtxs: meta,
   })
-  await page.goto(`/app?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?address=${ADDRESS}`)
   await expect(page.getByText("No perp positions or spot balances")).toBeVisible()
 })
 
 test("API error", async ({ page }) => {
   await mockInfo(page, "fail")
-  await page.goto(`/app?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?address=${ADDRESS}`)
   await expect(page.getByRole("alert")).toContainText("HTTP 500")
 })
 
@@ -74,7 +74,7 @@ test("invalid address makes no request", async ({ page }) => {
     spotClearinghouseState: spot,
     metaAndAssetCtxs: meta,
   })
-  await page.goto("/app")
+  await page.goto("/app/portfolio")
   await page.getByLabel("Wallet address").fill("0x123")
   await page.getByRole("button", { name: "Add" }).click()
   await expect(page.getByRole("alert")).toContainText("Invalid address")

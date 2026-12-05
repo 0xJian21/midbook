@@ -23,7 +23,7 @@ async function mockQuote(page: Page, reply: { status: number; json: unknown }) {
 
 test("intent card shows a labelled quote block when the quote succeeds", async ({ page }) => {
   const urls = await mockQuote(page, { status: 200, json: { ok: true, quote } })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-ETH").click()
   const block = page.getByTestId("draft-quote-ETH")
   await expect(block).toContainText("Onchain hedge alternative: spot price check")
@@ -41,7 +41,7 @@ test("intent card shows a labelled quote block when the quote succeeds", async (
 
 test("a failed quote shows a plain message and the card still works", async ({ page }) => {
   await mockQuote(page, { status: 502, json: { ok: false, error: "rpc_failed" } })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-quote-text-SOL")).toContainText(/No Uniswap pool is configured|unavailable/)
   await page.getByTestId("draft-approve-SOL").click()
@@ -50,7 +50,7 @@ test("a failed quote shows a plain message and the card still works", async ({ p
 
 test("an underlying without a pool says so", async ({ page }) => {
   await mockQuote(page, { status: 404, json: { ok: false, error: "no_pool" } })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-quote-text-SOL")).toHaveText("No Uniswap pool is configured for SOL, so there is no spot price check.")
   await expect(page.getByTestId("draft-quote-meta-SOL")).toHaveCount(0)
@@ -58,7 +58,7 @@ test("an underlying without a pool says so", async ({ page }) => {
 
 test("an RPC failure shows the unavailable message", async ({ page }) => {
   await mockQuote(page, { status: 502, json: { ok: false, error: "rpc_failed" } })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-quote-text-ETH")).toHaveText("The Uniswap price check is unavailable right now. The intent is unaffected.")
 })

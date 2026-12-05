@@ -29,7 +29,7 @@ test.beforeEach(() => {
 
 test("the real intent card shows the live-price label through the guarded preview", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`${base}/app?demo=1`)
+  await page.goto(`${base}/app/portfolio?demo=1`)
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-price-SOL")).toContainText("Size at the live testnet price, $64.93 per SOL")
   expect(upstream.length).toBeGreaterThan(0)
