@@ -23,9 +23,12 @@ export function DraftCard({
   onReject,
   actions,
   children,
+  why,
 }: {
   draft: Draft
   source: DataSource
+  // Why the intent was stated (the chat's drift reason plus any cited news source). Plain text.
+  why?: string
   onApprove: () => void
   onReject: () => void
   // Extra buttons beside Approve / Reject (the chat's Adjust). Shown even for a denied intent.
@@ -59,6 +62,11 @@ export function DraftCard({
       <p className="break-words" data-testid={`draft-summary-${u}`}>
         {describeDraft({ ...d, size: preview.size })}
       </p>
+      {why && (
+        <p className="break-words text-sm text-muted-foreground" data-testid={`draft-why-${u}`}>
+          {why}
+        </p>
+      )}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-5">
         <Item label="Side" value={d.side === "sell" ? "Sell (add to short)" : "Buy (reduce-only)"} />
         <Item label="Size" value={`${size(preview.size)} ${d.market}`} testid={`draft-size-${u}`} />

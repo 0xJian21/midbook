@@ -61,11 +61,12 @@ describe("listConnectors", () => {
     expect(byId(list, "openrouter").status).toBe("not_configured")
   })
 
-  it("lists Polymarket as read-only preview and the upcoming connectors as coming soon", () => {
+  it("lists Polymarket as read-only preview and News as read-only and live", () => {
     const list = listConnectors({ env: {}, signerConfigured: false, configTopicId: null })
     expect(byId(list, "polymarket").status).toBe("read_only")
     expect(byId(list, "polymarket").note).toMatch(/^Preview only — no execution\./)
-    expect(byId(list, "news").status).toBe("coming_soon")
+    expect(byId(list, "news").status).toBe("read_only")
+    expect(byId(list, "news").capabilities).toEqual([{ kind: "read", label: "Read RSS", status: "live" }])
     expect(new Set(list.map((c) => c.id)).size).toBe(list.length)
   })
 })

@@ -23,6 +23,7 @@ import { buildExplainInput, templateExplanation } from "./explain"
 import { requestExplanation } from "./explainClient"
 import { DRIFT_ALERT_PCT, type HedgeGroup } from "./hedge"
 import { fetchPortfolio } from "./hyperliquid"
+import { relevantSources } from "./signals/cite"
 
 const scopeOf = (t: ChatTarget | undefined): "demo" | "live" => (t?.kind === "demo" ? "demo" : "live")
 
@@ -115,8 +116,16 @@ export async function explainFocus(sessionId: string) {
   const s = findSession(sessionId)
   const g = s && focusGroup(s)
   if (!s?.snapshot || !g) return void sayText(sessionId, NEED_ADDRESS_TEXT)
-  const input = buildExplainInput(g, s.snapshot.account)
-  const id = say(sessionId, { kind: "explain", underlying: g.underlying, source: scopeOf(s.target), state: { status: "loading" } })
+  // Only the attached sources that mention this underlying go to the explainer, as untrusted data.
+  const sources = relevantSources(s.sources ?? [], g.underlying)
+  const input = { ...buildExplainInput(g, s.snapshot.account), ...(sources.length ? { sources } : {}) }
+  const id = say(sessionId, {
+    kind: "explain",
+    underlying: g.underlying,
+    source: scopeOf(s.target),
+    state: { status: "loading" },
+    ...(sources.length ? { sources } : {}),
+  })
   try {
     const { model, ...explanation } = await requestExplanation(input)
     patch<ExplainMessage>(sessionId, id, (m) => ({ ...m, state: { status: "done", explanation, model, unreachable: false } }))
@@ -155,5 +164,7 @@ function statePlan(sessionId: string, draft: Draft) {
 // Approve or reject from the intent card: records the decision and posts it (approve carries the token).
 export function decidePlan(sessionId: string, planId: string, draft: Draft, to: "approved" | "rejected", source: "demo" | "live") {
   const next = decideAndEmit(draft, to, Date.now(), (e) => void postDraftEvent(e, source))
-  if (next !== draft) patch(sessionId, planId, (m) => (m.kind === "plan" ? { ...m, draft: next } : m))
+  // The "why" keeps the sources it cited at the decision, whatever is attached later.
+  const cited = relevantSources(findSession(sessionId)?.sources ?? [], draft.underlying)
+  if (next !== draft) patch(sessionId, planId, (m) => (m.kind === "plan" ? { ...m, draft: next, cited } : m))
 }

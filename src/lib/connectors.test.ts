@@ -79,6 +79,17 @@ describe("runConnectorTest", () => {
     expect((await runConnectorTest("x402", reply(402, {}))).ok).toBe(true)
     expect(await runConnectorTest("x402", reply(200, {}))).toEqual({ ok: false, text: "Expected 402, got HTTP 200" })
   })
+  it("News: shows the latest CoinDesk headline, and a failed feed honestly", async () => {
+    const item = { title: "ETH ETF outflows", url: "https://www.coindesk.com/a", publishedAt: null, source: "coindesk", sourceName: "CoinDesk", summary: "" }
+    const f = reply(200, { ok: true, fetchedAt: 1, items: [item] })
+    expect(await runConnectorTest("news", f)).toEqual({ ok: true, text: "CoinDesk: ETH ETF outflows" })
+    expect((f as unknown as { mock: { calls: [string][] } }).mock.calls[0][0]).toBe("/api/news/feed?source=coindesk")
+    expect(await runConnectorTest("news", reply(502, { ok: false, error: "upstream_failed" }))).toEqual({
+      ok: false,
+      text: "The outlet did not answer. Try again in a moment.",
+    })
+    expect(await runConnectorTest("news", reply(200, { ok: true, items: [] }))).toEqual({ ok: false, text: "The CoinDesk feed has no stories" })
+  })
   it("a thrown fetch becomes a failed result", async () => {
     const f = vi.fn().mockRejectedValue(new Error("network down")) as unknown as typeof fetch
     expect(await runConnectorTest("hedera", f)).toEqual({ ok: false, text: "network down" })

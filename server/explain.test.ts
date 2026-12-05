@@ -208,14 +208,14 @@ describe("handleExplain with attached sources", () => {
     expect(sent[0].content).not.toContain(INJECTION)
     const block = sent[1].content.match(/<<<SOURCES\n([\s\S]*)\nSOURCES>>>/)![1]
     expect(JSON.parse(block)).toEqual([{ Outlet: "CoinDesk", Title: "HYPE unlock next week", Link: "https://www.coindesk.com/x", Excerpt: INJECTION }])
-    expect(r.json).toMatchObject({ source: "llm", whyItMatters: `${good.whyItMatters} Sources: CoinDesk: 'HYPE unlock next week' (Dec 5).` })
+    expect(r.json).toMatchObject({ source: "llm", whyItMatters: `${good.whyItMatters} Sources: CoinDesk: “HYPE unlock next week” (Dec 5).` })
   })
 
   it("the template fallback without a key appends the Sources line", async () => {
     const f = fetchReturning(reply("{}"))
     const r = await handleExplain({ input: { ...input, sources: [src] } }, {}, f)
     expect(f).not.toHaveBeenCalled()
-    expect((r.json as { whyItMatters: string }).whyItMatters).toMatch(/Sources: CoinDesk: 'HYPE unlock next week' \(Dec 5\)\.$/)
+    expect((r.json as { whyItMatters: string }).whyItMatters).toMatch(/Sources: CoinDesk: “HYPE unlock next week” \(Dec 5\)\.$/)
   })
 
   it("drops unknown source fields and stays backward compatible without sources", async () => {

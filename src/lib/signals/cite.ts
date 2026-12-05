@@ -22,11 +22,11 @@ function shortDate(iso: string | null | undefined): string | null {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`
 }
 
-// "CoinDesk: 'ETH ETF outflows …' (Dec 5)". Whitespace is collapsed so a title cannot break the line.
+// "CoinDesk: “ETH ETF outflows …” (Dec 5)". Double quotes, so a headline's own single quotes stay readable. Whitespace is collapsed so a title cannot break the line.
 export function citation(s: AttachedSource): string {
   const title = clip(s.title.replace(/\s+/g, " ").trim(), MAX_TITLE)
   const date = shortDate(s.publishedAt)
-  return `${s.sourceName.replace(/\s+/g, " ").trim()}: '${title}'${date ? ` (${date})` : ""}`
+  return `${s.sourceName.replace(/\s+/g, " ").trim()}: “${title}”${date ? ` (${date})` : ""}`
 }
 
 // Sources that mention the underlying (ticker or name), title matches first, at most three. Attach order otherwise.

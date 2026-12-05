@@ -1,11 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent } from "react"
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown, CircleAlert, Loader2, Lock } from "lucide-react"
+import { AttachSource } from "@/AttachSource"
 import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
 import { Mascot, type MascotState } from "@/Mascot"
 import { ResultPanel } from "@/ResultPanel"
 import { TrendsView } from "@/SuggestionCards"
+import { SourceChips, SourceLinks } from "@/SourceChips"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
@@ -31,6 +33,7 @@ import {
 import { DATA_SOURCE_LABEL } from "@/lib/demo"
 import { parseWatchlist, STORAGE_KEY } from "@/lib/watchlist"
 import { shortAddress } from "@/lib/format"
+import { detachSource, intentWhy } from "@/lib/signals/attach"
 
 const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
 
@@ -157,12 +160,15 @@ function Composer({
   big = false,
   autoFocus = false,
   className = "",
+  attach,
 }: {
   onSend: (text: string) => void
   disabled?: boolean
   big?: boolean
   autoFocus?: boolean
   className?: string
+  // The attach-source button, before the text (a saved chat only).
+  attach?: ReactNode
 }) {
   const [text, setText] = useState("")
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -185,9 +191,10 @@ function Composer({
     <form
       onSubmit={submit}
       className={`flex items-end gap-2 rounded-[28px] border border-raised bg-panel/90 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)] transition-colors focus-within:border-accent/50 ${
-        big ? "p-2.5 pl-5" : "p-2 pl-4"
+        big ? "p-2.5 pl-5" : attach ? "p-2 pl-1.5" : "p-2 pl-4"
       } ${className}`}
     >
+      {attach}
       <textarea
         ref={ref}
         rows={1}
@@ -311,7 +318,8 @@ function Thread({ s }: { s: Session }) {
         </div>
         <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
-            <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true })} disabled={busy} />
+            <SourceChips sources={s.sources ?? []} onRemove={(url) => updateSession(s.id, (x) => detachSource(x, url, Date.now()))} />
+            <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true })} disabled={busy} attach={<AttachSource session={s} />} />
           </div>
           <div className="pt-2.5">
             <LockLine />
@@ -529,6 +537,7 @@ function ExplainDone({ m, state }: { m: ExplainMessage; state: Extract<ExplainMe
           {e.safeToIgnore && <p>{e.safeToIgnore}</p>}
         </div>
       )}
+      <SourceLinks sources={m.sources ?? []} />
       <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-subtle">
         <button
           type="button"
@@ -569,6 +578,7 @@ function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; l
       <DraftCard
         draft={d}
         source={m.source}
+        why={intentWhy(d, m.cited ?? (d.status === "drafted" ? (s.sources ?? []) : []))}
         onApprove={() => decidePlan(s.id, m.id, d, "approved", m.source)}
         onReject={() => decidePlan(s.id, m.id, d, "rejected", m.source)}
         actions={latest && d.status === "drafted" ? <Adjust sessionId={s.id} /> : undefined}

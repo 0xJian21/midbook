@@ -16,12 +16,12 @@ const quiet = src("Fed holds rates", { sourceName: "Decrypt", publishedAt: null,
 
 describe("citation", () => {
   it("clips the title to 60 characters at a word and adds the UTC day", () => {
-    expect(citation(etf)).toBe("CoinDesk: 'ETH ETF outflows deepen as ether slides below $1,400 for …' (Dec 5)")
-    expect(citation(btc)).toBe("The Block: 'Bitcoin treasuries buy the dip' (Dec 4)")
+    expect(citation(etf)).toBe("CoinDesk: “ETH ETF outflows deepen as ether slides below $1,400 for …” (Dec 5)")
+    expect(citation(btc)).toBe("The Block: “Bitcoin treasuries buy the dip” (Dec 4)")
   })
 
   it("drops a missing or bad date and collapses whitespace", () => {
-    expect(citation(src("a\n\nb", { publishedAt: "yesterday" }))).toBe("CoinDesk: 'a b'")
+    expect(citation(src("a\n\nb", { publishedAt: "yesterday" }))).toBe("CoinDesk: “a b”")
   })
 })
 
@@ -40,7 +40,7 @@ describe("relevantSources", () => {
 
 describe("sourcesLine", () => {
   it("lists the relevant sources", () => {
-    expect(sourcesLine([btc, etf], "BTC")).toBe("Sources: The Block: 'Bitcoin treasuries buy the dip' (Dec 4).")
+    expect(sourcesLine([btc, etf], "BTC")).toBe("Sources: The Block: “Bitcoin treasuries buy the dip” (Dec 4).")
   })
 
   it("says when none of the attached sources apply, and is null with none attached", () => {
@@ -52,8 +52,16 @@ describe("sourcesLine", () => {
 describe("citeWhy", () => {
   it("joins citations into a why fragment", () => {
     expect(citeWhy([etf, quiet], "ETH")).toBe(
-      "citing CoinDesk: 'ETH ETF outflows deepen as ether slides below $1,400 for …' (Dec 5) and Decrypt: 'Fed holds rates'",
+      "citing CoinDesk: “ETH ETF outflows deepen as ether slides below $1,400 for …” (Dec 5) and Decrypt: “Fed holds rates”",
     )
     expect(citeWhy([btc], "ETH")).toBeNull()
+  })
+})
+
+describe("quoted headlines", () => {
+  it("keeps a headline's own single quotes inside the double-quoted citation", async () => {
+    const { citation } = await import("./cite")
+    const line = citation({ title: "‘Memecoins had to walk’ so RWAs could run", url: "https://cointelegraph.com/news/x", sourceName: "Cointelegraph" })
+    expect(line).toBe("Cointelegraph: “‘Memecoins had to walk’ so RWAs could run”")
   })
 })

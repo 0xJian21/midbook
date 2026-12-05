@@ -458,7 +458,7 @@ describe("attached sources (Track 3)", () => {
 
   it("the template appends a Sources line citing the relevant source only", () => {
     const t = templateExplanation(withSources)
-    expect(t.whyItMatters.endsWith(" Sources: CoinDesk: 'HYPE unlock next week' (Dec 5).")).toBe(true)
+    expect(t.whyItMatters.endsWith(" Sources: CoinDesk: “HYPE unlock next week” (Dec 5).")).toBe(true)
     expect(t.whyItMatters).not.toContain("Bitcoin")
     expect(templateExplanation({ ...drifted(), sources: [btc] }).whyItMatters).toMatch(/Sources: none of the attached sources mention HYPE\.$/)
     expect(templateExplanation(drifted())).toEqual(templateExplanation({ ...drifted(), sources: [] }))
@@ -467,6 +467,6 @@ describe("attached sources (Track 3)", () => {
 
   it("an accepted model reply gets the same Sources line", () => {
     const e = parseExplanation(JSON.stringify({ whatsOff: "Drift is +76.24%.", whyItMatters: "The legs differ.", safeToIgnore: "Funding." }), withSources)
-    expect(e).toMatchObject({ source: "llm", whyItMatters: "The legs differ. Sources: CoinDesk: 'HYPE unlock next week' (Dec 5)." })
+    expect(e).toMatchObject({ source: "llm", whyItMatters: "The legs differ. Sources: CoinDesk: “HYPE unlock next week” (Dec 5)." })
   })
 })
