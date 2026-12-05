@@ -266,7 +266,7 @@ test("the sidebar links every console page and no longer links Overview or Slide
   await expect(sidebar.getByRole("link", { name: "Slides" })).toHaveCount(0)
   for (const [name, heading] of [
     ["Strategies", "Strategies"],
-    ["Plugins", "Plugins"],
+    ["Plugins", "Connectors"],
     ["Portfolio", "Portfolio"],
     ["Settings and account", "Settings and account"],
   ]) {
