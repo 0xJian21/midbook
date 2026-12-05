@@ -61,7 +61,7 @@ describe("fetchFeed", () => {
     const r = await fetchFeed("decrypt", fetchOf(new Response(`<rss><channel>${off}${items}</channel></rss>`)))
     if (!r.ok) throw new Error(r.error)
     expect(r.value).toHaveLength(20)
-    expect(r.value[0]).toEqual({ title: "Story 0", url: "https://decrypt.co/0", publishedAt: null, source: "decrypt", sourceName: "Decrypt", summary: "" })
+    expect(r.value[0]).toEqual({ title: "Story 0", url: "https://decrypt.co/0", publishedAt: null, source: "decrypt", sourceName: "Decrypt", summary: "", image: null })
   })
 
   it("maps failures to fixed errors", async () => {

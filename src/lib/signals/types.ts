@@ -74,6 +74,8 @@ export type NewsItem = {
   sourceName: string
   // Plain text, tags stripped, at most 300 characters.
   summary: string
+  // The feed's https picture for the story, or null.
+  image: string | null
 }
 
 export type NewsArticle = {

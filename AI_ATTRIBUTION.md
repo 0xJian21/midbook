@@ -771,3 +771,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `e2e/landing.spec.ts` (v3 updates) | Claude Code (Opus) for Jian | Track A tests: one-button header, integrations strip, News section, the market view on the landing, the new footer. |
 | `docs/screenshots/v3/trackA/*.png` | Claude Code (Opus) for Jian | Track A screenshots at 1440x900 and 390x844: hero, connect, ask, news, hedge, footer. |
 | `docs/HANDOVER_V4.md` | Claude (claude.ai), for Jian | The v4 handover from Jian's feedback on v3: live data everywhere with execution on Hyperliquid testnet only, no dev-speak, no addresses on screen, Tracks 1 to 7 with priority. Added unchanged. |
+| `server/news/parse.ts`, `server/news/news.ts`, `src/lib/signals/types.ts`, `src/lib/signals/news.ts` (images) | Claude Code (Opus) for Jian | v4 Track 2: each feed item carries its https picture (media:content, media:thumbnail, an image enclosure or the first img), for image cards. |
