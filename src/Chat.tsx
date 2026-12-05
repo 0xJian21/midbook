@@ -31,7 +31,7 @@ import {
   type ToolStep,
 } from "@/lib/chatStore"
 import { DATA_SOURCE_LABEL } from "@/lib/demo"
-import { parseWatchlist, STORAGE_KEY } from "@/lib/watchlist"
+import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
 import { shortAddress } from "@/lib/format"
 import { detachSource, intentWhy } from "@/lib/signals/attach"
 
@@ -94,7 +94,7 @@ export function ChatPage() {
 // ---- Home: an empty chat ----
 
 function Home({ onSend }: { onSend: (text: string) => void }) {
-  const [watched] = useState(() => parseWatchlist(localStorage.getItem(STORAGE_KEY)).slice(0, 1))
+  const [watched] = useState(() => parseWatchlist(localStorage.getItem(watchlistKey())).slice(0, 1))
   const chips = [
     { label: "Try the demo portfolio", text: "Show me the demo portfolio" },
     ...watched.map((w) => ({ label: `Check ${shortAddress(w.address)}`, text: `Check ${w.address}` })),

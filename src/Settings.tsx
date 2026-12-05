@@ -7,13 +7,13 @@ import { fetchAgentEns, type EnsIdentity } from "@/lib/ens"
 import { formatUsd } from "@/lib/hedge"
 import { DEFAULT_POLICY_CONFIG } from "@/lib/policy/config"
 import { PermissionsCard } from "@/PermissionsCard"
-import { parseWatchlist, STORAGE_KEY } from "@/lib/watchlist"
+import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
 
 type Audit = { status: "loading" } | { status: "ok"; configured: boolean; topicId: string | null } | { status: "error" }
 
 // Settings and account: what this browser stores and what this server has configured, stated honestly.
 export function SettingsPage() {
-  const [watchlist] = useState(() => parseWatchlist(localStorage.getItem(STORAGE_KEY)))
+  const [watchlist] = useState(() => parseWatchlist(localStorage.getItem(watchlistKey())))
   const sessions = useSyncExternalStore(subscribeSessions, getSessions)
   const [ens, setEns] = useState<EnsIdentity | null | undefined>(undefined)
   const [audit, setAudit] = useState<Audit>({ status: "loading" })

@@ -1,8 +1,21 @@
 import { ADDRESS_RE } from "./hyperliquid"
+import { readWalletSession } from "./walletSession"
 
-export type WatchEntry = { address: string; included: boolean }
+// label: the ENS name it was added by, when it was added as one.
+export type WatchEntry = { address: string; included: boolean; label?: string }
 
 export const STORAGE_KEY = "midbook.watchlist"
+export const CLUSTER_NAME_KEY = "midbook.cluster.name"
+
+// The cluster belongs to the signed-in wallet (its own key) or, with no wallet, to demo mode (the original key).
+export const watchlistKey = () => {
+  const w = readWalletSession()
+  return w ? `${STORAGE_KEY}:${w.address.toLowerCase()}` : STORAGE_KEY
+}
+export const clusterNameKey = () => {
+  const w = readWalletSession()
+  return w ? `${CLUSTER_NAME_KEY}:${w.address.toLowerCase()}` : CLUSTER_NAME_KEY
+}
 export const INVALID_ADDRESS = "Invalid address. Expected 0x followed by 40 hex characters."
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
@@ -39,7 +52,7 @@ export function parseWatchlist(raw: string | null): WatchEntry[] {
   for (const e of data) {
     if (typeof e?.address !== "string" || typeof e?.included !== "boolean") continue
     const r = addAddress(list, e.address)
-    if (r.ok) list = [...list, { address: e.address.trim(), included: e.included }]
+    if (r.ok) list = [...list, { address: e.address.trim(), included: e.included, ...(typeof e.label === "string" && e.label.length <= 255 ? { label: e.label } : {}) }]
   }
   return list
 }
