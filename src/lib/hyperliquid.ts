@@ -62,8 +62,8 @@ type MetaAndAssetCtxs = [
   { markPx: string; funding: string }[],
 ]
 
-async function info<T>(body: object, signal: AbortSignal): Promise<T> {
-  const res = await fetch(INFO_URL, {
+async function info<T>(body: object, signal: AbortSignal, doFetch: typeof fetch = fetch): Promise<T> {
+  const res = await doFetch(INFO_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -80,11 +80,12 @@ async function info<T>(body: object, signal: AbortSignal): Promise<T> {
 export async function fetchPortfolio(
   user: string,
   signal: AbortSignal,
+  doFetch: typeof fetch = fetch,
 ): Promise<Portfolio> {
   const [perp, spot, [meta, ctxs]] = await Promise.all([
-    info<ClearinghouseState>({ type: "clearinghouseState", user }, signal),
-    info<SpotClearinghouseState>({ type: "spotClearinghouseState", user }, signal),
-    info<MetaAndAssetCtxs>({ type: "metaAndAssetCtxs" }, signal),
+    info<ClearinghouseState>({ type: "clearinghouseState", user }, signal, doFetch),
+    info<SpotClearinghouseState>({ type: "spotClearinghouseState", user }, signal, doFetch),
+    info<MetaAndAssetCtxs>({ type: "metaAndAssetCtxs" }, signal, doFetch),
   ])
   return {
     accountValue: perp.marginSummary.accountValue,

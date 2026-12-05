@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http"
 import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
+import { handleChatHttp } from "./api/chat-route.ts"
 import { handleConnectorsHttp } from "./api/connectors-route.ts"
 import { handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
@@ -74,6 +75,7 @@ export function createProdServer(opts: {
       if (pathname === "/api/explain") {
         return await handleExplainHttp(req, res, { getEnv: () => env, fetch: fetchFn, now: () => now().getTime() })
       }
+      if (pathname === "/api/chat") return await handleChatHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
       if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline, env, now: () => now().getTime() })
