@@ -624,3 +624,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `design/` (brand kit: mascot, logo, icon, tokens, sheets; `design/references/`; `design/README.md`) | human (supplied by Jian) | v2 brand kit and visual references, re-exported into the repo on Dec 5; references are screenshots used only for visual checks. |
 | `docs/HANDOVER_V2.md` | human (supplied by Jian) | v2 handover: positioning and Tracks 1 to 6. |
 | `public/favicon.svg` (v2) | human (supplied by Jian) | Replaced the Vite default with the brand-kit idle mascot (`design/brand-kit/mascot/midbook-mascot-idle.svg`). |
+| `src/lib/signals/types.ts`, `src/lib/signals/types.test.ts` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Signals (Tracks 3 to 5): shared reply shapes for the Polymarket and news routes, the news source list, and ticker/name keyword matching for ETH, BTC, SOL and HYPE. |
