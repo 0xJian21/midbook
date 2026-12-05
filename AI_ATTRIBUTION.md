@@ -770,3 +770,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/landing/HedgeDemo.tsx` | Claude Code (Opus) for Jian | Track A8: the landing's hedge section is the app's market view and payoff chart on fixed example BTC data; nothing fetched, nothing approvable. |
 | `e2e/landing.spec.ts` (v3 updates) | Claude Code (Opus) for Jian | Track A tests: one-button header, integrations strip, News section, the market view on the landing, the new footer. |
 | `docs/screenshots/v3/trackA/*.png` | Claude Code (Opus) for Jian | Track A screenshots at 1440x900 and 390x844: hero, connect, ask, news, hedge, footer. |
+| `docs/HANDOVER_V4.md` | Claude (claude.ai), for Jian | The v4 handover from Jian's feedback on v3: live data everywhere with execution on Hyperliquid testnet only, no dev-speak, no addresses on screen, Tracks 1 to 7 with priority. Added unchanged. |
