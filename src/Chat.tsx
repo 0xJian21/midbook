@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown, CircleAlert, Loader2
 import { AttachSource } from "@/AttachSource"
 import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
-import { Mascot, type MascotState } from "@/Mascot"
+import { InteractiveMascot, Mascot, type MascotState } from "@/Mascot"
 import { ResultPanel } from "@/ResultPanel"
 import { TrendsView } from "@/SuggestionCards"
 import { SourceChips, SourceLinks } from "@/SourceChips"
@@ -105,7 +105,7 @@ function Home({ onSend }: { onSend: (text: string) => void }) {
     <main className="relative flex flex-1 flex-col overflow-hidden">
       <Glow />
       <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pt-10 pb-6 md:pt-0">
-        <Mascot state="idle" className="h-16 md:h-20" />
+        <InteractiveMascot state="idle" className="h-16 md:h-20" />
         <h1 className="mt-5 text-center text-[2rem] leading-tight font-semibold tracking-tight md:text-5xl">Check your hedge</h1>
         <p className="mt-3 max-w-md text-center text-base text-muted-foreground md:text-lg">
           Paste a Hyperliquid address. I'll read your positions, explain the drift and ask before I change anything.
@@ -284,6 +284,7 @@ function Thread({ s }: { s: Session }) {
       <Glow />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 pt-5 md:px-6">
+          <InteractiveMascot state={mascotFor(list.at(-1)?.agent ?? [], busy)} className="h-7" />
           <h1 className="min-w-0 truncate text-sm font-medium text-muted-foreground" data-testid="chat-title">
             {s.title}
           </h1>

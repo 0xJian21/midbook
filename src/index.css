@@ -123,6 +123,7 @@
   --color-status-drifting-bg: #2e2410;
   --color-status-breached-bg: #34141b;
   --animate-bob: mb-bob 1.6s ease-in-out infinite;
+  --animate-hop: mb-hop 0.6s ease-out 2;
   /* Status colours: only on status, always icon + word + fill. */
   --color-status-healthy: #2dd4a7;
   --color-status-drifting: #f5b841;
@@ -146,6 +147,11 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@keyframes mb-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-10px) scale(1.06); }
 }
 
 @keyframes mb-bob {
