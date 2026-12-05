@@ -1,5 +1,5 @@
-// Client side of the Plugins page: the GET /api/connectors shape (the server builds it in
-// server/api/connectors-route.ts) and each connector's "Test", a real call through an existing endpoint.
+// Client side of the Plugins page: the GET /api/connectors shape (the server builds it from env presence
+// only) and each connector's "Test", a real call through an existing endpoint.
 import type { AuditResponse } from "./audit/client.ts"
 import { fetchEnsIdentity } from "./ens.ts"
 import { formatUsd } from "./hedge.ts"
