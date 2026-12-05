@@ -372,8 +372,8 @@ const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x)
 function driftWords(drift: number | null, form: HedgeForm, hm: HedgeMarket): string {
   const against = (paysOf(hm.condition, form.outcome).direction === "above") === (form.side === "short")
   if (drift === null || !against) return "Not a hedge here"
-  const word = Math.abs(drift) < 5 ? "covered" : drift > 0 ? "under-hedged" : "over-hedged"
-  return `${pct(drift, 0)} ${word}`
+  const word = Math.abs(drift) < 5 ? "Covered" : drift > 0 ? "Under-hedged" : "Over-hedged"
+  return `${word} (${pct(drift, 0)} drift)`
 }
 
 function PerpLegCard({

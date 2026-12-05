@@ -83,7 +83,7 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   await expect(t.getByTestId("ph-stat-maxloss")).toContainText("−$25.00")
   await expect(t.getByTestId("ph-stat-breakevens")).toContainText("$95.00")
   await expect(t.getByTestId("ph-stat-threshold")).toContainText("−$25.00 → +$0.00")
-  await expect(t.getByTestId("ph-stat-drift")).toContainText("covered")
+  await expect(t.getByTestId("ph-stat-drift")).toContainText("Covered")
   await expect(t.getByTestId("ph-explain")).toContainText("which pays $25.00 if SOL ends above $120")
 
   // The Polymarket leg: preview badge, market link, no approve or execute.
