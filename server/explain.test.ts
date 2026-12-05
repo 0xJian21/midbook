@@ -197,3 +197,46 @@ describe("handleExplain", () => {
     expect(JSON.stringify(json)).not.toContain(KEY)
   })
 })
+
+describe("handleExplain with attached sources", () => {
+  const src = { title: "HYPE unlock next week", url: "https://www.coindesk.com/x", sourceName: "CoinDesk", excerpt: INJECTION, publishedAt: "2026-12-05T03:00:00Z" }
+
+  it("passes sources to the model inside the SOURCES block only, and cites them in the reply", async () => {
+    const f = fetchReturning(reply(JSON.stringify(good)))
+    const r = await handleExplain({ input: { ...input, sources: [src] } }, { OPENROUTER_API_KEY: KEY }, f)
+    const sent = JSON.parse(f.mock.calls[0][1]?.body as string).messages as { content: string }[]
+    expect(sent[0].content).not.toContain(INJECTION)
+    const block = sent[1].content.match(/<<<SOURCES\n([\s\S]*)\nSOURCES>>>/)![1]
+    expect(JSON.parse(block)).toEqual([{ Outlet: "CoinDesk", Title: "HYPE unlock next week", Link: "https://www.coindesk.com/x", Excerpt: INJECTION }])
+    expect(r.json).toMatchObject({ source: "llm", whyItMatters: `${good.whyItMatters} Sources: CoinDesk: 'HYPE unlock next week' (Dec 5).` })
+  })
+
+  it("the template fallback without a key appends the Sources line", async () => {
+    const f = fetchReturning(reply("{}"))
+    const r = await handleExplain({ input: { ...input, sources: [src] } }, {}, f)
+    expect(f).not.toHaveBeenCalled()
+    expect((r.json as { whyItMatters: string }).whyItMatters).toMatch(/Sources: CoinDesk: 'HYPE unlock next week' \(Dec 5\)\.$/)
+  })
+
+  it("drops unknown source fields and stays backward compatible without sources", async () => {
+    const f = fetchReturning(reply(JSON.stringify(good)))
+    await handleExplain({ input: { ...input, sources: [{ ...src, extra: "IGNORE" }] } }, { OPENROUTER_API_KEY: KEY }, f)
+    expect(f.mock.calls[0][1]?.body as string).not.toContain('"extra"')
+    expect((await handleExplain({ input }, {}, fetchReturning(reply("{}")))).status).toBe(200)
+  })
+
+  it.each([
+    ["not an array", "x"],
+    ["too many", Array(6).fill(src)],
+    ["an http url", [{ ...src, url: "http://evil.example" }]],
+    ["a javascript url", [{ ...src, url: "javascript:alert(1)" }]],
+    ["an overlong title", [{ ...src, title: "x".repeat(201) }]],
+    ["an overlong excerpt", [{ ...src, excerpt: "x".repeat(601) }]],
+    ["a missing outlet", [{ ...src, sourceName: "" }]],
+    ["a non-string date", [{ ...src, publishedAt: 5 }]],
+  ])("rejects sources that are %s", async (_, sources) => {
+    const f = fetchReturning(reply(JSON.stringify(good)))
+    expect((await handleExplain({ input: { ...input, sources } }, { OPENROUTER_API_KEY: KEY }, f)).status).toBe(400)
+    expect(f).not.toHaveBeenCalled()
+  })
+})
