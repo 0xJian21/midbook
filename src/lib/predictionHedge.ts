@@ -63,9 +63,10 @@ const yesNo = (m: TrendingMarket) => {
   return names.length === 2 && names[0] === "no" && names[1] === "yes"
 }
 
-// The markets for this underlying the template can price: binary, live, with a parsed threshold. Nearest
-// threshold to `mark` first (by 24h volume when no mark is known).
-export function hedgeMarkets(markets: TrendingMarket[], underlying: string, mark?: number): HedgeMarket[] {
+// The markets for this underlying the template can price: binary, live, with a parsed threshold. With a mark:
+// thresholds on the side where the perp loses first (above the mark for a short, below for a long), each group
+// nearest the mark first. Without one: by 24h volume.
+export function hedgeMarkets(markets: TrendingMarket[], underlying: string, mark?: number, side: PerpSide = "short"): HedgeMarket[] {
   const out: HedgeMarket[] = []
   for (const market of markets) {
     if (market.underlying !== underlying || !yesNo(market)) continue
@@ -73,8 +74,10 @@ export function hedgeMarkets(markets: TrendingMarket[], underlying: string, mark
     const condition = parseCondition(market.question)
     if (condition) out.push({ market, condition })
   }
-  const distance = (h: HedgeMarket) => (mark && mark > 0 ? Math.abs(h.condition.threshold - mark) : -h.market.volume24h)
-  return out.sort((a, b) => distance(a) - distance(b))
+  if (!(mark && mark > 0)) return out.sort((a, b) => b.market.volume24h - a.market.volume24h)
+  const losing = (h: HedgeMarket) => (side === "short" ? h.condition.threshold > mark : h.condition.threshold < mark)
+  const key = (h: HedgeMarket) => (losing(h) ? 0 : Infinity) + Math.abs(h.condition.threshold - mark)
+  return out.sort((a, b) => key(a) - key(b) || Math.abs(a.condition.threshold - mark) - Math.abs(b.condition.threshold - mark))
 }
 
 // A short loses on a rise, so it wants the outcome that pays on a rise; a long the one that pays on a fall.
@@ -221,4 +224,15 @@ export function explainHedge(form: HedgeForm, hm: HedgeMarket, payoff: Payoff): 
       : `The prediction leg pays a fixed amount, so far past ${x} the long's loss grows again, down to ${u} at zero.`,
   )
   return lines
+}
+
+// Chart axis ticks: about `count` round steps (1, 2, 2.5 or 5 × 10^k apart) from at or below lo to at or above hi.
+export function niceTicks(lo: number, hi: number, count = 5): number[] {
+  if (!(hi > lo)) return [lo]
+  const raw = (hi - lo) / count
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag
+  const from = Math.floor(lo / step + 1e-9)
+  const to = Math.ceil(hi / step - 1e-9)
+  return Array.from({ length: to - from + 1 }, (_, i) => Number(((from + i) * step).toFixed(10)))
 }

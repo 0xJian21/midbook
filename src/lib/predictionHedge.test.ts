@@ -9,6 +9,7 @@ import {
   hedgeMarkets,
   hedgingOutcome,
   legsOf,
+  niceTicks,
   payoffOf,
   paysOf,
   perpIntent,
@@ -74,6 +75,9 @@ describe("markets and outcomes", () => {
     const list = hedgeMarkets([dip2500, sol, decided, noPrice, multi, above3300], "ETH", 3000)
     expect(list.map((h) => h.market.id)).toEqual(["1", "2"])
     expect(list[1].condition).toEqual({ direction: "below", threshold: 2500 })
+    // A long loses below the mark, so the $2,500 dip comes first even though $3,300 is nearer.
+    const near = market("7", "Will Ethereum reach $3,100 in December?", 0.4)
+    expect(hedgeMarkets([near, dip2500], "ETH", 3000, "long").map((h) => h.market.id)).toEqual(["2", "7"])
     // No mark: by 24h volume.
     expect(hedgeMarkets([above3300, dip2500], "ETH").map((h) => h.market.id)).toEqual(["2", "1"])
   })
@@ -160,5 +164,15 @@ describe("explainHedge", () => {
   it("flags an over-hedge", () => {
     const f = { ...form, stakeUsd: 400 }
     expect(explainHedge(f, hm, payoffOf(f, hm)!)[2]).toBe("At the threshold the YES win is 100% more than the perp's loss: over-hedged, a net bet on the move.")
+  })
+})
+
+describe("niceTicks", () => {
+  it("covers the range in round steps", () => {
+    expect(niceTicks(-20.36, 34.8)).toEqual([-40, -20, 0, 20, 40])
+    expect(niceTicks(-700, 1700)).toEqual([-1000, -500, 0, 500, 1000, 1500, 2000])
+    expect(niceTicks(39.11, 72.64, 6)).toEqual([30, 40, 50, 60, 70, 80])
+    expect(niceTicks(0, 1)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
+    expect(niceTicks(5, 5)).toEqual([5])
   })
 })
