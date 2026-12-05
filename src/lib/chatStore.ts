@@ -7,6 +7,7 @@ import type { ExecuteResult } from "./execute"
 import type { Explanation } from "./explain"
 import type { HedgeGroup } from "./hedge"
 import { shortAddress } from "./format"
+import type { Suggestion } from "./signals/suggest"
 
 export const CHATS_KEY = "midbook.chats.v1"
 export const MAX_SESSIONS = 50
@@ -47,7 +48,19 @@ export type PlanMessage = Base & {
   exec?: ExecuteResult
   auditSeq?: number
 }
-export type AgentMessage = TextMessage | CheckMessage | ExplainMessage | PlanMessage
+// Polymarket trends matched to the read (Track 4): one tool step plus preview-only suggestions.
+export type TrendsMessage = Base & {
+  role: "agent"
+  kind: "trends"
+  source: "demo" | "live"
+  status: "running" | "done" | "error"
+  step?: ToolStep
+  suggestions: Suggestion[]
+  // Why there is no suggestion although markets came back.
+  note?: string
+  error?: string
+}
+export type AgentMessage = TextMessage | CheckMessage | ExplainMessage | PlanMessage | TrendsMessage
 export type ChatMessage = UserMessage | AgentMessage
 
 // The last read, kept so "explain" and "fix it" work after a reload without a new fetch.
@@ -81,6 +94,7 @@ function isMessage(x: unknown): x is ChatMessage {
   if (x.kind === "check") return Array.isArray(x.steps) && isRecord(x.target)
   if (x.kind === "explain") return isText(x.underlying) && isRecord(x.state)
   if (x.kind === "plan") return isRecord(x.draft) && isRecord(x.group)
+  if (x.kind === "trends") return Array.isArray(x.suggestions) && isText(x.status)
   return false
 }
 
@@ -98,13 +112,14 @@ function isSession(x: unknown): x is Session {
 
 // A check or explain that was still running when the page closed cannot finish any more.
 function settle(s: Session): Session {
-  if (!s.messages.some((m) => m.role === "agent" && (m.kind === "check" || m.kind === "explain") && isRunning(m))) return s
+  if (!s.messages.some((m) => m.role === "agent" && (m.kind === "check" || m.kind === "explain" || m.kind === "trends") && isRunning(m))) return s
   return {
     ...s,
     messages: s.messages.map((m) => {
       if (m.role !== "agent") return m
       if (m.kind === "check" && m.status === "running") return { ...m, status: "error", error: "Interrupted by a page reload. Ask again to re-run the checks." }
       if (m.kind === "explain" && m.state.status === "loading") return { ...m, state: { status: "done", explanation: interrupted, unreachable: true } }
+      if (m.kind === "trends" && m.status === "running") return { ...m, status: "error", error: "Interrupted by a page reload. Ask for Polymarket trends again." }
       return m
     }),
   }
@@ -117,7 +132,8 @@ const interrupted: Explanation = {
   source: "template",
 }
 
-const isRunning = (m: CheckMessage | ExplainMessage) => (m.kind === "check" ? m.status === "running" : m.state.status === "loading")
+const isRunning = (m: CheckMessage | ExplainMessage | TrendsMessage) =>
+  m.kind === "explain" ? m.state.status === "loading" : m.status === "running"
 
 export function parseSessions(raw: string | null): Session[] {
   try {

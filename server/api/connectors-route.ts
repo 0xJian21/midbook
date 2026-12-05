@@ -41,9 +41,12 @@ const UPCOMING: Connector[] = [
     id: "polymarket",
     name: "Polymarket",
     summary: "Trending prediction markets turned into hedge suggestions.",
-    status: "coming_soon",
-    capabilities: [{ kind: "read", label: "Read trends", status: "coming_soon" }],
-    note: "Read-only, from the public Gamma API (no key). Suggestions only; Polymarket orders are not wired.",
+    status: "read_only",
+    capabilities: [
+      { kind: "read", label: "Read trends", status: "read_only" },
+      { kind: "execute", label: "Preview only — no execution", status: "read_only" },
+    ],
+    note: "Preview only — no execution. Trending markets from the public Gamma API (no key), turned into hedge suggestions in chat. Polymarket is mainnet-only, so Midbook never places orders there.",
   },
   {
     id: "news",

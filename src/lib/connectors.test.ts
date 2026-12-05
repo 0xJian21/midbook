@@ -32,6 +32,29 @@ describe("runConnectorTest", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({}))))
     expect(await runConnectorTest("hyperliquid", fetch, signal())).toEqual({ ok: false, text: "Hyperliquid returned no ETH mid" })
   })
+  it("Polymarket: names the top market by 24h volume, or fails honestly", async () => {
+    const m = (id: string, question: string, yes: number, volume24h: number) => ({
+      id,
+      question,
+      slug: `m-${id}`,
+      url: `https://polymarket.com/event/m-${id}`,
+      outcomes: [
+        { name: "Yes", price: yes },
+        { name: "No", price: 1 - yes },
+      ],
+      volume24h,
+      endDate: null,
+      underlying: "ETH",
+    })
+    const markets = [m("1", "Will ETH dip to $2,000?", 0.1, 10), m("2", "Will ETH be above $4,000 on Dec 31?", 0.22, 99)]
+    const ok = reply(200, { ok: true, markets, fetchedAt: 1 })
+    expect(await runConnectorTest("polymarket", ok, signal())).toEqual({ ok: true, text: "Top: 'Will ETH be above $4,000 on Dec 31?' 22% YES" })
+    expect(await runConnectorTest("polymarket", reply(502, { ok: false, error: "upstream_failed" }), signal())).toEqual({
+      ok: false,
+      text: "Trends read failed: Polymarket's public API did not answer",
+    })
+    expect((await runConnectorTest("polymarket", reply(200, { ok: true, markets: [], fetchedAt: 1 }), signal())).ok).toBe(false)
+  })
   it("Uniswap: quote ok and RPC failure", async () => {
     const quote = { underlying: "ETH", amountIn: "1", amountOutUsdc: "3400", usdcPerUnit: 3400, source: "Uniswap v3 QuoterV2", chain: "Ethereum", pool: "WETH/USDC 0.05%", quotedAt: "2026-12-05T00:00:00Z" }
     expect(await runConnectorTest("uniswap", reply(200, { ok: true, quote }))).toEqual({ ok: true, text: "1 ETH ≈ $3,400.00 on WETH/USDC 0.05%" })

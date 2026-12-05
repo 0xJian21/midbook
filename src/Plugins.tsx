@@ -200,7 +200,7 @@ function AddConnectorDialog({ upcoming }: { upcoming: Connector[] }) {
             <Plus className="size-5" aria-hidden="true" />
           </span>
           <span className="text-sm font-semibold text-foreground">Add connector</span>
-          <span className="max-w-60 text-xs">Polymarket, news sources and more DEXs. Read-only first.</span>
+          <span className="max-w-60 text-xs">News sources and more DEXs. Read-only first.</span>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

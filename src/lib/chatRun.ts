@@ -3,6 +3,7 @@
 // Every step writes its result into the session store, so the page only renders.
 import { postDraftEvent } from "./audit/postEvent"
 import { analyse, targetLabel } from "./chatAgent"
+import { checkTrends } from "./chatTrends"
 import { BAD_ADDRESS_TEXT, HELP_TEXT, NEED_ADDRESS_TEXT, SECRET_TEXT, TRUST_TEXT, routeMessage } from "./chatRoute"
 import {
   addMessage,
@@ -60,11 +61,13 @@ export async function sendMessage(sessionId: string, text: string, { userInitiat
     case "need_address":
       return void sayText(sessionId, NEED_ADDRESS_TEXT)
     case "check":
-      return runCheck(sessionId, { kind: "address", address: intent.address }, userInitiated)
+      return runCheck(sessionId, { kind: "address", address: intent.address }, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
     case "demo":
-      return runCheck(sessionId, { kind: "demo" }, userInitiated)
+      return runCheck(sessionId, { kind: "demo" }, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
     case "recheck":
-      return runCheck(sessionId, s.target!, userInitiated)
+      return runCheck(sessionId, s.target!, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
+    case "trends":
+      return checkTrends(sessionId, { asked: true })
     case "explain":
       return explainFocus(sessionId)
     case "fix":
