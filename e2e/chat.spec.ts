@@ -185,7 +185,7 @@ test("Adjust restates the intent at a smaller testnet size, still M6-checked", a
   await page.getByTestId("chat-adjust-input").fill("15")
   await page.getByTestId("chat-adjust-submit").click()
   await expect(page.getByTestId("plan-replaced")).toHaveCount(1)
-  await expect(page.getByTestId("result-order")).toHaveText("Sell 0.005 ETH perp · $15.00")
+  await expect(page.getByTestId("result-order")).toHaveText("Sell ETH perp · $15.00")
   await expect.poll(() => posts.filter((p) => p.kind === "drafted").length).toBe(2)
 })
 

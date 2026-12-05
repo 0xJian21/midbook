@@ -1,13 +1,14 @@
 import { X } from "lucide-react"
 import type { PlanMessage } from "@/lib/chatStore"
 import { ruleLine } from "@/lib/draft"
-import { pct, size, unsignedPct } from "@/lib/format"
+import { pct, unsignedPct } from "@/lib/format"
 import { DRIFT_ALERT_PCT, formatUsd, isDriftAlert, isLiqAlert } from "@/lib/hedge"
 
 // The gauge spans 80% to 120% hedged; the target band is 100% ± the drift alert threshold.
 const MIN = 80
 const MAX = 120
-const at = (hedgedPct: number) => `${((Math.min(MAX, Math.max(MIN, hedgedPct)) - MIN) / (MAX - MIN)) * 100}%`
+// Inset 4% at each end so a marker clamped to the edge stays fully inside the track.
+const at = (hedgedPct: number) => `${4 + ((Math.min(MAX, Math.max(MIN, hedgedPct)) - MIN) / (MAX - MIN)) * 92}%`
 // Drift is (spot - short) / spot, so the share of spot the short covers is 100 - drift.
 const hedgedOf = (drift: number) => 100 - drift
 
@@ -86,7 +87,7 @@ export function ResultPanel({ plan, onClose }: { plan: PlanMessage; onClose?: ()
           <div className="flex items-baseline justify-between gap-3 py-3">
             <dt className="text-muted-foreground">Order</dt>
             <dd className="text-right font-medium" data-testid="result-order">
-              {d.side === "sell" ? "Sell" : "Buy"} {size(d.size)} {d.market} perp · {formatUsd(d.notionalUsd)}
+              {d.side === "sell" ? "Sell" : "Buy"} {d.market} perp · {formatUsd(d.notionalUsd)}
             </dd>
           </div>
         </dl>

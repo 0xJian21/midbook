@@ -307,7 +307,7 @@ function Thread({ s }: { s: Session }) {
           ))}
           <div ref={end} />
         </div>
-        <div className="sticky bottom-0 z-20 bg-gradient-to-t from-background via-background/95 to-transparent pt-6">
+        <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
             <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true })} disabled={busy} />
           </div>
