@@ -623,3 +623,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `docs/HANDOVER.md` | Claude Code (Opus), orchestrated by Claude Code (Opus) for Jian | Status rewritten for Dec 5 (main `bea4367`, PRs merged, public demo hosting, what is left, decisions); env names from #46 and #56 and `PW_PORT` added; prompts for closed issues removed; submission audit (#58) findings folded in and linked. |
 | `design/` (brand kit: mascot, logo, icon, tokens, sheets; `design/references/`; `design/README.md`) | human (supplied by Jian) | v2 brand kit and visual references, re-exported into the repo on Dec 5; references are screenshots used only for visual checks. |
 | `docs/HANDOVER_V2.md` | human (supplied by Jian) | v2 handover: positioning and Tracks 1 to 6. |
+| `public/favicon.svg` (v2) | human (supplied by Jian) | Replaced the Vite default with the brand-kit idle mascot (`design/brand-kit/mascot/midbook-mascot-idle.svg`). |
