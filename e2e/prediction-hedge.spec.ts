@@ -173,3 +173,28 @@ test("390: the template fits with no horizontal overflow", async ({ page }) => {
   await expect(page.getByTestId("ph-poly-badge")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
+
+test("market view: BTC first, Long and Short, live odds cards pick the question, one line says when the hedge pays", async ({ page }) => {
+  await mockAll(page)
+  const btc = (id: string, question: string, yes: number) => ({ ...sol(id, question, yes), slug: `btc-${id}`, url: `https://polymarket.com/event/btc-${id}`, underlying: "BTC" })
+  await page.route("**/api/polymarket/trending**", (route) =>
+    route.fulfill({
+      json: { ok: true, fetchedAt: 1, markets: [btc("7", "Will Bitcoin dip to $80,000 by December 31, 2026?", 0.4), btc("8", "Will Bitcoin dip to $70,000 by December 31, 2026?", 0.2)] },
+    }),
+  )
+  await page.goto("/app/prediction")
+  const v = page.getByTestId("pm-view")
+  await expect(v.getByTestId("pm-coin-BTC")).toHaveAttribute("aria-pressed", "true")
+  await expect(v.getByTestId("pm-price")).toContainText("$90,000")
+  await expect(v.getByTestId("pm-odds")).toHaveCount(2)
+  await expect(v.getByTestId("pm-odds").first()).toContainText("Yes 40¢")
+  await expect(v.getByTestId("pm-answer")).toContainText("Short BTC plus NO. The hedge pays if BTC ends above $80,000")
+  await v.getByTestId("pm-odds").nth(1).click()
+  await expect(page.getByTestId("ph-market")).toHaveValue("8")
+  await expect(v.getByTestId("pm-answer")).toContainText("ends above $70,000")
+  await v.getByTestId("pm-long").click()
+  await expect(v.getByTestId("pm-long")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByTestId("ph-perp-leg")).toContainText("chart-only")
+  await v.getByTestId("pm-coin-SOL").click()
+  await expect(page.getByTestId("ph-underlying")).toHaveValue("SOL")
+})
