@@ -21,7 +21,8 @@ import { DEMO_PORTFOLIO } from "./demo"
 import { decideAndEmit, draftHedgeFix, type Draft } from "./draft"
 import { buildExplainInput, templateExplanation } from "./explain"
 import { requestExplanation } from "./explainClient"
-import { DRIFT_ALERT_PCT, type HedgeGroup } from "./hedge"
+import type { HedgeGroup } from "./hedge"
+import { loadPermissions, policyFor } from "./permissions"
 import { fetchPortfolio } from "./hyperliquid"
 import { relevantSources } from "./signals/cite"
 
@@ -101,7 +102,8 @@ async function runCheck(sessionId: string, target: ChatTarget, userInitiated: bo
     }))
     return
   }
-  const a = analyse(portfolio, Date.now())
+  const rules = loadPermissions()
+  const a = analyse(portfolio, Date.now(), undefined, rules)
   patch<CheckMessage>(sessionId, id, (m) => ({ ...m, status: "done", steps: a.steps, headline: a.headline }))
   updateSession(sessionId, (s) => ({ ...s, snapshot: a.snapshot }))
   if (a.headline.groups === 0) {
@@ -110,7 +112,7 @@ async function runCheck(sessionId: string, target: ChatTarget, userInitiated: bo
   }
   await explainFocus(sessionId)
   if (!a.fix) {
-    sayText(sessionId, `Nothing to fix: every hedge group is within ${DRIFT_ALERT_PCT}% drift. Ask me to check again any time.`)
+    sayText(sessionId, `Nothing to fix: every hedge group is within ${rules.driftPct}% drift. Ask me to check again any time.`)
     return
   }
   if (userInitiated) statePlan(sessionId, a.fix)
@@ -152,9 +154,10 @@ export async function explainFocus(sessionId: string) {
 export function stateFix(sessionId: string, notionalUsd?: number): boolean {
   const s = findSession(sessionId)
   const g = s && focusGroup(s)
-  const draft = g ? draftHedgeFix(g, undefined, undefined, Date.now(), notionalUsd) : null
+  const rules = loadPermissions()
+  const draft = g ? draftHedgeFix(g, policyFor(rules), undefined, Date.now(), notionalUsd) : null
   if (!draft) {
-    sayText(sessionId, s?.snapshot ? `Nothing to fix: the hedge is within ${DRIFT_ALERT_PCT}% drift or the size rounds to zero.` : NEED_ADDRESS_TEXT)
+    sayText(sessionId, s?.snapshot ? `Nothing to fix: the hedge is within ${rules.driftPct}% drift or the size rounds to zero.` : NEED_ADDRESS_TEXT)
     return false
   }
   statePlan(sessionId, draft)

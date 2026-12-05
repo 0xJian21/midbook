@@ -739,3 +739,5 @@ Tracked files that had no row by path in this file, found by the submission audi
 | --- | --- | --- |
 | `docs/HANDOVER_V3.md` | Claude (claude.ai), for Jian | The v3 handover from Jian's feedback on v2: decisions (single-use approval wording, wallet login with browser-only storage, "Hedge in prediction market", Permissions in Settings) and Tracks A to E with priority and prompts. Added unchanged. |
 | `design/references/desk-swart/footer.png` | Jian (screenshot) | Footer reference for Track A9, a screenshot of desk-swart.vercel.app. Inspiration only, not copied. |
+| `src/lib/permissions.ts`, `src/lib/permissions.test.ts` | Claude Code (Opus) for Jian | Track B6: the user's hedge rules (caps, allowed coins, drift threshold, approval mode) in localStorage, clamped so they only tighten the server's M6 config; `policyFor` narrows the config the browser drafts against. |
+| `src/lib/chatAgent.ts`, `src/lib/chatRun.ts`, `src/lib/hedge.ts` (permissions) | Claude Code (Opus) for Jian | Track B6: the chat check and fix use the stored drift threshold, caps and coins; `isDriftAlert` takes an optional threshold. |

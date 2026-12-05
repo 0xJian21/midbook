@@ -14,8 +14,8 @@ export function driftPct(spotNotional: number, perpShortNotional: number): numbe
   return ((spotNotional - perpShortNotional) / spotNotional) * 100
 }
 
-export function isDriftAlert(drift: number | null): boolean {
-  return drift !== null && Math.abs(drift) > DRIFT_ALERT_PCT
+export function isDriftAlert(drift: number | null, thresholdPct = DRIFT_ALERT_PCT): boolean {
+  return drift !== null && Math.abs(drift) > thresholdPct
 }
 
 // Signed (liq - mark) / mark, as in SPEC. Positive for a short.
