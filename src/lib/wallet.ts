@@ -1,6 +1,6 @@
 // Wallet sign-in (browser only): an injected wallet (MetaMask, Rabby…) signs a one-off nonce message, the browser
 // checks the signature, and the address becomes the session. Nothing leaves the browser; no key is ever seen.
-import { createWalletClient, custom, verifyMessage, type EIP1193Provider } from "viem"
+import { getAddress, recoverMessageAddress, stringToHex, type EIP1193Provider } from "viem"
 import { reloadSessions } from "./chatStore"
 import { readWalletSession, signInMessage, WALLET_KEY, type WalletSession } from "./walletSession"
 
@@ -38,12 +38,19 @@ function nonce(): string {
 export async function signIn(): Promise<WalletSession> {
   const provider = window.ethereum
   if (!provider) throw new WalletError("No browser wallet found. Install MetaMask or another wallet, or keep using demo mode.")
-  const client = createWalletClient({ transport: custom(provider) })
-  const [address] = await client.requestAddresses()
-  if (!address) throw new WalletError("The wallet shared no account.")
+  // Plain EIP-1193 calls: the browser bundle carries no wallet-client or signer code (the bundle guard test checks).
+  const [first] = (await provider.request({ method: "eth_requestAccounts" })) as string[]
+  if (!first) throw new WalletError("The wallet shared no account.")
+  const address = getAddress(first)
   const message = signInMessage(address, nonce(), new Date().toISOString(), window.location.origin)
-  const signature = await client.signMessage({ account: address, message })
-  if (!(await verifyMessage({ address, message, signature }))) throw new WalletError("The signature did not match that address.")
+  const signature = (await provider.request({ method: "personal_sign", params: [stringToHex(message), address] })) as `0x${string}`
+  let signer: string
+  try {
+    signer = await recoverMessageAddress({ message, signature })
+  } catch {
+    throw new WalletError("The wallet sent an unreadable signature.")
+  }
+  if (signer !== address) throw new WalletError("The signature did not match that address.")
   const session = { address, signedAt: Date.now() }
   set(session)
   return session
