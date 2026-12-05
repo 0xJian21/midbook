@@ -51,7 +51,7 @@
 }
 
 .l-h2 {
-  font-size: clamp(2.15rem, 1.2rem + 3.3vw, 4.25rem);
+  font-size: clamp(2.15rem, 1.2rem + 3vw, 3.9rem);
   font-weight: 600;
   letter-spacing: -0.036em;
   line-height: 1.02;
