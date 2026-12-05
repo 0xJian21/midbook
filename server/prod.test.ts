@@ -9,6 +9,7 @@ import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
 import type { HcsClient } from "../src/lib/audit/client.ts"
 import { resetExecuteGuardForTests } from "./api/execute-route.ts"
+import { resetPolymarketForTests } from "./api/polymarket-route.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
 import { createLedger } from "./execute/ledger.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
@@ -93,6 +94,7 @@ const json = (r: Res) => JSON.parse(r.body)
 beforeEach(() => {
   resetExplainGuardForTests()
   resetExecuteGuardForTests()
+  resetPolymarketForTests()
 })
 afterEach(async () => {
   if (server) {
@@ -677,6 +679,28 @@ describe("/api/mcp and /api/x402/summary", () => {
   })
 })
 
+describe("/api/polymarket/trending", () => {
+  const GAMMA = readFileSync("server/polymarket/fixtures/gamma-markets.json", "utf8")
+
+  it("serves a same-origin GET through the injected fetch, and 403s a cross-origin one before any fetch", async () => {
+    const f = vi.fn<typeof fetch>(async () => new Response(GAMMA))
+    await start({ fetch: f, env: {} })
+    expect((await call("GET", "/api/polymarket/trending", { headers: { origin: "https://evil.example" } })).status).toBe(403)
+    expect(f).not.toHaveBeenCalled()
+    const r = await call("GET", "/api/polymarket/trending?underlyings=ETH", { headers: { "sec-fetch-site": "same-origin" } })
+    expect(r.status).toBe(200)
+    expect(json(r).markets.every((m: { underlying: string }) => m.underlying === "ETH")).toBe(true)
+  })
+
+  it("answers a fixed error offline without a fetch", async () => {
+    const f = vi.fn<typeof fetch>()
+    await start({ fetch: f })
+    const r = await call("GET", "/api/polymarket/trending", { headers: { "sec-fetch-site": "same-origin" } })
+    expect([r.status, json(r)]).toEqual([502, { ok: false, error: "upstream_failed" }])
+    expect(f).not.toHaveBeenCalled()
+  })
+})
+
 describe("one implementation", () => {
   it("the Vite plugins and the production server import the same route modules", () => {
     const read = (f: string) => readFileSync(path.resolve(f), "utf8")
@@ -688,6 +712,8 @@ describe("one implementation", () => {
     expect(read("server/prod-server.ts")).toContain("./api/execute-route.ts")
     expect(read("server/prod-server.ts")).toContain("./mcp/http.ts")
     expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")
+    expect(read("server/polymarket/vite-plugin.ts")).toContain("../api/polymarket-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/polymarket-route.ts")
   })
 })
 
