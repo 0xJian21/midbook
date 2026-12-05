@@ -218,6 +218,15 @@ function Composer({
 
 // ---- A saved chat ----
 
+// The result panel sits beside the chat from lg up and inline above the intent below it: rendered once, never twice.
+const WIDE = "(min-width: 1024px)"
+const subscribeWide = (l: () => void) => {
+  const q = window.matchMedia(WIDE)
+  q.addEventListener("change", l)
+  return () => q.removeEventListener("change", l)
+}
+const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches)
+
 function isBusy(s: Session) {
   return s.messages.some(
     (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading")),
@@ -251,7 +260,8 @@ function Thread({ s }: { s: Session }) {
   const busy = isBusy(s)
   const lastPlan = s.messages.findLast((m): m is PlanMessage => m.role === "agent" && m.kind === "plan")
   const [panelClosed, setPanelClosed] = useState<string | null>(null)
-  const showPanel = lastPlan !== undefined && panelClosed !== lastPlan.id
+  const wide = useWide()
+  const showPanel = wide && lastPlan !== undefined && panelClosed !== lastPlan.id
   const end = useRef<HTMLDivElement>(null)
   const count = s.messages.length
   useEffect(() => {
@@ -288,7 +298,7 @@ function Thread({ s }: { s: Session }) {
                   <AgentHeader state={mascotFor(b.agent, busy && i === list.length - 1)} />
                   {b.agent.map((m) =>
                     m.role === "agent" ? (
-                      <AgentMessageView key={m.id} m={m} s={s} latestPlanId={lastPlan?.id} />
+                      <AgentMessageView key={m.id} m={m} s={s} latestPlanId={lastPlan?.id} inlinePanel={!wide} />
                     ) : null,
                   )}
                 </div>
@@ -307,7 +317,7 @@ function Thread({ s }: { s: Session }) {
         </div>
       </div>
       {showPanel && (
-        <aside className="relative hidden w-[380px] shrink-0 py-5 pr-6 lg:block" aria-label="Result">
+        <aside className="relative w-[380px] shrink-0 py-5 pr-6" aria-label="Result">
           <div className="sticky top-5">
             <ResultPanel plan={lastPlan} onClose={() => setPanelClosed(lastPlan.id)} />
           </div>
@@ -344,11 +354,21 @@ function AgentHeader({ state }: { state: MascotState }) {
   )
 }
 
-function AgentMessageView({ m, s, latestPlanId }: { m: Exclude<ChatMessage, { role: "user" }>; s: Session; latestPlanId?: string }) {
+function AgentMessageView({
+  m,
+  s,
+  latestPlanId,
+  inlinePanel,
+}: {
+  m: Exclude<ChatMessage, { role: "user" }>
+  s: Session
+  latestPlanId?: string
+  inlinePanel: boolean
+}) {
   if (m.kind === "text") return <TextView m={m} s={s} />
   if (m.kind === "check") return <CheckView m={m} />
   if (m.kind === "explain") return <ExplainView m={m} />
-  return <PlanView m={m} s={s} latest={m.id === latestPlanId} />
+  return <PlanView m={m} s={s} latest={m.id === latestPlanId} inlinePanel={inlinePanel} />
 }
 
 function TextView({ m, s }: { m: TextMessage; s: Session }) {
@@ -528,7 +548,7 @@ function ExplainDone({ m, state }: { m: ExplainMessage; state: Extract<ExplainMe
 
 // ---- The intent ----
 
-function PlanView({ m, s, latest }: { m: PlanMessage; s: Session; latest: boolean }) {
+function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; latest: boolean; inlinePanel: boolean }) {
   useSyncExternalStore(subscribePosted, getPosted)
   const d = m.draft
   const u = d.underlying
@@ -542,11 +562,7 @@ function PlanView({ m, s, latest }: { m: PlanMessage; s: Session; latest: boolea
   }
   return (
     <div className="space-y-4">
-      {latest && (
-        <div className="lg:hidden">
-          <ResultPanel plan={m} />
-        </div>
-      )}
+      {latest && inlinePanel && <ResultPanel plan={m} />}
       <DraftCard
         draft={d}
         source={m.source}
