@@ -436,7 +436,7 @@ function PerpLegCard({
         <p className="text-sm text-muted-foreground">
           {form.side === "long"
             ? LONG_NOT_EXECUTABLE
-            : "States a sell that opens the short, checked against the M6 caps. You approve it with a single-use key, then execute one IOC order on testnet."}
+            : "States a sell that opens the short, checked against the M6 caps. You approve it with a single-use approval, then execute one IOC order on testnet."}
         </p>
         <Button className="h-9 rounded-full px-5" disabled={!draftable} onClick={onState} data-testid="ph-state-perp">
           State the perp intent
