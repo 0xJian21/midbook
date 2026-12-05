@@ -26,7 +26,7 @@ export type ExplainBlock =
 
 type Base = { id: string; at: number }
 export type UserMessage = Base & { role: "user"; text: string }
-export type TextMessage = Base & { role: "agent"; kind: "text"; text: string; tone?: "info" | "alert"; action?: "fix" }
+export type TextMessage = Base & { role: "agent"; kind: "text"; text: string; tone?: "info" | "alert"; action?: "fix" | "prediction" }
 export type CheckMessage = Base & {
   role: "agent"
   kind: "check"
