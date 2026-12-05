@@ -169,7 +169,7 @@ function FeedTab({ session, onAttach }: { session: Session; onAttach: (s: Attach
                         {item.sourceName}
                         {date && ` · ${date}`}
                       </span>
-                      {item.summary && <span className="mt-1 line-clamp-2 block text-xs text-muted-foreground break-words">{item.summary}</span>}
+                      {item.summary && <span className="mt-1 line-clamp-2 text-xs text-muted-foreground break-words">{item.summary}</span>}
                     </span>
                     <span
                       className={`mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
