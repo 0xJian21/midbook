@@ -1,5 +1,5 @@
-// "How to connect" for each connector in the Plugins modal: the steps and a sample config. Env names only,
-// never a value. Every name here is read server-side; none is a VITE_ name.
+// "How to connect" for each connector in the Plugins modal: the steps and a sample config. Never a value. Signer,
+// operator and bot settings are not even named here (the src/ guards forbid it): the sample points to .env.example.
 export type Setup = { steps: string[]; config: string; lang: "env" | "json" | "text" }
 
 export const SETUP: Record<string, Setup> = {
@@ -9,7 +9,7 @@ export const SETUP: Record<string, Setup> = {
       "Paste a Hyperliquid address in chat, or add it to a Portfolio cluster.",
       "Testnet execute only: the operator sets an already-approved testnet API wallet in the server's env.",
     ],
-    config: "# Read: no config\n# Testnet execute (operator only, never in the browser)\nHL_TESTNET_AGENT_KEY=<testnet API wallet, server env only>",
+    config: "# Read: no config\n# Testnet execute: the operator's testnet API wallet,\n# set in the server env only (see .env.example)",
     lang: "env",
   },
   uniswap: {
@@ -28,8 +28,8 @@ export const SETUP: Record<string, Setup> = {
       "Posting needs a testnet operator account; create the topic once.",
       "Run pnpm hcs:create-topic, then set the topic id.",
     ],
-    config: "HEDERA_ACCOUNT_ID=0.0.<testnet account>\nHEDERA_PRIVATE_KEY=<server env only>\nHEDERA_TOPIC_ID=0.0.<topic>",
-    lang: "env",
+    config: "# Testnet operator account: server env only (see .env.example)\npnpm hcs:create-topic\npnpm hcs:post --address 0x… --underlying HYPE --spot 1000 --perp 980",
+    lang: "text",
   },
   mcp: {
     steps: ["Run the stdio server with pnpm mcp, or call POST /api/mcp.", "Add it to your MCP client's config. Read-only tools only."],
@@ -43,12 +43,12 @@ export const SETUP: Record<string, Setup> = {
   },
   telegram: {
     steps: ["Create a bot with @BotFather.", "Set the token and your numeric chat id, then run pnpm bot.", "Alerts arrive with Approve and Reject buttons."],
-    config: "TELEGRAM_BOT_TOKEN=<from @BotFather>\nTELEGRAM_OWNER_CHAT_ID=<your numeric id>\nTELEGRAM_WATCH_ADDRESSES=0x…",
+    config: "# Bot token and owner chat id: server env only (see .env.example)\npnpm bot",
     lang: "env",
   },
   openrouter: {
     steps: ["Without a key, Explain gives the rule-based text and says so.", "Set a key to get the LLM explanation."],
-    config: "OPENROUTER_API_KEY=<server env only>\nMIDBOOK_LLM_MODEL=anthropic/claude-haiku-5.5",
+    config: "# LLM key: server env only (see .env.example)\nMIDBOOK_LLM_MODEL=anthropic/claude-haiku-5.5",
     lang: "env",
   },
   polymarket: {
