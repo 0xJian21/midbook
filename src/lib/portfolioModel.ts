@@ -197,16 +197,19 @@ export function analysePortfolio(items: Item[], list: { address: string; portfol
   return { findings, drifted }
 }
 
-// "Auto-link": pairs each spot holding with a short perp on the same coin in the same wallet (the offsetting
-// exposure). Holdings and perps left without a partner are the unhedged exposure.
+// "Auto-link": pairs each spot holding with a short perp on the same coin in the same wallet when the two are within
+// 2x of each other (a $2 dust balance is not a hedge for a $60k short). Holdings and perps left without a partner
+// are the unhedged exposure; stablecoins never are.
 export function autoPairs(items: Item[]): { pairs: { spotId: string; perpId: string }[]; unpaired: Item[] } {
   const pairs: { spotId: string; perpId: string }[] = []
   const used = new Set<string>()
   for (const spot of items.filter((i) => i.platform === "spot")) {
     const perp = items.find((i) => i.platform === "perps" && i.side === "short" && i.coin === spot.coin && i.address === spot.address && !used.has(i.id))
-    if (!perp) continue
+    const a = spot.valueUsd ?? 0
+    const b = perp?.valueUsd ?? 0
+    if (!perp || !(Math.min(a, b) >= Math.max(a, b) / 2)) continue
     used.add(spot.id).add(perp.id)
     pairs.push({ spotId: spot.id, perpId: perp.id })
   }
-  return { pairs, unpaired: items.filter((i) => !used.has(i.id) && (i.valueUsd ?? 0) > 0) }
+  return { pairs, unpaired: items.filter((i) => !used.has(i.id) && (i.valueUsd ?? 0) > 0 && !STABLECOINS.has(i.coin)) }
 }

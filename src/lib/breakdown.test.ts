@@ -54,9 +54,13 @@ describe("autoPairs", () => {
       item({ id: "s-sol", coin: "SOL" }),
       item({ id: "p-btc", coin: "BTC", platform: "perps", side: "long" }),
       item({ id: "p-eth-other", coin: "ETH", platform: "perps", side: "short", address: "0xb" }),
+      item({ id: "s-hype", coin: "HYPE", valueUsd: 2 }),
+      item({ id: "p-hype", coin: "HYPE", platform: "perps", side: "short", valueUsd: 60000 }),
+      item({ id: "s-usdc", coin: "USDC", valueUsd: 5000 }),
     ]
     const r = autoPairs(xs)
     expect(r.pairs).toEqual([{ spotId: "s-eth", perpId: "p-eth" }])
-    expect(r.unpaired.map((i) => i.id)).toEqual(["s-sol", "p-btc", "p-eth-other"])
+    // Dust HYPE spot is no hedge for the short; USDC is never "unhedged".
+    expect(r.unpaired.map((i) => i.id)).toEqual(["s-sol", "p-btc", "p-eth-other", "s-hype", "p-hype"])
   })
 })
