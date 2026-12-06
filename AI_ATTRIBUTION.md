@@ -823,3 +823,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/lib/hedgeImpact.ts`, `src/lib/hedgeImpact.test.ts` | Claude Code (Opus) for Jian | v6 intent in dollars: hold, loss on a 10% drop, what the short pays, net |
 | `src/AppSkeleton.tsx`, `src/loadConsole.ts` | Claude Code (Opus) for Jian | v6: the console shell while /app loads, and the console bundle shared so the landing can prefetch it |
 | `docs/screenshots/v6/*.png` | Claude Code (Opus) for Jian | v6 demo screenshots at 1440 and 390 (Playwright; the chat hedge from a local prod build with live testnet keys) |
+| `docs/DEMO_SCRIPT.md` | Claude Code (Opus) for Jian | v6 demo script: three beats, what to say and what to click, read by Jian in his own voice |
