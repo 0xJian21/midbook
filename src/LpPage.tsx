@@ -17,8 +17,10 @@ import { initialList } from "@/lib/watchlist"
 const pct = (x: number, d = 2) => `${x >= 0 ? "" : "−"}${Math.abs(x).toFixed(d)}%`
 const num = (x: number, d = 4) => x.toLocaleString("en-US", { maximumFractionDigits: d })
 
+// undefined while reading, null when the read failed; retry() reads again.
 function useMarket(coin: string) {
   const [m, setM] = useState<{ coin: string; market: Market | null } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const ctl = new AbortController()
     fetchMarket(coin, ctl.signal).then(
@@ -26,8 +28,12 @@ function useMarket(coin: string) {
       () => !ctl.signal.aborted && setM({ coin, market: null }),
     )
     return () => ctl.abort()
-  }, [coin])
-  return m?.coin === coin ? m.market : undefined
+  }, [coin, attempt])
+  const retry = () => {
+    setM(null)
+    setAttempt((a) => a + 1)
+  }
+  return [m?.coin === coin ? m.market : undefined, retry] as const
 }
 
 // One read per wallet for the visit: the auto-pick and the position list share it.
@@ -288,7 +294,7 @@ function Stat({ label, value, testId }: { label: string; value: ReactNode; testI
 
 function LpHedge({ p, o }: { p: LpPosition; o: Oriented }) {
   const coin = perpFor(o.volatile)
-  const market = useMarket(coin)
+  const [market] = useMarket(coin)
   const [entry, setEntry] = useState(() => Math.round(rangeMid(o)))
   const [hedgePct, setHedgePct] = useState(100)
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -413,7 +419,7 @@ export function warmAaveRates() {
 }
 
 function MarginLoop() {
-  const market = useMarket("ETH")
+  const [market, retryMarket] = useMarket("ETH")
   // The last rates read show at once (marked by the fresh read replacing them), so the card is never empty.
   const [rates, setRates] = useState<AaveRates | null | undefined>(cachedRates)
   const [equity, setEquity] = useState(10_000)
@@ -454,8 +460,16 @@ function MarginLoop() {
           Could not read Aave rates just now.
         </p>
       )}
+      {market === null && (
+        <p role="alert" className="text-sm text-status-breached" data-testid="loop-market-error">
+          Could not read the Hyperliquid ETH price just now.{" "}
+          <button type="button" className="underline" onClick={retryMarket}>
+            Retry
+          </button>
+        </p>
+      )}
       {!r || !form ? (
-        rates !== null && <div className="h-40 animate-pulse rounded-2xl bg-raised/40" aria-busy="true" aria-label="Reading Aave and Hyperliquid" />
+        rates !== null && market !== null && <div className="h-40 animate-pulse rounded-2xl bg-raised/40" aria-busy="true" aria-label="Reading Aave and Hyperliquid" />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="min-w-0 space-y-4 rounded-2xl border border-raised bg-panel/40 p-4">
