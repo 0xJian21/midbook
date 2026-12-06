@@ -46,5 +46,5 @@ off by the agent's ENS name, midbook.eth. It never holds keys and can never with
 - Demo video: (upload link)
 
 ## AI attribution
-Built by Jian Wei (solo) with Claude Code. Every AI-written file is listed in AI_ATTRIBUTION.md with its author and
+Built by the Midbook team with Claude Code. Every AI-written file is listed in AI_ATTRIBUTION.md with its author and
 notes; the prompts are in PROMPT.md and docs/prompts/; the spec and plan are docs/SPEC.md and docs/PLAN.md.

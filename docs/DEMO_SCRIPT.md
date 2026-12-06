@@ -31,7 +31,7 @@ Testnet only; caps $500 per order, $2,000 per day.
 | Time | Say | Click |
 |---|---|---|
 | 0:40 | "Signed out, Midbook opens on a real public Hyperliquid trader, read-only: spot HYPE and Bitcoin, hedged with perp shorts." | Private window: **Portfolio**. Point at the Demo wallet banner. |
-| 0:50 | "About $330k, and Net PnL from funding minus fees, live. Positions, the link map, every audit event. Your own wallet is one click, no keys." | Tabs **Positions**, **Link map**, back to **Overview**; point at **Link your wallet**. |
+| 0:50 | "About $360k, and Net PnL from funding minus fees, live. Positions, the link map, every audit event. Your own wallet is one click, no keys." | Tabs **Positions**, **Link map**, back to **Overview**; point at **Link your wallet**. |
 | 1:05 | "Now the agent, signed in. I'll load the sample book, which has a SOL hedge that drifted." | Signed-in window: **New chat**; type `show me the sample portfolio`, Enter. |
 | 1:15 | "It read the positions, grouped each spot with its short, checked funding, liquidation distance and my caps, and stated a fix." | Expand **What I checked** briefly; scroll to **Intent: SOL**. |
 | 1:30 | "In dollars: I hold 103 SOL. If SOL drops 10% I lose about a thousand dollars; after this order the short pays it back. Net zero. It's $300, inside my $500 cap." | Point at the four dollar lines, then **Allowed by: within caps**. |
