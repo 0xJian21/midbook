@@ -16,6 +16,7 @@ test("filled portfolio", async ({ page }) => {
   await expect(page.getByText("$12,345.67")).toBeVisible()
   await expect(page.getByText("$1,500.00")).toBeVisible()
   await expect(page.getByText("$8,000.50")).toBeVisible()
+  await page.getByTestId("tab-positions").click()
 
   // The old Perp positions / Spot balances tables are now the expandable Positions rows.
   const hype = page.getByTestId("position-HYPE")
@@ -58,13 +59,13 @@ test("empty portfolio", async ({ page }) => {
     spotClearinghouseState: emptySpot,
     metaAndAssetCtxs: meta,
   })
-  await page.goto(`/app/portfolio?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
   await expect(page.getByText("No perp positions or spot balances")).toBeVisible()
 })
 
 test("API error", async ({ page }) => {
   await mockInfo(page, "fail")
-  await page.goto(`/app/portfolio?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
   await expect(page.getByRole("alert")).toContainText("HTTP 500")
 })
 
@@ -74,7 +75,7 @@ test("invalid address makes no request", async ({ page }) => {
     spotClearinghouseState: spot,
     metaAndAssetCtxs: meta,
   })
-  await page.goto("/app/portfolio")
+  await page.goto("/app/portfolio?tab=positions")
   await page.getByLabel("Wallet address").fill("0x123")
   await page.getByRole("button", { name: "Add" }).click()
   await expect(page.getByRole("alert")).toContainText("Invalid address")

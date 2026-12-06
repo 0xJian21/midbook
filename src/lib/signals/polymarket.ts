@@ -36,7 +36,8 @@ export function parseMarket(x: unknown): TrendingMarket | null {
   if (!Array.isArray(x.outcomes) || x.outcomes.length < 2) return null
   const outcomes = x.outcomes.map(parseOutcome)
   if (outcomes.some((o) => o === null)) return null
-  return { id, question, slug, url, outcomes: outcomes as MarketOutcome[], volume24h, endDate, underlying }
+  const image = typeof x.image === "string" && /^https:\/\/[^\s"'<>]{1,600}$/.test(x.image) ? x.image : null
+  return { id, question, slug, url, outcomes: outcomes as MarketOutcome[], volume24h, endDate, underlying, ...(image ? { image } : {}) }
 }
 
 export type Trending = { markets: TrendingMarket[]; fetchedAt: number }

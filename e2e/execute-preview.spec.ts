@@ -14,7 +14,7 @@ for (const s of SIZES) {
       urls.push(route.request().url())
       return route.fulfill({ status: 200, json: { ok: true, mid: 64.93, size: 2.31 } })
     })
-    await page.goto("/app/portfolio?demo=1")
+    await page.goto("/app/portfolio?demo=1&tab=positions")
     await page.getByTestId("draft-btn-SOL").click()
     await expect(page.getByTestId("draft-price-SOL")).toHaveText(
       "Size at the live testnet price, $64.93 per SOL, the price an order would use.",
@@ -28,7 +28,7 @@ for (const s of SIZES) {
 
 test("intent card falls back to the labelled demo price when the live price is unavailable", async ({ page }) => {
   await page.route("**/api/execute-preview**", (route) => route.fulfill({ status: 503, json: { ok: false, error: "market_unavailable" } }))
-  await page.goto("/app/portfolio?demo=1")
+  await page.goto("/app/portfolio?demo=1&tab=positions")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-price-SOL")).toContainText("Size at the demo price,")
   await expect(page.getByTestId("draft-price-SOL")).toContainText("The live testnet price is unavailable.")

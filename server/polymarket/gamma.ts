@@ -38,6 +38,8 @@ function outcomesOf(m: Record<string, unknown>): MarketOutcome[] | null {
   return names.map((name, i) => ({ name, price: prices[i] }))
 }
 
+const httpsImage = (v: unknown) => (typeof v === "string" && v.length <= 600 && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : null)
+
 // One Gamma market, rebuilt from known fields only. null when anything needed is missing, malformed
 // or not about a supported underlying.
 export function normalizeMarket(m: unknown): TrendingMarket | null {
@@ -58,6 +60,7 @@ export function normalizeMarket(m: unknown): TrendingMarket | null {
     question,
     slug,
     url: `https://polymarket.com/event/${eventSlug}`,
+    image: httpsImage(m.image) ?? httpsImage(m.icon),
     outcomes,
     volume24h: Number.isFinite(volume) && volume > 0 ? volume : 0,
     endDate: Number.isFinite(end) ? new Date(end).toISOString() : null,

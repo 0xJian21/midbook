@@ -52,7 +52,21 @@ function atomLink(block: string): string | null {
   return null
 }
 
-export type RawFeedItem = { title: string; link: string; publishedAt: string | null; summary: string }
+export type RawFeedItem = { title: string; link: string; publishedAt: string | null; summary: string; image: string | null }
+
+// The item's picture: media:content, media:thumbnail, an image enclosure, or the first <img> in the body. https only.
+function itemImage(block: string): string | null {
+  const candidates = [
+    ...block.matchAll(/<(?:media:content|media:thumbnail)\b[^>]*\burl\s*=\s*["']([^"']+)["'][^>]*>/gi),
+    ...block.matchAll(/<enclosure\b(?=[^>]*\btype\s*=\s*["']image\/)[^>]*\burl\s*=\s*["']([^"']+)["'][^>]*>/gi),
+    ...unwrapCdata(block).matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi),
+  ]
+  for (const m of candidates) {
+    const url = decodeEntities(m[1]).trim()
+    if (/^https:\/\/[^\s"'<>]+$/.test(url) && url.length <= 1000) return url
+  }
+  return null
+}
 
 export const MAX_TITLE = 200
 export const MAX_SUMMARY = 300
@@ -74,7 +88,7 @@ export function parseFeed(xml: string): RawFeedItem[] {
     if (!title || !link) continue
     const date = tag(b, "pubDate") ?? tag(b, "published") ?? tag(b, "updated") ?? tag(b, "dc:date")
     const summary = toText(tag(b, "description") ?? tag(b, "summary") ?? tag(b, "content:encoded") ?? tag(b, "content") ?? "", MAX_SUMMARY)
-    items.push({ title, link, publishedAt: isoDate(date), summary })
+    items.push({ title, link, publishedAt: isoDate(date), summary, image: itemImage(b) })
   }
   return items
 }

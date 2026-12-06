@@ -21,12 +21,14 @@ Then open:
 
 | URL | What you see |
 | --- | --- |
-| `http://localhost:5173/` | The landing, which is also the presentation. PageDown, Space and the arrow keys step through the sections; each has a hash (`#connect`, `#ask`, `#approve`, `#signals`, `#hedge`, `#trust`). |
-| `http://localhost:5173/app` | The chat. Paste any public Hyperliquid address (`0x…`) and the agent reads it, shows what it checked as tool cards, explains the drift and offers the fix as an intent. The sidebar keeps a chat history (rename, delete). |
+| `http://localhost:5173/` | The landing, which is also the presentation: hero with an integrations strip, then `#connect`, `#ask`, `#approve`, `#news`, `#signals`, `#hedge`, `#trust`. PageDown, Space and the arrow keys step through them; on large screens it snaps section by section. |
+| `http://localhost:5173/app` | The chat. Paste any public Hyperliquid address (`0x…`) and the agent reads it, shows what it checked as tool cards, explains the drift and offers the fix as an intent. The sidebar keeps a chat history and collapses to icons. The **News · Polymarket** button (top right) opens a panel of live stories and markets: drag one into the chat, or press +. |
 | `http://localhost:5173/app?demo=1` | The same chat on an invented demo portfolio, labelled "Demo data". Needs no keys and no env. |
-| `/app/plugins` | Every connector with its real status on this server, and a **Test** button that makes a live call. |
-| `/app/strategies` | The basis hedge, and the perp + prediction-market hedge template (payoff chart; the perp leg runs on testnet, the Polymarket leg is a preview). |
-| `/app/portfolio` | The full portfolio view: watchlist, snapshot, hedge-group table, audit log. |
+| **Connect wallet** (sidebar) | Sign-in by signing a nonce with an injected wallet (no gas, no database). Chats, the wallet cluster and hedge links are then kept in this browser per wallet. With no wallet you are in demo mode. |
+| `/app/portfolio` | Portfolio v2: total value with platform-type and venue filters, positions grouped by platform; a named wallet cluster (addresses or ENS names, ticked to count); the **Link map** (drag a spot bubble onto a perp or a Polymarket market to link a hedge pair, with net exposure and drift); **Analyse portfolio** (concentration, unhedged exposure, drift, funding, and suggested intents to accept, reject or adjust). The table view, snapshot and audit log are below. |
+| `/app/prediction` | **Hedge in prediction market**: a BTC-first market view with Long / Short, live Polymarket odds cards, and one line on when the hedge pays; then the payoff chart. The perp leg runs on testnet through the same approval; the Polymarket leg is a preview. |
+| `/app/plugins`, `/app/strategies` | Modals over the chat: every connector with its real status and a **Test** button that makes a live call; the strategies with a step diagram. |
+| `/app/settings` | Permissions: per-order and per-day caps, allowed coins, the drift threshold and the approval mode. They can only tighten the server's own caps. |
 
 In the chat, try: "explain", "fix it", "What's trending on Polymarket?", "hedge with a prediction market", "How do approvals work?". The paperclip in the composer attaches a news story that the agent then cites.
 
@@ -40,16 +42,16 @@ In the chat, try: "explain", "fix it", "What's trending on Polymarket?", "hedge 
 | --- | --- | --- |
 | Positions, hedge groups, drift, funding, liquidation distance, snapshot, watchlist | Chat tool cards, Portfolio, Telegram `/status` | **Real**: the public Hyperliquid info API, no keys. `/app?demo=1` swaps in invented figures, labelled "Demo data". |
 | Explain (what's off, why it matters, safe to ignore) | Chat, Portfolio, Telegram `/explain` | **Real**. Rule-based by default. Uses an LLM through OpenRouter if `OPENROUTER_API_KEY` is set, and accepts its reply only if it cites the group's own numbers. |
-| Intents, M6 caps and allowlist, approve and reject | Chat intent card, Strategies, Telegram buttons | **Real**. Approving records a decision only. An intent over a cap gets no Approve button. |
-| Execute | Chat, Strategies (perp leg) | **Hyperliquid testnet only.** One IOC order after Approve and a second Confirm, signed by the labelled demo signer (option B). It ran live on Dec 4 (testnet order 66472463345, audit seq 15 to 17). Mainnet is blocked in code. |
+| Intents, M6 caps and allowlist, approve and reject | Chat intent card, prediction page, Telegram buttons | **Real**. Approving records a decision only. An intent over a cap gets no Approve button. |
+| Execute | Chat, prediction page (perp leg) | **Hyperliquid testnet only.** One IOC order after Approve and a second Confirm, signed by the labelled demo signer (option B). It ran live on Dec 4 (testnet order 66472463345, audit seq 15 to 17). Mainnet is blocked in code. |
 | Audit log | Chat ("View on HashScan"), Portfolio, HashScan | **Hedera testnet.** Topic [0.0.11719294](https://hashscan.io/testnet/topic/0.0.11719294). |
 | News sources | Chat paperclip, source chips, intent "why" | **Real and read-only**: public RSS from CoinDesk, The Block, Decrypt and Cointelegraph, no key. Story text is treated as data and only quoted. |
-| Polymarket trends and suggestions | Chat "Signals" card, Strategies template | **Preview.** Live markets from the public Gamma API (no key), turned into suggestions marked "Preview · not executable". Polymarket is mainnet-only, so Midbook never places an order there. |
+| Polymarket trends and suggestions | Chat "Signals" card, the News · Polymarket panel, the prediction page and Link map | **Preview.** Live markets from the public Gamma API (no key), turned into suggestions marked "Preview · not executable". Polymarket is mainnet-only, so Midbook never places an order there. |
 | Uniswap price check, ENS names | Intent card, Portfolio, Telegram `/status` | **Real and read-only**, on Ethereum mainnet `eth_call`s. Nothing is signed or swapped. |
 | MCP, x402 | `pnpm mcp`, `POST /api/mcp`, `GET /api/x402/summary` | **Real and read-only.** The x402 gate always answers 402, and no payment is ever settled. |
 | Landing figures | `/` | **Illustrations** of the UI, not live data. |
 
-**Not built:** option C (a per-move key approved by your own wallet), a wallet signing prompt, any Polymarket order, x402 settlement, mainnet trading, a close-position action in the console (closing is the CLI `pnpm hl:close`), stating an intent from Telegram, and adding a connector from the UI (the "Add connector" card lists what is planned). See [docs/OPTION_C.md](docs/OPTION_C.md).
+**Not built:** option C (a per-move key approved by your own wallet), a wallet signature per trade (the wallet only signs in), any Polymarket order, x402 settlement, mainnet trading, a close-position action in the console (closing is the CLI `pnpm hl:close`), stating an intent from Telegram, and adding a connector from the UI (the "Add connector" card lists what is planned). See [docs/OPTION_C.md](docs/OPTION_C.md).
 
 ## Sponsor integrations
 
