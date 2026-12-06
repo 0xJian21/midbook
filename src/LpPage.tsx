@@ -9,7 +9,7 @@ import { fetchMarket } from "@/lib/hyperliquid"
 import { fetchLpPositions, ilVsHodl, orient, perpFor, rangeMid, type LpPosition, type Oriented } from "@/lib/lp"
 import { fetchAaveRates, loop, type AaveRates } from "@/lib/marginLoop"
 import { perpIntent, type HedgeForm } from "@/lib/predictionHedge"
-import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
+import { initialList } from "@/lib/watchlist"
 
 // /app/lp (v4 Track 5): hedge a Uniswap v3 LP and a spot-margin loop with a Hyperliquid short. Everything shown is
 // read live (Uniswap and Aave on Ethereum, Hyperliquid). Only the perp leg can become an intent; the LP and the
@@ -63,7 +63,7 @@ function useAutoPick(named: { address: string }[], skip: boolean): string | null
 
 export function LpPage() {
   const [params, setParams] = useSearchParams()
-  const wallets = useMemo(() => parseWatchlist(localStorage.getItem(watchlistKey())), [])
+  const wallets = useMemo(initialList, [])
   const param = params.get("address")
   const named = wallets.map((w, i) => ({ address: w.address, name: w.label ?? `Wallet ${i + 1}` }))
   if (param && !named.some((w) => w.address.toLowerCase() === param.toLowerCase())) named.push({ address: param, name: `Wallet ${named.length + 1}` })
@@ -162,12 +162,15 @@ function Positions({ address }: { address: string }) {
   )
 }
 
-// The LP hedge in one picture and four lines, at a 10% drop of the volatile coin, from this position's own numbers.
+// The LP hedge in one picture and four lines, at a small drop of the volatile coin, from this position's own numbers.
 function LpExplainer({ o }: { o: Oriented }) {
   const coin = perpFor(o.volatile)
-  const at = o.amountsAt(o.price * 0.9)
-  const lpLoss = o.valueUsd - (at.volatileAmount * o.price * 0.9 + at.stableAmount)
-  const shortPays = o.delta * o.price * 0.1
+  // A drop that keeps the position in range (at most 2%; a tight range gains coin fast, so bigger moves need the short resized): out of range the LP is all coin and needs a new hedge.
+  const drop = o.inRange ? Math.max(1, Math.min(2, Math.floor(((o.price - o.lower) / o.price) * 100))) : 2
+  const lowered = o.price * (1 - drop / 100)
+  const at = o.amountsAt(lowered)
+  const lpLoss = o.valueUsd - (at.volatileAmount * lowered + at.stableAmount)
+  const shortPays = o.delta * (o.price - lowered)
   const net = shortPays - lpLoss
   const signed = (n: number) => `${n < 0 ? "−" : "+"}${formatUsd(Math.abs(n))}`
   return (
@@ -177,7 +180,7 @@ function LpExplainer({ o }: { o: Oriented }) {
           Your Uniswap LP holds <b className="font-figure">{num(o.volatileAmount, 3)} {coin}</b> ({formatUsd(o.volatileAmount * o.price)}), so you are long {coin}.
         </li>
         <li>
-          If {coin} drops 10%, the LP loses <b className="font-figure text-status-breached">{formatUsd(lpLoss)}</b>, more than just holding would: that gap is impermanent loss.
+          If {coin} drops {drop}%, the LP loses <b className="font-figure text-status-breached">{formatUsd(lpLoss)}</b>, more than just holding would: that gap is impermanent loss.
         </li>
         <li>
           Midbook shorts <b className="font-figure">{num(o.delta, 3)} {coin}</b> perp on Hyperliquid. On that drop the short pays{" "}

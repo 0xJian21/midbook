@@ -57,15 +57,22 @@ export function parseWatchlist(raw: string | null): WatchEntry[] {
   return list
 }
 
-// A public Hyperliquid basis trader (spot HYPE and UBTC long, perps short), read-only. Someone who is not signed
-// in and has no list yet sees it first, so Portfolio opens on real data. Removing it leaves the list empty.
+// A public Hyperliquid basis trader (spot HYPE and UBTC long, perps short), read-only, and a public Uniswap v3
+// USDC/WETH LP for the LP page (not counted in Portfolio totals). Someone who is not signed in and has no list yet
+// sees them first, so every page opens on real data. Removing them leaves the list empty.
 export const DEMO_WALLET = "0x6e25e5d971bda9799f7a5242f4720b5b3f939200"
+export const DEMO_LP_WALLET = "0x325444763a6c569c53e20a39c7426d2890710cab"
 export const DEMO_LABEL = "Demo wallet"
 
 export function initialList(): WatchEntry[] {
   const raw = localStorage.getItem(watchlistKey())
-  if (raw === null && !readWalletSession()) return [{ address: DEMO_WALLET, included: true, label: DEMO_LABEL }]
+  if (raw === null && !readWalletSession())
+    return [
+      { address: DEMO_WALLET, included: true, label: DEMO_LABEL },
+      { address: DEMO_LP_WALLET, included: false, label: "Demo LP wallet" },
+    ]
   return parseWatchlist(raw)
 }
 
-export const isDemoList = (list: WatchEntry[]) => list.length === 1 && list[0].address.toLowerCase() === DEMO_WALLET
+const DEMOS = new Set([DEMO_WALLET, DEMO_LP_WALLET])
+export const isDemoList = (list: WatchEntry[]) => list.length > 0 && list.some((e) => e.address.toLowerCase() === DEMO_WALLET) && list.every((e) => DEMOS.has(e.address.toLowerCase()))
