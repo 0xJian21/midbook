@@ -203,3 +203,12 @@
   .leg-in, .draw, .band, .band-label { transition: none; }
   .band.is-lit, .profit-glow { animation: none; }
 }
+
+/* LP explainer (v6): the price falls, the LP bar shrinks, the short grows, the net stays put. */
+@keyframes lp-price { 0%, 15% { top: 28%; } 55%, 80% { top: 52%; } 100% { top: 28%; } }
+@keyframes lp-lp { 0%, 15% { height: 3.75rem; } 55%, 80% { height: 1.75rem; } 100% { height: 3.75rem; } }
+@keyframes lp-short { 0%, 15% { height: 0.5rem; } 55%, 80% { height: 2.5rem; } 100% { height: 0.5rem; } }
+.lp-anim-price { top: 28%; animation: lp-price 4s ease-in-out infinite; }
+.lp-anim-lp { height: 3.75rem; animation: lp-lp 4s ease-in-out infinite; }
+.lp-anim-short { height: 0.5rem; animation: lp-short 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lp-anim-price, .lp-anim-lp, .lp-anim-short { animation: none; } }

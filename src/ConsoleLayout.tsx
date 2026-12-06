@@ -9,6 +9,7 @@ import { SECTIONS } from "@/SettingsModal"
 import { DropdownMenu } from "radix-ui"
 import Logo from "@/Logo"
 import { warmDemoWallet } from "@/lib/historyCache"
+import { warmAaveRates } from "@/LpPage"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
 const NAV = [
@@ -52,7 +53,10 @@ export function ConsoleLayout() {
   // Signals drop into the chat pages; the portfolio map takes its own drops.
   const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
   const drop = useSignalDrop()
-  useEffect(warmDemoWallet, [])
+  useEffect(() => {
+    warmDemoWallet()
+    warmAaveRates()
+  }, [])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenAt(null)
