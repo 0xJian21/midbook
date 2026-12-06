@@ -816,3 +816,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/lib/chatRun.ts` (agent context), `e2e/agent-chat.spec.ts` | Claude Code (Opus) for Jian | v4 polish: the chat agent reads your book's first counted wallet before the sign-in wallet (a Privy email sign-in wallet is empty). |
 | `docs/screenshots/v4/e2e-deployed/*.png` | Claude Code (Opus) for Jian | End-to-end run on the deployed main build (Dec 6): Privy login modal, LLM chat with tool calls, intent, approval, Hyperliquid testnet fill, Hedera receipt verified, and the agent's Sepolia ENS name in the sidebar, receipt and Settings. |
 | `src/TokenIcon.tsx`, `src/assets/tokens/*.svg` | Claude Code (Opus) for Jian | Coin marks: BTC, ETH, SOL from @web3icons/core 4.0.62 (MIT), HYPE uses the Hyperliquid mark |
+| `src/landing/HedgeBuilder.tsx` | Claude Code (Opus) for Jian | v5 landing hedge builder: coin and side, several prediction legs, three lines in dollars, one CTA |
