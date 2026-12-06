@@ -243,9 +243,10 @@ test.describe("390px", () => {
     await page.getByRole("button", { name: "Open menu" }).click()
     const drawer = page.getByTestId("drawer")
     await expect(drawer).toBeVisible()
-    for (const name of ["New chat", "Portfolio", "Strategies", "Plugins", "Settings and account"]) {
+    for (const name of ["New chat", "Portfolio", "Strategies", "Plugins"]) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible()
     }
+    await expect(drawer.getByRole("button", { name: "Settings and account" })).toBeVisible()
     await expect(drawer.getByRole("link", { name: "Wallet check" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
@@ -264,21 +265,17 @@ test("the sidebar links every console page and no longer links Overview or Slide
   const sidebar = page.getByRole("complementary", { name: "Sidebar" })
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveCount(0)
   await expect(sidebar.getByRole("link", { name: "Slides" })).toHaveCount(0)
-  for (const [name, heading] of [
-    ["Portfolio", "Portfolio"],
-    ["Settings and account", "Settings and account"],
+  await sidebar.getByRole("link", { name: "Portfolio", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Portfolio", level: 1 })).toBeVisible()
+  // Strategies and Plugins open the Settings modal over the chat, at their section.
+  for (const [name, section] of [
+    ["Strategies", "strategies"],
+    ["Plugins", "plugins"],
   ]) {
     await sidebar.getByRole("link", { name, exact: true }).click()
-    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible()
-  }
-  // Strategies and Plugins open as modals over the chat.
-  for (const [name, testId] of [
-    ["Strategies", "strategies-modal"],
-    ["Plugins", "plugins-modal"],
-  ]) {
-    await sidebar.getByRole("link", { name, exact: true }).click()
-    await expect(page.getByTestId(testId)).toBeVisible()
+    await expect(page.getByTestId("settings-modal")).toBeVisible()
+    await expect(page.getByTestId(`settings-nav-${section}`)).toHaveAttribute("aria-current", "true")
     await page.keyboard.press("Escape")
-    await expect(page.getByTestId(testId)).toHaveCount(0)
+    await expect(page.getByTestId("settings-modal")).toHaveCount(0)
   }
 })

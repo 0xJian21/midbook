@@ -1,12 +1,10 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react"
-import { Navigate, Route, Routes } from "react-router"
+import { Navigate, Route, Routes, useSearchParams } from "react-router"
 import { getWallet, subscribeWallet } from "./lib/wallet"
 import { ChatPage } from "./Chat"
 import { Console } from "./Console"
 import { ConsoleLayout } from "./ConsoleLayout"
-import { PluginsPage } from "./Plugins"
-import { SettingsPage } from "./Settings"
-import { StrategiesPage } from "./Strategies"
+import { SettingsModal } from "./SettingsModal"
 
 const PrivyBridge = lazy(() => import("./PrivyBridge"))
 
@@ -36,11 +34,12 @@ export default function ConsoleRoutes() {
         <Route index element={<ChatPage />} />
         <Route path="c/:id" element={<ChatPage />} />
         <Route path="portfolio" element={<PortfolioPage />} />
-        <Route path="plugins" element={<PluginsPage />} />
-        <Route path="strategies" element={<StrategiesPage />} />
+        {/* Plugins and Strategies are sections of the one Settings modal; the old links still land there. */}
+        <Route path="plugins" element={<ToSettings section="plugins" from="c" to="c" />} />
+        <Route path="strategies" element={<ToSettings section="strategies" from="s" to="id" />} />
         {/* The hedge calculator now lives in the chat (ask to hedge with a prediction market). */}
         <Route path="prediction" element={<Navigate to="/app" replace />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings" element={<SettingsModal />} />
       </Route>
     </Routes>
     </>
@@ -51,4 +50,15 @@ export default function ConsoleRoutes() {
 function PortfolioPage() {
   const wallet = useSyncExternalStore(subscribeWallet, getWallet)
   return <Console key={wallet?.address ?? "demo"} />
+}
+
+function ToSettings({ section, from, to }: { section: string; from: string; to: string }) {
+  const [params] = useSearchParams()
+  if (section === "strategies" && params.get("template") === "prediction") {
+    return <Navigate to={`/app?ask=${encodeURIComponent("Hedge a BTC perp with a Polymarket market.")}`} replace />
+  }
+  const next = new URLSearchParams({ s: section })
+  const v = params.get(from)
+  if (v) next.set(to, v)
+  return <Navigate to={`/app/settings?${next}`} replace />
 }
