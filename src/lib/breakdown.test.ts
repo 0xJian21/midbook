@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { byCategory, byPlatformName, movers } from "@/lib/breakdown"
-import type { Item } from "@/lib/portfolioModel"
+import { autoPairs, type Item } from "@/lib/portfolioModel"
 import { parsePredictionPositions } from "@/lib/predictions"
 
 const item = (x: Partial<Item>): Item => ({ id: "a", address: "0xa", platform: "spot", venue: "Hyperliquid", coin: "ETH", side: "long", valueUsd: 100, size: 1, fundingAnnualPct: null, ...x }) as Item
@@ -43,5 +43,20 @@ describe("breakdown", () => {
   })
   it("skips coins without a previous price", () => {
     expect(movers(items, { ETH: { markPx: 110, funding: 0 } })).toEqual([])
+  })
+})
+
+describe("autoPairs", () => {
+  it("pairs spot with a short perp on the same coin and wallet; the rest is unhedged", () => {
+    const xs = [
+      item({ id: "s-eth", coin: "ETH" }),
+      item({ id: "p-eth", coin: "ETH", platform: "perps", side: "short" }),
+      item({ id: "s-sol", coin: "SOL" }),
+      item({ id: "p-btc", coin: "BTC", platform: "perps", side: "long" }),
+      item({ id: "p-eth-other", coin: "ETH", platform: "perps", side: "short", address: "0xb" }),
+    ]
+    const r = autoPairs(xs)
+    expect(r.pairs).toEqual([{ spotId: "s-eth", perpId: "p-eth" }])
+    expect(r.unpaired.map((i) => i.id)).toEqual(["s-sol", "p-btc", "p-eth-other"])
   })
 })
