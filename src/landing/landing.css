@@ -536,19 +536,35 @@
   }
 }
 
-/* Hero on large screens: copy on the left, orbit and mascot on the right. */
+/* Hero on large screens (after [01]): copy on the left, the orbit and mascot in the middle, features on the right. */
 @media (min-width: 1024px) {
   .landing #top {
-    --orbit-x: 72%;
-    --orbit-y: 52%;
+    --orbit-x: 56%;
+    --orbit-y: 50%;
   }
   .landing #top .orbit {
-    --size: min(1100px, 82vw);
+    --size: min(860px, 62vw);
+  }
+  .landing #top .mascot-stage {
+    width: clamp(180px, 18vw, 280px);
   }
 }
 
 @media (min-width: 1024px) {
   .landing #top .orbit-field {
-    --fade: linear-gradient(to right, transparent 34%, rgb(0 0 0 / 0.5) 48%, #000 62%);
+    --fade: linear-gradient(to right, transparent 30%, rgb(0 0 0 / 0.6) 42%, #000 52%, #000 70%, rgb(0 0 0 / 0.35) 82%);
   }
+}
+
+/* v4: full-page sections. On desktop the wheel or a swipe settles on exactly one section. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  html.l-snap {
+    scroll-snap-type: y mandatory;
+  }
+}
+.l-section {
+  scroll-snap-align: start;
+}
+.landing footer {
+  scroll-snap-align: end;
 }

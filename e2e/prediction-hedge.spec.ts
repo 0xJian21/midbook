@@ -57,8 +57,15 @@ async function openFromDemoChat(page: Page) {
   await page.getByLabel("Message Midbook").fill("hedge with a prediction market")
   await page.getByRole("button", { name: "Send" }).click()
   await expect(page.getByTestId("agent-text").last()).toContainText("perp + prediction-market hedge for the demo portfolio")
-  await page.getByTestId("chat-open-prediction").click()
-  await expect(page).toHaveURL(/\/app\/prediction\?session=/)
+  // The calculator opens inline in the chat (v4): the standalone page is gone.
+  await expect(page.getByTestId("chat-calculator")).toBeVisible()
+}
+
+async function openInChat(page: Page) {
+  await page.goto("/app")
+  await page.getByLabel("Message Midbook").fill("hedge with a prediction market")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByTestId("chat-calculator")).toBeVisible()
 }
 
 test("chat opens the template: chart, stats, preview-only Polymarket leg, perp leg approved and executed on testnet", async ({ page }) => {
@@ -85,11 +92,14 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   await expect(t.getByTestId("ph-stat-breakevens")).toContainText("$95.00")
   await expect(t.getByTestId("ph-stat-threshold")).toContainText("−$25.00 → +$0.00")
   await expect(t.getByTestId("ph-stat-drift")).toContainText("Covered")
+  // The profit zone is shaded: the band of prices where the pair makes money.
+  await expect(t.getByTestId("payoff-chart")).toHaveAttribute("data-zones", /^[1-9]/)
+  await expect(t.getByTestId("payoff-chart")).toContainText("Profit zone:")
   await expect(t.getByTestId("ph-explain")).toContainText("which pays $25.00 if SOL ends above $120")
 
   // The Polymarket leg: preview badge, market link, no approve or execute.
   const poly = t.getByTestId("ph-poly-leg")
-  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("Preview · not executable")
+  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("You place it on Polymarket")
   await expect(poly.getByTestId("ph-poly-link")).toHaveAttribute("href", "https://polymarket.com/event/sol-1")
   await expect(poly.getByRole("button")).toHaveCount(0)
   await expect(t.getByTestId("ph-only-hl")).toHaveText(/Only the Hyperliquid perp leg executes, on Hyperliquid testnet/)
@@ -125,10 +135,6 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   expect(executed).toHaveLength(1)
   expect(executed[0]).toMatchObject({ underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 100, scope: "demo" })
   expect(exchange).toHaveLength(0)
-
-  // Back to the chat that opened it.
-  await page.getByTestId("strategy-prediction-chat").click()
-  await expect(page).toHaveURL(/\/app\/c\//)
 })
 
 test("a long leg is chart-only, an over-cap perp leg is denied, and a failed market list says so", async ({ page }) => {
@@ -139,9 +145,11 @@ test("a long leg is chart-only, an over-cap perp leg is denied, and a failed mar
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page.getByTestId("strategy-prediction").locator("[data-approval=true]")).toContainText("You approve")
   await page.getByTestId("strategy-use-prediction").click()
-  await expect(page).toHaveURL(/\/app\/prediction$/)
+  // "Use in chat" puts the question in the input; the user sends it.
+  await expect(page.getByLabel("Message Midbook")).toHaveValue("Hedge a BTC perp with a Polymarket market.")
+  await page.getByRole("button", { name: "Send" }).click()
   const t = page.getByTestId("prediction-hedge")
-  await expect(t.getByTestId("ph-context")).toContainText("No chat portfolio")
+  await expect(t.getByTestId("ph-context")).toContainText("Pick the legs below")
   await t.getByTestId("ph-underlying").selectOption("SOL")
   await expect(t.getByTestId("ph-poly-question")).toBeVisible()
 
@@ -172,6 +180,10 @@ test("390: the template fits with no horizontal overflow", async ({ page }) => {
   await expect(page.getByTestId("payoff-chart").locator("svg.recharts-surface")).toBeVisible()
   await expect(page.getByTestId("ph-poly-badge")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  // "Show me" plays the legs and lights the profit band.
+  await page.getByTestId("hedge-show-me").click()
+  await expect(page.getByTestId("hedge-show-me-dialog")).toHaveAttribute("data-step", "3")
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
 test("market view: BTC first, Long and Short, live odds cards pick the question, one line says when the hedge pays", async ({ page }) => {
@@ -182,7 +194,7 @@ test("market view: BTC first, Long and Short, live odds cards pick the question,
       json: { ok: true, fetchedAt: 1, markets: [btc("7", "Will Bitcoin dip to $80,000 by December 31, 2026?", 0.4), btc("8", "Will Bitcoin dip to $70,000 by December 31, 2026?", 0.2)] },
     }),
   )
-  await page.goto("/app/prediction")
+  await openInChat(page)
   const v = page.getByTestId("pm-view")
   await expect(v.getByTestId("pm-coin-BTC")).toHaveAttribute("aria-pressed", "true")
   await expect(v.getByTestId("pm-price")).toContainText("$90,000")

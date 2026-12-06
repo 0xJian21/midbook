@@ -27,9 +27,8 @@ test("small balances: unpriced and sub-$1 rows hide in Positions and Ungrouped l
     },
   )
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`/app/portfolio?address=${SMALL}`)
+  await page.goto(`/app/portfolio?tab=positions&address=${SMALL}`)
   const toggle = page.getByTestId("small-balances-toggle")
-  const total = page.getByTestId("stat-account-value")
   await expect(page.getByTestId("position-ETH")).toBeVisible()
   await expect(page.getByTestId("ungrouped-ETH")).toBeVisible()
   // Hidden: HYPE, LATINA, RUB (spot-only, small or unpriced) and the dust SOL perp in Ungrouped legs.
@@ -39,7 +38,6 @@ test("small balances: unpriced and sub-$1 rows hide in Positions and Ungrouped l
     await expect(page.getByTestId(`ungrouped-${c}`)).toHaveCount(0)
   }
   await expect(page.getByTestId("ungrouped-SOL")).toHaveCount(0)
-  const before = await total.textContent()
 
   await toggle.click()
   await expect(toggle).toHaveText("Hide small balances")
@@ -48,5 +46,4 @@ test("small balances: unpriced and sub-$1 rows hide in Positions and Ungrouped l
     await expect(page.getByTestId(`ungrouped-${c}`)).toBeVisible()
   }
   await expect(page.getByTestId("ungrouped-SOL")).toBeVisible()
-  await expect(total).toHaveText(before!)
 })

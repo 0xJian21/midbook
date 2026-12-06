@@ -2,7 +2,25 @@
 
 This is for Jian, carrying the work on after the hackathon build run. Everything here comes from the repo at the commit below. Read [SPEC](SPEC.md) (the security model) and [PLAN](PLAN.md) first. The repo rules are in `CLAUDE.md`.
 
-## Current state (Dec 5, 2026, MYT)
+## v3 state (Dec 5, 2026, evening MYT)
+
+v2 (#60 to #65) is merged on `main`. v3 ([HANDOVER_V3.md](HANDOVER_V3.md)) is on five stacked PRs, none merged. Merge them in this order, each one after the one before it, retargeting the next PR to `main` as you go (merge commits only):
+
+| PR | Branch | Track | Base |
+| --- | --- | --- | --- |
+| #66 | `v3-trackB-shell` | B: app shell (collapsible sidebar, wallet sign-in, News · Polymarket panel, Plugins and Strategies as modals, Settings → Permissions, interactive mascot) | `main` |
+| #67 | `v3-trackC-portfolio` | C: Portfolio v2 (filters, wallet cluster with ENS names, link map, Analyse portfolio) | #66 |
+| #68 | `v3-trackD-prediction` | D: Hedge in prediction market page (BTC-first market view) | #67 |
+| #69 | `v3-trackA-landing` | A: landing polish (header, hero, integrations strip, animations, News section, hedge section, footer) | #68 |
+| #70 | `v3-trackE-cleanup` | E: this docs cleanup | #69 |
+
+Merging #70 alone into `main` brings all five in (it contains every commit of #66 to #69); then close the others as merged through it.
+
+**Open decisions for Jian:** the ~$15 SOL testnet order for the video (step 8b, needs your OK), a stable URL (a named Cloudflare tunnel instead of the quick tunnels), whether a **Long** perp leg should become executable (today the testnet route opens shorts only; it would change `server/execute/`), and what to cut if time runs short.
+
+Checks on the Track A branch (all of v3 but these docs): typecheck, lint (0 errors), Vitest 1458 passed, Playwright 152 passed; CI green on each PR. Production smoke of this branch without secrets: `/`, `/app`, `/app/portfolio`, `/app/prediction` and `/app/plugins` answer 200; the new `GET /api/ens?name=` resolves same-origin and refuses another origin (403); `/api/execute` answers `not_configured`; x402 answers 402.
+
+## Current state before v3 (Dec 5, 2026, MYT)
 
 - **`main` HEAD:** `7ab2692` (merge of #59, final docs). Everything in v2 is still on open PRs.
 - **Open v2 PRs ([HANDOVER_V2.md](HANDOVER_V2.md)):** #60 Track 2, chat-first console, chat history sidebar and Plugins (base `main`); #61 Track 1, landing v2 that doubles as the presentation, `/slides` deleted and redirected to `/`; #62 Track 4, Polymarket trends as preview-only suggestions; #63 Track 3, attach news sources; #64 Track 5, perp + prediction-market hedge template. #61 to #64 are based on `track2-console`, not `main`.

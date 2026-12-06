@@ -45,7 +45,18 @@ describe("parseFeed", () => {
   it("reads Atom entries and drops items without a title or link", () => {
     const atom = `<feed><entry><title>ETH ETF outflows</title><link rel="alternate" href="https://decrypt.co/1?a=1&amp;b=2"/><published>2026-12-05T01:00:00Z</published><summary>Outflows.</summary></entry>
       <entry><title></title><link href="https://decrypt.co/2"/></entry><item><title>No link</title></item></feed>`
-    expect(parseFeed(atom)).toEqual([{ title: "ETH ETF outflows", link: "https://decrypt.co/1?a=1&b=2", publishedAt: "2026-12-05T01:00:00.000Z", summary: "Outflows." }])
+    expect(parseFeed(atom)).toEqual([{ title: "ETH ETF outflows", link: "https://decrypt.co/1?a=1&b=2", publishedAt: "2026-12-05T01:00:00.000Z", summary: "Outflows.", image: null }])
+  })
+
+  it("takes each real feed's picture, https only", () => {
+    for (const name of ["coindesk", "theblock", "decrypt", "cointelegraph"]) {
+      const [first] = parseFeed(feed(name))
+      expect(first.image, name).toMatch(/^https:\/\//)
+    }
+    const xml = (inner: string) => `<rss><item><title>T</title><link>https://decrypt.co/1</link>${inner}</item></rss>`
+    expect(parseFeed(xml(`<media:content url="http://x.test/a.jpg"/>`))[0].image).toBeNull()
+    expect(parseFeed(xml(`<enclosure url="https://x.test/a.mp3" type="audio/mpeg"/>`))[0].image).toBeNull()
+    expect(parseFeed(xml(`<enclosure url="https://x.test/a.png" type="image/png"/>`))[0].image).toBe("https://x.test/a.png")
   })
 })
 

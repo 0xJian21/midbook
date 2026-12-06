@@ -10,6 +10,7 @@ const LEG_PREDICTION = "#B4C0D4"
 const ACCENT = "var(--color-accent)"
 const LABEL = "#8B99AE"
 const LOSS = "var(--color-status-breached)"
+const PROFIT = "var(--color-status-healthy)"
 
 const SERIES = [
   { key: "perp", name: "Perp leg", color: LEG_PERP, width: 1.6, dash: "5 4" },
@@ -39,7 +40,27 @@ function TooltipBox({ active, payload }: { active?: boolean; payload?: { payload
 
 // Perp, prediction and combined P&L at expiry across terminal prices. The data carries both limits at the
 // threshold, so the prediction and combined lines step vertically there.
-export function PayoffChart({ points, threshold, entry, height = 240 }: { points: PayoffPoint[]; threshold: number; entry: number; height?: number }) {
+// The price ranges where the combined P&L is above zero, from the plotted points (edges at the zero crossings).
+export function profitZones(points: PayoffPoint[]): [number, number][] {
+  const zones: [number, number][] = []
+  let start: number | null = null
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    const prev = points[i - 1]
+    const cross = (a: PayoffPoint, b: PayoffPoint) => (a.price === b.price ? a.price : a.price + ((b.price - a.price) * (0 - a.combined)) / (b.combined - a.combined))
+    if (p.combined > 0 && start === null) start = prev && prev.combined <= 0 ? cross(prev, p) : p.price
+    if (p.combined <= 0 && start !== null) {
+      zones.push([start, cross(prev, p)])
+      start = null
+    }
+  }
+  if (start !== null) zones.push([start, points.at(-1)!.price])
+  return zones.filter(([a, b]) => b > a)
+}
+
+// glow: the "Show me" explainer lights the profit band up.
+export function PayoffChart({ points, threshold, entry, height = 240, glow = false }: { points: PayoffPoint[]; threshold: number; entry: number; height?: number; glow?: boolean }) {
+  const zones = profitZones(points)
   const values = points.flatMap((p) => [p.perp, p.prediction, p.combined])
   const yTicks = niceTicks(Math.min(0, ...values), Math.max(0, ...values))
   const domain: [number, number] = [yTicks[0], yTicks.at(-1)!]
@@ -47,12 +68,24 @@ export function PayoffChart({ points, threshold, entry, height = 240 }: { points
   const last = points.at(-1)!.price
   const xTicks = niceTicks(first, last, 6).filter((t) => t >= first && t <= last)
   return (
-    <figure className="space-y-2" data-testid="payoff-chart">
+    <figure className="space-y-2" data-testid="payoff-chart" data-zones={zones.length}>
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height }}>
           <LineChart data={points} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
             <ReferenceArea y1={domain[0]} y2={0} fill={LOSS} fillOpacity={0.05} ifOverflow="hidden" />
+            {zones.map(([x1, x2], i) => (
+              <ReferenceArea
+                key={i}
+                x1={x1}
+                x2={x2}
+                fill={PROFIT}
+                fillOpacity={glow ? 0.22 : 0.1}
+                className={glow ? "profit-glow" : undefined}
+                ifOverflow="hidden"
+                label={i === 0 ? { value: "profit zone", position: "insideBottom", fill: PROFIT, fontSize: 11 } : undefined}
+              />
+            ))}
             <XAxis
               dataKey="price"
               type="number"
@@ -111,6 +144,10 @@ export function PayoffChart({ points, threshold, entry, height = 240 }: { points
             {s.name}
           </span>
         ))}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-4 rounded-sm bg-status-healthy/25" aria-hidden="true" />
+          Profit zone{zones.length ? `: ${zones.map(([a, b]) => `${tick(a)} to ${tick(b)}`).join(", ")}` : ": none at these sizes"}
+        </span>
         <span className="text-subtle">P&L at expiry vs terminal price · dotted line: entry</span>
       </figcaption>
     </figure>

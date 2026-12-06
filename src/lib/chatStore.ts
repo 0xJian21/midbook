@@ -6,10 +6,10 @@ import type { Draft } from "./draft"
 import type { ExecuteResult } from "./execute"
 import type { Explanation } from "./explain"
 import type { HedgeGroup } from "./hedge"
-import { shortAddress } from "./format"
 import type { Suggestion } from "./signals/suggest"
 import { cleanSources } from "./signals/attach"
 import type { AttachedSource } from "./signals/types"
+import type { ChatAttachment } from "./chatClient"
 
 import { CHATS_KEY, chatsKeyFor, readWalletSession } from "./walletSession"
 
@@ -30,7 +30,7 @@ export type ExplainBlock =
   | { status: "done"; explanation: Explanation; model?: string; unreachable: boolean }
 
 type Base = { id: string; at: number }
-export type UserMessage = Base & { role: "user"; text: string }
+export type UserMessage = Base & { role: "user"; text: string; attachments?: ChatAttachment[] }
 export type TextMessage = Base & { role: "agent"; kind: "text"; text: string; tone?: "info" | "alert"; action?: "fix" | "prediction" }
 export type CheckMessage = Base & {
   role: "agent"
@@ -74,7 +74,20 @@ export type TrendsMessage = Base & {
   note?: string
   error?: string
 }
-export type AgentMessage = TextMessage | CheckMessage | ExplainMessage | PlanMessage | TrendsMessage
+// One agent turn answered by the model (v4): tool cards as they run, then the answer once everything has loaded.
+export type AgentStep = { id: string; title: string; status: "running" | "ok" | "error"; result?: string; detail?: string[] }
+export type AgentTurnMessage = Base & {
+  role: "agent"
+  kind: "agent"
+  status: "thinking" | "working" | "done" | "error"
+  steps: AgentStep[]
+  answer?: string
+  model?: string
+  error?: string
+}
+// The perp + prediction-market hedge calculator, inline in the chat (v4), opened with these starting values.
+export type CalculatorMessage = Base & { role: "agent"; kind: "calculator"; underlying: string; side: "long" | "short"; sizeUsd: number; marketId: string | null }
+export type AgentMessage = TextMessage | CheckMessage | ExplainMessage | PlanMessage | TrendsMessage | AgentTurnMessage | CalculatorMessage
 export type ChatMessage = UserMessage | AgentMessage
 
 // The last read, kept so "explain" and "fix it" work after a reload without a new fetch.
@@ -111,6 +124,8 @@ function isMessage(x: unknown): x is ChatMessage {
   if (x.kind === "explain") return isText(x.underlying) && isRecord(x.state)
   if (x.kind === "plan") return isRecord(x.draft) && isRecord(x.group)
   if (x.kind === "trends") return Array.isArray(x.suggestions) && isText(x.status)
+  if (x.kind === "agent") return Array.isArray(x.steps) && isText(x.status)
+  if (x.kind === "calculator") return isText(x.underlying) && (x.side === "long" || x.side === "short") && isNum(x.sizeUsd)
   return false
 }
 
@@ -128,13 +143,14 @@ function isSession(x: unknown): x is Session {
 
 // A check or explain that was still running when the page closed cannot finish any more.
 function settle(s: Session): Session {
-  if (!s.messages.some((m) => m.role === "agent" && (m.kind === "check" || m.kind === "explain" || m.kind === "trends") && isRunning(m))) return s
+  if (!s.messages.some((m) => m.role === "agent" && ((m.kind === "check" || m.kind === "explain" || m.kind === "trends") ? isRunning(m) : m.kind === "agent" && (m.status === "thinking" || m.status === "working")))) return s
   return {
     ...s,
     messages: s.messages.map((m) => {
       if (m.role !== "agent") return m
       if (m.kind === "check" && m.status === "running") return { ...m, status: "error", error: "Interrupted by a page reload. Ask again to re-run the checks." }
       if (m.kind === "explain" && m.state.status === "loading") return { ...m, state: { status: "done", explanation: interrupted, unreachable: true } }
+      if (m.kind === "agent" && (m.status === "thinking" || m.status === "working")) return { ...m, status: "error", error: "Interrupted by a page reload. Ask again." }
       if (m.kind === "trends" && m.status === "running") return { ...m, status: "error", error: "Interrupted by a page reload. Ask for Polymarket trends again." }
       return m
     }),
@@ -181,7 +197,7 @@ export function parseSessions(raw: string | null): Session[] {
 export function titleFor(text: string): string {
   const t = text.trim().replace(/\s+/g, " ")
   const address = t.match(/0x[0-9a-fA-F]{40}/)?.[0]
-  if (address) return `Check ${shortAddress(address)}`
+  if (address) return "Wallet check"
   if (/\bdemo\b/i.test(t)) return "Demo portfolio"
   if (t.length <= TITLE_MAX) return t || "New chat"
   return t.slice(0, TITLE_MAX - 1).trimEnd() + "…"
@@ -236,7 +252,8 @@ function write(next: Session[]) {
 
 export function getSessions(): Session[] {
   if (sessions === null) {
-    key = chatsKeyFor(readWalletSession()?.address ?? null)
+    const w = readWalletSession()
+    key = chatsKeyFor(w?.address ?? null, w?.userId)
     let raw: string | null = null
     try {
       raw = localStorage.getItem(key)

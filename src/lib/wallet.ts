@@ -56,4 +56,33 @@ export async function signIn(): Promise<WalletSession> {
   return session
 }
 
-export const signOut = () => set(null)
+// Privy (when PRIVY_APP_ID is set): its modal handles email and wallet login; the bridge hands the result here.
+type PrivyHooks = { login: () => void; logout: () => Promise<void> }
+let privy: PrivyHooks | null = null
+const privyListeners = new Set<() => void>()
+export const registerPrivy = (hooks: PrivyHooks | null) => {
+  privy = hooks
+  privyListeners.forEach((l) => l())
+}
+export const hasPrivy = () => privy !== null
+export const subscribePrivy = (l: () => void) => {
+  privyListeners.add(l)
+  return () => void privyListeners.delete(l)
+}
+export function setPrivySession(s: { userId: string; address: `0x${string}`; label?: string } | null) {
+  const now = getWallet()
+  if (s === null) return void (now?.userId ? set(null) : undefined)
+  if (now?.userId === s.userId && now.address === s.address) return
+  set({ address: getAddress(s.address), signedAt: Date.now(), userId: s.userId, ...(s.label ? { label: s.label } : {}) })
+}
+
+// Sign in with Privy when it is configured, else with the browser wallet.
+export async function logIn(): Promise<void> {
+  if (privy) return privy.login()
+  await signIn()
+}
+
+export function signOut() {
+  if (getWallet()?.userId && privy) void privy.logout()
+  set(null)
+}

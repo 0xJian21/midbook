@@ -91,7 +91,7 @@ export async function fetchFeed(source: NewsSourceId, doFetch: typeof globalThis
     // Links must point back at the same outlet; anything else is dropped.
     const link = sourceOfUrl(raw.link)
     if (!link || link.source !== source) continue
-    items.push({ title: raw.title, url: cleanLink(link.url), publishedAt: raw.publishedAt, source, sourceName: NEWS_SOURCE_NAMES[source], summary: raw.summary })
+    items.push({ title: raw.title, url: cleanLink(link.url), publishedAt: raw.publishedAt, source, sourceName: NEWS_SOURCE_NAMES[source], summary: raw.summary, image: raw.image })
     if (items.length === MAX_ITEMS) break
   }
   return items.length ? { ok: true, value: items } : { ok: false, error: "bad_response" }

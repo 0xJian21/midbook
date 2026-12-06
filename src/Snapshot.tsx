@@ -222,10 +222,10 @@ export function Snapshot({
     <section
       data-testid="snapshot"
       aria-label="Snapshot"
-      className="space-y-4 rounded-2xl border border-snapshot-border bg-snapshot-surface p-4 text-snapshot-text md:p-6"
+      className="@container space-y-4 rounded-2xl border border-snapshot-border bg-snapshot-surface p-4 text-snapshot-text md:p-6"
     >
       <h2 className="sr-only">Snapshot</h2>
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div>{stats}</div>
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +266,7 @@ export function Snapshot({
               {notes.join(" · ")}
             </p>
           )}
-          <div className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_auto_auto]">
+          <div className="grid grid-cols-2 items-center gap-2 @xl:grid-cols-[1fr_auto_auto]">
             <Segmented
               label="Chart type"
               value={chart}

@@ -163,6 +163,16 @@ describe("handleAudit POST", () => {
     expect(r.status).toBe(403)
   })
 
+  it("records a session ledger (a trail hash and counts) without any approval token", async () => {
+    const s = service()
+    const ledger = { type: "session_ledger", sessionId: "abc123", trailHash: "a".repeat(64), news: 2, markets: 1, tools: 4, maxOrderUsd: 500, driftPct: 2 }
+    const r = await handleAudit(s, post({ body: JSON.stringify(ledger) }))
+    expect(r.status).toBe(200)
+    expect(s.post).toHaveBeenCalledWith(ledger)
+    const bad = await handleAudit(s, post({ body: JSON.stringify({ ...ledger, trailHash: "nope" }) }))
+    expect(bad).toEqual({ status: 400, json: { ok: false, error: "invalid_event" } })
+  })
+
   it("rejects bad JSON and non-draft event types with 400", async () => {
     const s = service()
     const bodies = [
