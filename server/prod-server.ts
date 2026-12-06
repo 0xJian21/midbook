@@ -4,6 +4,16 @@ import { handleAuditHttp } from "./api/audit-route.ts"
 import { handleChatHttp } from "./api/chat-route.ts"
 import { handleTokensHttp } from "./api/tokens-route.ts"
 import { handleConfigHttp } from "./api/config-route.ts"
+import { execFileSync } from "node:child_process"
+
+// The commit this server was started from, so the live URL can be checked against the branch. Public, not a secret.
+const BUILD_COMMIT = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()
+  } catch {
+    return "unknown"
+  }
+})()
 import { handleConnectorsHttp } from "./api/connectors-route.ts"
 import { handleDefiHttp, handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
@@ -79,6 +89,11 @@ export function createProdServer(opts: {
       }
       if (pathname === "/api/chat") return await handleChatHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/config") return handleConfigHttp(req, res, { env })
+      if (pathname === "/api/health") {
+        res.setHeader("content-type", "application/json")
+        res.setHeader("cache-control", "no-store")
+        return res.end(JSON.stringify({ ok: true, commit: BUILD_COMMIT }))
+      }
       if (pathname === "/api/tokens/trending") return await handleTokensHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)

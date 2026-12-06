@@ -66,7 +66,8 @@ export const DEMO_LABEL = "Demo wallet"
 
 export function initialList(): WatchEntry[] {
   const raw = localStorage.getItem(watchlistKey())
-  if (raw === null && !readWalletSession())
+  // Signed out with nothing saved, or an empty list left by an earlier visit: the demo book.
+  if (!readWalletSession() && parseWatchlist(raw).length === 0)
     return [
       { address: DEMO_WALLET, included: true, label: DEMO_LABEL },
       { address: DEMO_LP_WALLET, included: false, label: "Demo LP wallet" },
