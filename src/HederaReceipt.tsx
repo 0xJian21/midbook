@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
+import { useAgentEns } from "@/AgentChip"
 import { CircleCheck, CircleX, ExternalLink, LoaderCircle, ShieldCheck } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
 import { hashscanTopicUrl } from "@/lib/audit/client"
@@ -36,6 +37,7 @@ export function HederaReceipt({ id, testId = "hedera-receipt" }: { id: string; t
   const get = useCallback(() => getReceipts(id), [id])
   const receipts = useSyncExternalStore(subscribeReceipts, get)
   const topic = useAuditTopic()
+  const agent = useAgentEns()
   const [verdicts, setVerdicts] = useState<Record<number, Verdict | "checking">>({})
   if (receipts.length === 0) return null
   const sorted = [...receipts].sort((a, b) => a.seq - b.seq)
@@ -106,7 +108,16 @@ export function HederaReceipt({ id, testId = "hedera-receipt" }: { id: string; t
           )
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">Every move the agent makes is provable on Hedera.</p>
+      <p className="text-xs text-muted-foreground" data-testid={`${testId}-agent`}>
+        {agent ? (
+          <>
+            Signed off by <span className="font-medium text-foreground">{agent.name}</span>
+            {agent.network === "sepolia" ? " (ENS on Sepolia)" : ""}. Every move the agent makes is provable on Hedera.
+          </>
+        ) : (
+          "Every move the agent makes is provable on Hedera."
+        )}
+      </p>
     </section>
   )
 }
