@@ -77,3 +77,16 @@ The checks below are read-only one-off scripts (attribution coverage, key-shape 
 - The chat's lock line ("You approve each move with a one-time key."), its approvals answer, the Polymarket "Why preview only?" text, the Plugins "Add a connector" dialog and the Hyperliquid connector note all say "one-time key". In code this is the single-use approval token, and the honesty block above says so. If a judge could read "key" as a wallet key, change the copy to "a single-use approval" (`src/Chat.tsx`, `src/lib/chatRoute.ts`, `src/SuggestionCards.tsx`, `src/Plugins.tsx`, `server/api/connectors-route.ts`). Not changed here: it is product copy, and this branch is docs only. The demo-signer label's "one-time key" is about option C and is correct.
 - `CLAUDE.md` line 5 still says "Status: Phase 0 (M0 scaffold)". Jian's call.
 - v2 is not on `main` yet. Merge before recording and submitting (HANDOVER, merge order), then re-run row 18 on the merge commit.
+
+## v3 addendum (Dec 5, 2026, evening MYT)
+
+Re-checked on branch `v3-trackE-cleanup` (v3 Tracks A to E, PRs #66 to #70, on top of `main` with v2 merged). Not yet re-run on a fresh clone of the final `main`: do that after the merge (row 18), and put that hash on the form.
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| Checks | PASS | typecheck, lint (0 errors), Vitest 1458 passed, `pnpm build`, Playwright 152 passed (all external calls mocked). CI green on #66 to #69. |
+| Production smoke | PASS | `pnpm start` with no secrets: `/`, `/app`, `/app/portfolio`, `/app/prediction`, `/app/plugins` 200; `GET /api/ens?name=vitalik.eth` same-origin 200 with the address, another origin 403; `POST /api/execute` 503 `not_configured`; `/api/x402/summary` 402. |
+| New surface | PASS, read-only | Wallet sign-in signs a nonce only (raw EIP-1193 `personal_sign`, verified in the browser with viem's `recoverMessageAddress`); no wallet client, no `signTypedData` in the bundle (guard test). ENS name resolution (`/api/ens?name=`) is one mainnet `eth_call` path, same guard and RPC as the address lookup. The link map, cluster and permissions live in localStorage per wallet. The landing's hedge section uses fixed example data and fetches nothing. |
+| Copy | FIXED | The "one-time key" wording from the findings below now reads "single-use approval" everywhere it meant the approval token (Track B, and the prediction perp-leg note in Track E). The remaining "one-time key" mentions describe option C, which is correct. `CLAUDE.md` status no longer says Phase 0. |
+| AI attribution | PASS | Every v3 file has its row in `AI_ATTRIBUTION.md`, added in the same commit. |
+| Known limits to say on the form | | A **Long** perp leg on the prediction page is chart-only (the testnet route opens shorts only). Lending, prediction and wallet balances show as "soon" on Portfolio: only Hyperliquid has a connector. Wallet sign-in is not a trade signature; option C is still not built. |

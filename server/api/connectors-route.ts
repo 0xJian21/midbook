@@ -40,7 +40,7 @@ const UPCOMING: Connector[] = [
   {
     id: "polymarket",
     name: "Polymarket",
-    summary: "Trending prediction markets turned into hedge suggestions.",
+    summary: "Your positions and live odds, turned into hedge ideas.",
     status: "read_only",
     capabilities: [
       { kind: "read", label: "Read trends", status: "read_only" },
@@ -67,7 +67,7 @@ export function listConnectors({ env, signerConfigured, configTopicId }: Connect
     {
       id: "hyperliquid",
       name: "Hyperliquid",
-      summary: "Spot and perp positions, funding and fills. The first connector.",
+      summary: "Spot and perp positions, funding and fills.",
       status: "live",
       capabilities: [
         { kind: "read", label: "Read", status: "live" },
@@ -76,7 +76,7 @@ export function listConnectors({ env, signerConfigured, configTopicId }: Connect
           : { kind: "execute", label: "Execute", status: "not_configured" },
       ],
       note: signerConfigured
-        ? "Reads the public info API with no key. Orders go to testnet only, each approved with a one-time key."
+        ? "Reads the public info API with no key. Orders go to testnet only, each needing a single-use approval."
         : "Reads the public info API with no key. Testnet execution is not configured on this server.",
     },
     {

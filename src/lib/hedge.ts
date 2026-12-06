@@ -14,8 +14,8 @@ export function driftPct(spotNotional: number, perpShortNotional: number): numbe
   return ((spotNotional - perpShortNotional) / spotNotional) * 100
 }
 
-export function isDriftAlert(drift: number | null): boolean {
-  return drift !== null && Math.abs(drift) > DRIFT_ALERT_PCT
+export function isDriftAlert(drift: number | null, thresholdPct = DRIFT_ALERT_PCT): boolean {
+  return drift !== null && Math.abs(drift) > thresholdPct
 }
 
 // Signed (liq - mark) / mark, as in SPEC. Positive for a short.
@@ -67,7 +67,8 @@ export const underlyingOf = (spotCoin: string) => UNDERLYING[spotCoin] ?? spotCo
 export const STABLECOINS = new Set(["USDC", "USDT0", "USDE", "USDH"])
 
 // szDecimals is the market's size precision on HL (order sizes must be rounded to it).
-export type Market = { markPx: number; funding: number; szDecimals?: number }
+// prevDayPx: the mark 24 hours ago (for gainers and losers); absent in older fixtures.
+export type Market = { markPx: number; funding: number; szDecimals?: number; prevDayPx?: number }
 
 export type HedgeGroup = {
   underlying: string

@@ -1,26 +1,56 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { AgentChip } from "@/AgentChip"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
-import { Blocks, Check, Layers, Menu, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { Blocks, Check, Droplets, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { SignalsPanel } from "@/SignalsPanel"
+import { useSignalDrop } from "@/useSignals"
+import { WalletButton } from "@/WalletButton"
+import { SECTIONS } from "@/SettingsModal"
+import { DropdownMenu } from "radix-ui"
 import Logo from "@/Logo"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
 const NAV = [
-  { to: "/app/strategies", label: "Strategies", icon: Layers },
-  { to: "/app/plugins", label: "Plugins", icon: Blocks },
   { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
+  { to: "/app/lp", label: "LP and margin", icon: Droplets },
+  { to: "/app/settings?s=strategies", label: "Strategies", icon: Layers },
+  { to: "/app/settings?s=plugins", label: "Plugins", icon: Blocks },
 ]
+
+const COLLAPSED_KEY = "midbook.sidebar.collapsed"
+const readCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1"
+  } catch {
+    return false
+  }
+}
 
 const ITEM =
   "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-raised/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-raised aria-[current=page]:text-foreground"
 
-// The console shell: a Claude-desktop-like sidebar (New chat, chat history, nav, Settings) beside the
-// routed page. Below md the sidebar is a drawer behind the menu button.
+// The console shell: a Claude-desktop-like sidebar (New chat, chat history, nav, Settings, wallet) beside the
+// routed page. From md it collapses to icons (remembered); below md it is a drawer behind the menu button.
 export function ConsoleLayout() {
   const location = useLocation()
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const toggle = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1")
+      } catch {
+        // Not remembered; the toggle still works for this visit.
+      }
+      return !c
+    })
   // The drawer is open for the location it was opened at, so any navigation closes it.
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === location.key
   const setOpen = (o: boolean) => setOpenAt(o ? location.key : null)
+  const [signals, setSignals] = useState(false)
+  // Signals drop into the chat pages; the portfolio map takes its own drops.
+  const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
+  const drop = useSignalDrop()
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenAt(null)
@@ -30,8 +60,13 @@ export function ConsoleLayout() {
 
   return (
     <div className="dark flex min-h-svh bg-background font-brand text-foreground">
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 border-r border-raised/70 bg-panel/40 md:flex" aria-label="Sidebar">
-        <SidebarContent />
+      <aside
+        className={`sticky top-0 hidden h-svh shrink-0 border-r border-raised/70 bg-panel/40 transition-[width] duration-200 md:flex ${collapsed ? "w-16" : "w-64"}`}
+        aria-label="Sidebar"
+        data-collapsed={collapsed}
+        data-testid="sidebar"
+      >
+        <SidebarContent collapsed={collapsed} onToggle={toggle} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -46,7 +81,25 @@ export function ConsoleLayout() {
           </div>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col" {...(chatRoute ? drop.props : {})} data-testid="chat-drop">
+        {chatRoute && drop.over && (
+          <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-accent/70 bg-accent/5 text-sm font-medium text-accent">
+            Drop to add to this chat
+          </div>
+        )}
+        {!signals && (
+          <button
+            type="button"
+            onClick={() => setSignals(true)}
+            aria-label="Open signals: News and Polymarket"
+            aria-expanded={signals}
+            className="fixed top-3 right-3 z-30 hidden items-center gap-1.5 rounded-full border border-raised bg-panel/80 px-3 py-1.5 text-sm text-muted-foreground shadow-lg backdrop-blur outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            data-testid="signals-toggle"
+          >
+            <Newspaper className="size-4 text-accent" aria-hidden="true" />
+            Signals
+          </button>
+        )}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-raised/70 bg-background/85 px-3 backdrop-blur md:hidden">
           <button
             type="button"
@@ -60,27 +113,57 @@ export function ConsoleLayout() {
           <Link to="/" aria-label="Midbook home" className="rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Logo />
           </Link>
+          <button
+            type="button"
+            aria-label="Open signals: News and Polymarket"
+            onClick={() => setSignals(true)}
+            className="ml-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+            data-testid="signals-toggle-mobile"
+          >
+            <Newspaper className="size-5" aria-hidden="true" />
+          </button>
           <Link
             to="/app"
             aria-label="New chat"
-            className="ml-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+            className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
           >
             <Plus className="size-5" aria-hidden="true" />
           </Link>
         </header>
         <Outlet />
       </div>
+      {signals && (
+        <aside
+          aria-label="Signals"
+          className="fixed inset-y-0 right-0 z-50 w-[min(22rem,90vw)] border-l border-raised bg-panel shadow-2xl animate-in slide-in-from-right lg:sticky lg:top-0 lg:z-auto lg:h-svh lg:w-80 lg:shrink-0 lg:bg-panel/40 lg:shadow-none"
+        >
+          <SignalsPanel onClose={() => setSignals(false)} />
+        </aside>
+      )}
     </div>
   )
 }
 
-function SidebarContent({ onClose }: { onClose?: () => void }) {
+function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {
+  const item = `${ITEM} ${collapsed ? "justify-center px-0" : ""}`
   return (
-    <div className="flex min-h-0 w-full flex-col gap-3 p-3">
-      <div className="flex items-center justify-between px-1.5 pt-1.5">
+    <div className={`flex min-h-0 w-full flex-col gap-3 ${collapsed ? "items-stretch p-2" : "p-3"}`}>
+      <div className={`flex items-center pt-1.5 ${collapsed ? "flex-col gap-2" : "justify-between px-1.5"}`}>
         <Link to="/" aria-label="Midbook home" className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Logo />
+          <Logo markOnly={collapsed} />
         </Link>
+        {onToggle && (
+          <button
+            type="button"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={onToggle}
+            className="grid size-8 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="sidebar-toggle"
+          >
+            {collapsed ? <PanelLeftOpen className="size-4" aria-hidden="true" /> : <PanelLeftClose className="size-4" aria-hidden="true" />}
+          </button>
+        )}
         {onClose && (
           <button
             type="button"
@@ -92,27 +175,32 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
           </button>
         )}
       </div>
+      <AgentChip collapsed={collapsed} />
       <Link
         to="/app"
-        className="mt-2 flex items-center gap-2.5 rounded-lg border border-raised bg-raised/40 px-2.5 py-2 text-sm font-medium outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={collapsed ? "New chat" : undefined}
+        title={collapsed ? "New chat" : undefined}
+        className={`mt-2 flex items-center gap-2.5 rounded-lg border border-raised bg-raised/40 py-2 text-sm font-medium outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring ${
+          collapsed ? "justify-center" : "px-2.5"
+        }`}
         data-testid="new-chat"
       >
         <Plus className="size-4 text-accent" aria-hidden="true" />
-        New chat
+        {!collapsed && "New chat"}
       </Link>
-      <History />
+      {collapsed ? <div className="flex-1" /> : <History />}
       <nav aria-label="Console" className="flex flex-col gap-0.5 border-t border-raised/70 pt-3">
         {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={ITEM}>
-            <Icon className="size-4" aria-hidden="true" />
-            {label}
+          <NavLink key={to} to={to} className={item} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}>
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {!collapsed && label}
           </NavLink>
         ))}
       </nav>
-      <NavLink to="/app/settings" className={`${ITEM} border-t border-raised/70 pt-3`}>
-        <Settings className="size-4" aria-hidden="true" />
-        Settings and account
-      </NavLink>
+      <div className="flex flex-col gap-2 border-t border-raised/70 pt-3">
+        <AccountMenu collapsed={collapsed} itemClass={item} />
+        <WalletButton collapsed={collapsed} />
+      </div>
     </div>
   )
 }
@@ -257,5 +345,43 @@ function IconButton({
     >
       {children}
     </button>
+  )
+}
+
+// The sidebar's bottom account menu: each item opens that section of the Settings modal.
+function AccountMenu({ collapsed, itemClass }: { collapsed: boolean; itemClass: string }) {
+  const navigate = useNavigate()
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        className={`${itemClass} w-full text-left`}
+        aria-label={collapsed ? "Settings and account" : undefined}
+        title={collapsed ? "Settings and account" : undefined}
+        data-testid="account-menu"
+      >
+        <Settings className="size-4 shrink-0" aria-hidden="true" />
+        {!collapsed && "Settings and account"}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          side="top"
+          align="start"
+          sideOffset={6}
+          className="dark z-50 min-w-52 rounded-xl border border-border bg-card p-1 font-brand text-foreground shadow-2xl shadow-black/50"
+        >
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <DropdownMenu.Item
+              key={id}
+              onSelect={() => navigate(`/app/settings?s=${id}`)}
+              data-testid={`account-menu-${id}`}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground outline-none data-[highlighted]:bg-raised data-[highlighted]:text-foreground"
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }

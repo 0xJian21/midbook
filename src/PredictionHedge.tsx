@@ -1,11 +1,13 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ExternalLink, Lock } from "lucide-react"
 import { ExecutePanel } from "@/ExecutePanel"
+import { MarketView, signedUsd } from "@/MarketView"
 import { PayoffChart } from "@/PayoffChart"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, postDraftEvent, subscribePosted } from "@/lib/audit/postEvent"
+import { HederaReceipt } from "@/HederaReceipt"
 import { targetLabel } from "@/lib/chatAgent"
 import type { Session } from "@/lib/chatStore"
 import { decideAndEmit, ruleLine, type Draft } from "@/lib/draft"
@@ -52,31 +54,35 @@ async function fetchTrending(underlying: string, signal: AbortSignal): Promise<T
   return body.markets.filter((m) => typeof m?.question === "string" && Array.isArray(m.outcomes))
 }
 
-// The underlying to start from: the session's focus group, else its first group we have markets for, else ETH.
+// The underlying to start from: the session's focus group, else its first group we have markets for, else BTC.
 function startUnderlying(s?: Session): string {
   const groups = s?.snapshot?.groups ?? []
   const focus = s?.snapshot?.focus
   if (focus && isSignalUnderlying(focus)) return focus
-  return groups.map((g) => g.underlying).find(isSignalUnderlying) ?? "ETH"
+  return groups.map((g) => g.underlying).find(isSignalUnderlying) ?? "BTC"
 }
 
-type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
+export type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
 
 // The "Perp + prediction-market hedge" template (Track 5). The HL perp leg becomes a normal intent (M6
 // verdict, single-use approval token, ExecutePanel → testnet only); the Polymarket leg is preview only.
-export function PredictionHedge({ session }: { session?: Session }) {
+// initial: the chat agent's starting values when the calculator opens inside a chat (v4).
+export type HedgeStart = { underlying: string; side: PerpSide; notionalUsd: number; marketId: string | null }
+
+// readOnly (the landing page): the same live calculator, with the perp leg handed to the app instead of stated here.
+export function PredictionHedge({ session, initial, readOnly = false }: { session?: Session; initial?: HedgeStart; readOnly?: boolean }) {
   const scope: "demo" | "live" = session?.target?.kind === "demo" ? "demo" : "live"
-  const [underlying, setUnderlying] = useState(() => startUnderlying(session))
+  const [underlying, setUnderlying] = useState(() => initial?.underlying ?? startUnderlying(session))
   const group: HedgeGroup | undefined = session?.snapshot?.groups.find((g) => g.underlying === underlying)
   const position = group?.perp && Number(group.perp.szi) !== 0 ? group.perp : undefined
-  const [side, setSide] = useState<PerpSide>(() => (position && Number(position.szi) > 0 ? "long" : "short"))
-  const [notional, setNotional] = useState(String(DEFAULT_PERP_USD))
+  const [side, setSide] = useState<PerpSide>(() => initial?.side ?? (position && Number(position.szi) > 0 ? "long" : "short"))
+  const [notional, setNotional] = useState(String(initial?.notionalUsd ?? DEFAULT_PERP_USD))
   const [useOpen, setUseOpen] = useState(false)
   const [markLoad, setMark] = useState<Loaded<number> | null>(null)
   const [marketsLoad, setMarkets] = useState<Loaded<TrendingMarket[]> | null>(null)
   const mark = loadOf(markLoad, underlying)
   const markets = loadOf(marketsLoad, underlying)
-  const [marketId, setMarketId] = useState<string | null>(null)
+  const [marketId, setMarketId] = useState<string | null>(initial?.marketId ?? null)
   const [outcome, setOutcome] = useState<string | null>(null)
   const [stake, setStake] = useState<string | null>(null)
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -155,9 +161,30 @@ export function PredictionHedge({ session }: { session?: Session }) {
             {scope === "demo" && <Badge className="bg-status-drifting-bg text-status-drifting">Demo data</Badge>}
           </>
         ) : (
-          "No chat portfolio: pick the legs yourself, or open this from a chat."
+          readOnly ? "Live Hyperliquid price and Polymarket odds. Change the legs and the size." : "Pick the legs below. Ask me to check your hedge first to pre-fill them from your positions."
         )}
       </p>
+
+      <MarketView
+        underlying={underlying}
+        price={mark.status === "ok" ? mark.value : null}
+        side={side}
+        locked={locked}
+        markets={markets.status === "ok" ? usable : null}
+        chosen={hm?.market.id}
+        payoff={payoff && hm ? { maxLoss: payoff.summary.maxLossInRange, paid: payoff.summary.atThreshold.paid, pays: paysOf(hm.condition, chosenOutcome) } : null}
+        outcome={chosenOutcome}
+        onUnderlying={pickUnderlying}
+        onSide={(v) => {
+          setSide(v)
+          setOutcome(null)
+          setStake(null)
+        }}
+        onMarket={(id) => {
+          setMarketId(id)
+          setOutcome(null)
+        }}
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Fieldset title="Perp leg" venue="Hyperliquid · executes on testnet">
@@ -231,7 +258,7 @@ export function PredictionHedge({ session }: { session?: Session }) {
           )}
         </Fieldset>
 
-        <Fieldset title="Prediction leg" venue="Polymarket · preview only">
+        <Fieldset title="Prediction leg" venue="Polymarket · you place it">
           <Field label="Market" htmlFor="ph-market">
             {markets.status === "loading" ? (
               <p className="text-sm text-muted-foreground">Loading Polymarket markets…</p>
@@ -301,7 +328,7 @@ export function PredictionHedge({ session }: { session?: Session }) {
               </Field>
               {Number(stake) > MAX_STAKE_USD && (
                 <p className="text-sm text-muted-foreground" data-testid="ph-stake-clamped">
-                  Clamped to {formatUsd(MAX_STAKE_USD)}, the M6 per-order cap.
+                  Clamped to {formatUsd(MAX_STAKE_USD)}, the per-order cap.
                 </p>
               )}
             </>
@@ -345,14 +372,26 @@ export function PredictionHedge({ session }: { session?: Session }) {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <PerpLegCard
-          form={form}
-          scope={scope}
-          plan={plan}
-          openPosition={useOpen && !!openEntry}
-          onState={statePerpIntent}
-          onPlan={setPlan}
-        />
+        {readOnly ? (
+          <section className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-raised p-4" data-testid="ph-perp-open-app">
+            <div>
+              <h3 className="font-medium">Perp leg · Hyperliquid</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Placed on testnet after your single-use approval, inside your Permissions.</p>
+            </div>
+            <a href={`/app?ask=${encodeURIComponent(`Hedge a ${underlying} ${side} perp with a Polymarket market.`)}`} className="w-fit rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90">
+              Do this in Midbook
+            </a>
+          </section>
+        ) : (
+          <PerpLegCard
+            form={form}
+            scope={scope}
+            plan={plan}
+            openPosition={useOpen && !!openEntry}
+            onState={statePerpIntent}
+            onPlan={setPlan}
+          />
+        )}
         <PolymarketLegCard intent={preview} underlying={underlying} />
       </div>
       <p className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="ph-only-hl">
@@ -366,7 +405,6 @@ export function PredictionHedge({ session }: { session?: Session }) {
 // A cover stake rounded to the cent can leave a second root a few cents past the threshold: show one of them.
 const shownBreakevens = (xs: number[]) => xs.filter((x, i) => i === 0 || x - xs[i - 1] > xs[i - 1] * 0.001)
 
-const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
 
 // Drift only means something when the leg pays on the move the perp loses on.
 function driftWords(drift: number | null, form: HedgeForm, hm: HedgeMarket): string {
@@ -376,7 +414,7 @@ function driftWords(drift: number | null, form: HedgeForm, hm: HedgeMarket): str
   return `${word} (${pct(drift, 0)} drift)`
 }
 
-function PerpLegCard({
+export function PerpLegCard({
   form,
   scope,
   plan,
@@ -415,7 +453,7 @@ function PerpLegCard({
         <p className="text-sm text-muted-foreground">
           {form.side === "long"
             ? LONG_NOT_EXECUTABLE
-            : "States a sell that opens the short, checked against the M6 caps. You approve it with a single-use key, then execute one IOC order on testnet."}
+            : "States a sell that opens the short, checked against your caps. You approve it with a single-use approval, then execute one IOC order on testnet."}
         </p>
         <Button className="h-9 rounded-full px-5" disabled={!draftable} onClick={onState} data-testid="ph-state-perp">
           State the perp intent
@@ -472,11 +510,7 @@ function PerpLegCard({
               The server has not recorded this approval yet, so Execute is unavailable.
             </p>
           ))}
-        {plan?.auditSeq !== undefined && (
-          <p className="text-sm" data-testid="ph-audit">
-            Recorded on the Hedera testnet audit log as #{plan.auditSeq}.
-          </p>
-        )}
+        <HederaReceipt id={d.id} />
         <p className="text-sm text-muted-foreground">
           {denied ? "Nothing is sent to the exchange." : d.status === "drafted" ? "Approving records your decision only. Nothing is sent to the exchange." : ""}
         </p>
@@ -514,11 +548,11 @@ function PerpLegCard({
 
 function PolymarketLegCard({ intent, underlying }: { intent: ReturnType<typeof polymarketIntent>; underlying: string }) {
   return (
-    <section className="min-w-0 space-y-3 rounded-2xl border border-dashed border-raised p-4" aria-label="Polymarket leg preview" data-testid="ph-poly-leg">
+    <section className="min-w-0 space-y-3 rounded-2xl border border-dashed border-raised p-4" aria-label="Polymarket leg" data-testid="ph-poly-leg">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">Prediction leg · Polymarket</h3>
         <Badge className="bg-raised text-muted-foreground" data-testid="ph-poly-badge">
-          Preview · not executable
+          You place it on Polymarket
         </Badge>
       </div>
       {intent ? (
@@ -543,7 +577,7 @@ function PolymarketLegCard({ intent, underlying }: { intent: ReturnType<typeof p
               className="inline-flex items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline"
               data-testid="ph-poly-link"
             >
-              View the market on Polymarket
+              Open on Polymarket
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           )}

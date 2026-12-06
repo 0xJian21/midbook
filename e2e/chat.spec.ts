@@ -63,7 +63,7 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   await page.setViewportSize({ width: 1440, height: 900 })
   const { posts, executed, exchange } = await mockAll(page)
   await page.goto("/app")
-  await expect(page.getByRole("heading", { name: "Check your hedge" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "What should we look at?" })).toBeVisible()
   await expect(page.getByTestId("lock-line")).toContainText("Read-only by default. Midbook can never withdraw.")
   await expect(page.getByTestId("result-panel")).toHaveCount(0)
 
@@ -122,8 +122,31 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   expect(executed).toHaveLength(1)
   expect(executed[0]).toMatchObject({ underlying: "ETH", market: "ETH", side: "sell", notionalUsd: 90, scope: "live" })
   expect(exchange).toHaveLength(0)
-  await expect(page.getByTestId("chat-audit")).toContainText("Recorded on the Hedera testnet audit log as #205.")
-  await expect(page.getByTestId("chat-audit-link")).toHaveAttribute("href", "https://hashscan.io/testnet/topic/0.0.7654321")
+  // Receipt on Hedera: the intent and the approval, each with its hash; Verify re-reads them from the mirror node.
+  const receipt = page.getByTestId("hedera-receipt")
+  await expect(receipt.getByTestId("hedera-receipt-row")).toHaveText([/Intent\s*#101\s*[0-9a-f]{8}…/, /Your approval\s*#102/])
+  await expect(receipt.getByTestId("hedera-receipt-link")).toHaveAttribute("href", "https://hashscan.io/testnet/topic/0.0.7654321")
+  await expect(receipt).toContainText("Every move the agent makes is provable on Hedera.")
+  await receipt.getByTestId("hedera-receipt-verify").click()
+  await expect(receipt.getByTestId("hedera-receipt-verified")).toBeVisible()
+  // A message that no longer matches the local record is called out.
+  posts.onChain.set(102, posts.onChain.get(102)!.replace('"notionalUsd":90', '"notionalUsd":9000'))
+  await receipt.getByTestId("hedera-receipt-verify").click()
+  await expect(receipt.getByTestId("hedera-receipt-row").nth(1)).toContainText("Does not match the record on Hedera")
+  await expect(receipt.getByTestId("hedera-receipt-verified")).toHaveCount(0)
+
+  // The agent ledger anchors the session's decision trail as one message: the hash and counts only.
+  const ledger = page.getByTestId("session-ledger")
+  await expect(ledger.getByTestId("session-ledger-counts")).toContainText("1 intent ·")
+  await ledger.getByTestId("session-ledger-anchor").click()
+  await expect(ledger.getByTestId("session-ledger-anchor")).toHaveText("Anchored")
+  const anchored = posts.at(-1)!
+  expect(anchored).toMatchObject({ type: "session_ledger", trailHash: expect.stringMatching(/^[0-9a-f]{64}$/) })
+  expect(JSON.stringify(anchored)).not.toContain("Read Hyperliquid")
+  await ledger.getByTestId("ledger-receipt-verify").click()
+  await expect(ledger.getByTestId("ledger-receipt-verified")).toBeVisible()
+  await ledger.getByTestId("session-ledger-toggle").click()
+  await expect(ledger.getByTestId("session-ledger-trail")).toContainText("Read Hyperliquid positions")
   await expect(panel.getByTestId("result-status")).toHaveText("Filled on testnet")
   await expect(page.getByTestId("mascot").last()).toHaveAttribute("data-state", "happy")
 
@@ -131,12 +154,12 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   const url = page.url()
   await page.reload()
   const history = page.getByTestId("chat-history")
-  await expect(history.getByRole("link", { name: "Check 0x3333…3333" })).toHaveAttribute("aria-current", "page")
+  await expect(history.getByRole("link", { name: "Wallet check" })).toHaveAttribute("aria-current", "page")
   await expect(page.getByTestId("exec-result-ETH")).toHaveText("Filled 0.0299 ETH at 3011.9 on testnet, order 777.")
   await expect(page.getByTestId("tool-cards").getByRole("button")).toHaveCount(5)
 
   // Rename.
-  await history.getByRole("button", { name: "Rename Check 0x3333…3333" }).click()
+  await history.getByRole("button", { name: "Rename Wallet check" }).click()
   await page.getByLabel("Chat name").fill("My ETH basis")
   await page.getByLabel("Chat name").press("Enter")
   await expect(history.getByRole("link", { name: "My ETH basis" })).toBeVisible()
@@ -243,10 +266,11 @@ test.describe("390px", () => {
     await page.getByRole("button", { name: "Open menu" }).click()
     const drawer = page.getByTestId("drawer")
     await expect(drawer).toBeVisible()
-    for (const name of ["New chat", "Strategies", "Plugins", "Portfolio", "Settings and account"]) {
+    for (const name of ["New chat", "Portfolio", "Strategies", "Plugins"]) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible()
     }
-    await expect(drawer.getByRole("link", { name: "Check 0x3333…3333" })).toBeVisible()
+    await expect(drawer.getByRole("button", { name: "Settings and account" })).toBeVisible()
+    await expect(drawer.getByRole("link", { name: "Wallet check" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
 
@@ -264,13 +288,17 @@ test("the sidebar links every console page and no longer links Overview or Slide
   const sidebar = page.getByRole("complementary", { name: "Sidebar" })
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveCount(0)
   await expect(sidebar.getByRole("link", { name: "Slides" })).toHaveCount(0)
-  for (const [name, heading] of [
-    ["Strategies", "Strategies"],
-    ["Plugins", "Connectors"],
-    ["Portfolio", "Portfolio"],
-    ["Settings and account", "Settings and account"],
+  await sidebar.getByRole("link", { name: "Portfolio", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Portfolio", level: 1 })).toBeVisible()
+  // Strategies and Plugins open the Settings modal over the chat, at their section.
+  for (const [name, section] of [
+    ["Strategies", "strategies"],
+    ["Plugins", "plugins"],
   ]) {
     await sidebar.getByRole("link", { name, exact: true }).click()
-    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible()
+    await expect(page.getByTestId("settings-modal")).toBeVisible()
+    await expect(page.getByTestId(`settings-nav-${section}`)).toHaveAttribute("aria-current", "true")
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("settings-modal")).toHaveCount(0)
   }
 })

@@ -2,10 +2,9 @@
 // the group to talk about and the fix M6 would allow. Pure: no I/O; only intent ids are random.
 import type { ChatTarget, Headline, Risk, Snapshot, ToolStep } from "./chatStore"
 import { describeDraft, draftHedgeFix, ruleLine, type Draft } from "./draft"
-import { DEFAULT_POLICY_CONFIG } from "./policy/config"
-import { pct, shortAddress, signedUsd, size, unsignedPct } from "./format"
+import { DEFAULT_PERMISSIONS, policyFor, type Permissions } from "./permissions"
+import { pct, signedUsd, size, unsignedPct } from "./format"
 import {
-  DRIFT_ALERT_PCT,
   LIQ_DISTANCE_ALERT_PCT,
   formatPrice,
   formatUsd,
@@ -32,17 +31,19 @@ const cap = (lines: string[]) =>
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`)
 
-export const targetLabel = (t: ChatTarget) => (t.kind === "demo" ? "the demo portfolio" : shortAddress(t.address))
+// Never a raw address on screen: the signed-in wallet is "your wallet", any other read is "this wallet".
+export const targetLabel = (t: ChatTarget, own?: string | null) =>
+  t.kind === "demo" ? "the demo portfolio" : own && own.toLowerCase() === t.address.toLowerCase() ? "your wallet" : "this wallet"
 
 // Spot long vs perp short across the hedged groups: how much of the spot the shorts cover, and the USD left uncovered.
-export function headlineOf(groups: HedgeGroup[]): Headline {
+export function headlineOf(groups: HedgeGroup[], driftPct = DEFAULT_PERMISSIONS.driftPct): Headline {
   const hedged = groups.filter((g) => g.hedged)
   const spot = hedged.reduce((s, g) => s + (g.spotNotional ?? 0), 0)
   const short = hedged.reduce((s, g) => s + g.perpShortNotional, 0)
   const exposedUsd = hedged.reduce((s, g) => s + Math.abs((g.spotNotional ?? 0) - g.perpShortNotional), 0)
   const risk: Risk = hedged.some((g) => isLiqAlert(g.liqDistance))
     ? "breached"
-    : hedged.some((g) => isDriftAlert(g.drift))
+    : hedged.some((g) => isDriftAlert(g.drift, driftPct))
       ? "drifting"
       : "healthy"
   return { hedgedPct: spot > 0 ? (short / spot) * 100 : null, exposedUsd, groups: hedged.length, risk }
@@ -50,8 +51,8 @@ export function headlineOf(groups: HedgeGroup[]): Headline {
 
 // The group a fix is stated for: the most drifted one M6 allows a fix for, else the most drifted one.
 // Without drift: the one nearest liquidation, else the biggest.
-function pickFocus(hedged: HedgeGroup[], fixes: Map<string, Draft>): HedgeGroup | null {
-  const drifted = hedged.filter((g) => isDriftAlert(g.drift)).sort((a, b) => Math.abs(b.drift!) - Math.abs(a.drift!))
+function pickFocus(hedged: HedgeGroup[], fixes: Map<string, Draft>, driftPct: number): HedgeGroup | null {
+  const drifted = hedged.filter((g) => isDriftAlert(g.drift, driftPct)).sort((a, b) => Math.abs(b.drift!) - Math.abs(a.drift!))
   const allowed = drifted.find((g) => fixes.get(g.underlying)?.decision.kind === "allow")
   if (allowed ?? drifted[0]) return allowed ?? drifted[0]
   const nearLiq = hedged.filter((g) => isLiqAlert(g.liqDistance)).sort((a, b) => Math.abs(a.liqDistance!) - Math.abs(b.liqDistance!))
@@ -60,28 +61,30 @@ function pickFocus(hedged: HedgeGroup[], fixes: Map<string, Draft>): HedgeGroup 
 }
 
 // fixedNotionalUsd: the chat's Adjust size, stated instead of the full drift gap. M6 still checks it.
-export function analyse(p: Portfolio, now: number, fixedNotionalUsd?: number): Analysis {
+// rules: the user's Permissions (drift threshold, caps and coins), which only tighten the server's.
+export function analyse(p: Portfolio, now: number, fixedNotionalUsd?: number, rules: Permissions = DEFAULT_PERMISSIONS): Analysis {
+  const config = policyFor(rules)
   const groups = groupLegs(p.positions, p.balances, p.markets)
   const hedged = groups.filter((g) => g.hedged)
   const ungrouped = groups.filter((g) => !g.hedged)
   const fixes = new Map<string, Draft>()
-  for (const g of hedged.filter((g) => isDriftAlert(g.drift))) {
-    const d = draftHedgeFix(g, undefined, undefined, now, fixedNotionalUsd)
+  for (const g of hedged.filter((g) => isDriftAlert(g.drift, rules.driftPct))) {
+    const d = draftHedgeFix(g, config, undefined, now, fixedNotionalUsd)
     if (d) fixes.set(g.underlying, d)
   }
-  const focus = pickFocus(hedged, fixes)
+  const focus = pickFocus(hedged, fixes, rules.driftPct)
   const fix = focus ? (fixes.get(focus.underlying) ?? null) : null
 
   const steps: ToolStep[] = [
     readStep(p),
-    groupStep(hedged, ungrouped),
+    groupStep(hedged, ungrouped, rules.driftPct),
     fundingStep(hedged),
     liqStep(hedged),
-    policyStep(hedged, fixes, fix),
+    policyStep(hedged, fixes, fix, rules),
   ]
   return {
     steps,
-    headline: headlineOf(groups),
+    headline: headlineOf(groups, rules.driftPct),
     snapshot: {
       groups,
       account: { accountValue: p.accountValue, totalMarginUsed: p.totalMarginUsed },
@@ -106,22 +109,22 @@ function readStep(p: Portfolio): ToolStep {
   }
 }
 
-function groupStep(hedged: HedgeGroup[], ungrouped: HedgeGroup[]): ToolStep {
+function groupStep(hedged: HedgeGroup[], ungrouped: HedgeGroup[], driftPct: number): ToolStep {
   const lines = hedged.map(
     (g) =>
       `${g.underlying}: spot ${formatUsd(g.spotNotional ?? 0)} vs short ${formatUsd(g.perpShortNotional)}, drift ${pct(g.drift!)}${
-        isDriftAlert(g.drift) ? (g.drift! > 0 ? " (under-hedged)" : " (over-hedged)") : ""
+        isDriftAlert(g.drift, driftPct) ? (g.drift! > 0 ? " (under-hedged)" : " (over-hedged)") : ""
       }`,
   )
   if (ungrouped.length > 0) lines.push(`Ungrouped legs (no drift computed): ${ungrouped.map((g) => g.underlying).join(", ")}`)
-  const drifted = hedged.filter((g) => isDriftAlert(g.drift)).map((g) => g.underlying)
+  const drifted = hedged.filter((g) => isDriftAlert(g.drift, driftPct)).map((g) => g.underlying)
   return {
     id: "groups",
     title: "Grouped hedges",
     result:
       hedged.length === 0
         ? "No spot + perp short pairs"
-        : `${plural(hedged.length, "hedge group")}${drifted.length ? `, ${list(drifted)} drifted past ${DRIFT_ALERT_PCT}%` : `, all within ${DRIFT_ALERT_PCT}%`}`,
+        : `${plural(hedged.length, "hedge group")}${drifted.length ? `, ${list(drifted)} drifted past ${driftPct}%` : `, all within ${driftPct}%`}`,
     detail: cap(lines.length ? lines : ["A hedge group is a spot balance and a perp short on the same underlying."]),
     status: drifted.length ? "warn" : "ok",
   }
@@ -170,13 +173,13 @@ function liqStep(hedged: HedgeGroup[]): ToolStep {
   }
 }
 
-function policyStep(hedged: HedgeGroup[], fixes: Map<string, Draft>, fix: Draft | null): ToolStep {
-  const c = DEFAULT_POLICY_CONFIG
+function policyStep(hedged: HedgeGroup[], fixes: Map<string, Draft>, fix: Draft | null, rules: Permissions): ToolStep {
+  const c = policyFor(rules)
   const caps = `M6 caps: ${formatUsd(c.maxOrderUsd)} per order, ${formatUsd(c.maxDayUsd)} per day, Hyperliquid testnet only.`
-  const lines = [...fixes.values()].map((d) => `${d.underlying}: ${describeDraft(d)}. ${ruleLine(d.decision)}`)
+  const lines = [...fixes.values()].map((d) => `${d.underlying}: ${describeDraft(d)}. ${ruleLine(d.decision, c)}`)
   let result: string
   if (hedged.length === 0) result = "Nothing to fix"
-  else if (!fix) result = `No fix needed, drift within ${DRIFT_ALERT_PCT}%`
+  else if (!fix) result = `No fix needed, drift within ${rules.driftPct}%`
   else if (fix.decision.kind === "allow") result = `${fix.underlying} fix (${formatUsd(fix.notionalUsd)}) within your limits`
   else result = `${fix.underlying} fix (${formatUsd(fix.notionalUsd)}) is over the caps`
   return {

@@ -140,12 +140,42 @@ export async function resolveName(name: string, deps: Deps): Promise<IdentityRes
   return { ok: true, identity: { name, avatar: await avatarOf(name, deps) } }
 }
 
+// The address a name points to, for adding "name.eth" to a portfolio cluster. A reverted call or no address is none.
+export async function resolveAddress(name: string, deps: Deps): Promise<{ ok: true; address: string | null } | { ok: false }> {
+  if (!isDisplayableName(name)) return { ok: true, address: null }
+  const r = await ethCall(UNIVERSAL_RESOLVER, encodeAddr(name), deps)
+  if (!r.ok) return r.reverted ? { ok: true, address: null } : { ok: false }
+  return { ok: true, address: readAddress(r.result) }
+}
+
 export const AGENT_LABEL = "Midbook"
 
-// What the console and Telegram call for the agent's identity. M11 (MCP metadata) can call it too.
-export async function agentIdentity(env: { MIDBOOK_AGENT_ENS?: string; MIDBOOK_ETH_RPC_URL?: string }, deps: { fetch: typeof fetch }): Promise<{ label: string; ens: Identity | null }> {
+// The agent's text records (v4 Track 7), read with the name. Short, plain values only; anything else is dropped.
+export const AGENT_RECORDS = ["description", "url", "hedera-topic", "permissions"] as const
+export type AgentRecords = Partial<Record<(typeof AGENT_RECORDS)[number], string>>
+export const SEPOLIA_RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com"
+
+async function textOf(name: string, key: string, deps: Deps): Promise<string | null> {
+  const r = await ethCall(UNIVERSAL_RESOLVER, encodeResolve(name, encodeText(name, key)), deps)
+  const v = r.ok ? readText(r.result) : null
+  return v && v.length <= 200 && /^[^\p{Cc}]+$/u.test(v) ? v : null
+}
+
+export type AgentEns = Identity & { network: "mainnet" | "sepolia"; records: AgentRecords }
+
+// What the console and Telegram call for the agent's identity. MIDBOOK_AGENT_ENS_CHAIN=sepolia reads the name on
+// Sepolia (the testnet subname), over MIDBOOK_SEPOLIA_RPC_URL or the keyless public default.
+export async function agentIdentity(
+  env: { MIDBOOK_AGENT_ENS?: string; MIDBOOK_ETH_RPC_URL?: string; MIDBOOK_AGENT_ENS_CHAIN?: string; MIDBOOK_SEPOLIA_RPC_URL?: string },
+  deps: { fetch: typeof fetch },
+): Promise<{ label: string; ens: AgentEns | null }> {
   const name = env.MIDBOOK_AGENT_ENS?.trim().toLowerCase()
   if (!name) return { label: AGENT_LABEL, ens: null }
-  const r = await resolveName(name, { fetch: deps.fetch, rpcUrl: env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
-  return { label: AGENT_LABEL, ens: r.ok ? r.identity : null }
+  const network = env.MIDBOOK_AGENT_ENS_CHAIN?.trim().toLowerCase() === "sepolia" ? "sepolia" : "mainnet"
+  const rpc = { fetch: deps.fetch, rpcUrl: network === "sepolia" ? env.MIDBOOK_SEPOLIA_RPC_URL || SEPOLIA_RPC_URL : env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL }
+  const r = await resolveName(name, rpc)
+  if (!r.ok || !r.identity) return { label: AGENT_LABEL, ens: null }
+  const values = await Promise.all(AGENT_RECORDS.map((k) => textOf(name, k, rpc)))
+  const records: AgentRecords = Object.fromEntries(AGENT_RECORDS.flatMap((k, i) => (values[i] ? [[k, values[i]]] : [])))
+  return { label: AGENT_LABEL, ens: { ...r.identity, network, records } }
 }

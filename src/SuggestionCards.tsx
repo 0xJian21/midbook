@@ -19,7 +19,7 @@ const endsOn = (iso: string | null) =>
   iso ? `ends ${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : "no end date"
 
 export const PREVIEW_ONLY_TEXT =
-  "Polymarket runs on mainnet only and has no testnet. Midbook only executes on Hyperliquid testnet, each order approved with a one-time key, so a Polymarket leg is shown as a preview and never placed."
+  "Polymarket runs on mainnet only and has no testnet. Midbook only executes on Hyperliquid testnet, each order needing its own single-use approval, so a Polymarket leg is shown as a preview and never placed."
 
 export function TrendsView({ m }: { m: TrendsMessage }) {
   const hedges = m.suggestions.filter((s): s is Suggestion & { intent: PolymarketPreviewIntent } => s.intent !== null)
