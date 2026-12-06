@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:http"
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
 import { handleChatHttp } from "./api/chat-route.ts"
@@ -7,7 +7,9 @@ import { handleConfigHttp } from "./api/config-route.ts"
 import { execFileSync } from "node:child_process"
 
 // The commit this server was started from, so the live URL can be checked against the branch. Public, not a secret.
+// On Vercel there is no git checkout: the build sets MIDBOOK_BUILD_COMMIT.
 const BUILD_COMMIT = (() => {
+  if (process.env.MIDBOOK_BUILD_COMMIT) return process.env.MIDBOOK_BUILD_COMMIT
   try {
     return execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()
   } catch {
@@ -50,14 +52,21 @@ function isApiPath(pathname: string): boolean {
 // (see clientIp). /api/execute checks approvals against the same AuditService that /api/audit posts
 // through; the testnet signer reads HL_TESTNET_AGENT_KEY from `env` at call time, and without it
 // execute answers not_configured.
-export function createProdServer(opts: {
+type ProdOpts = {
   distDir: string
   env: Env
   auditService?: AuditService
   ledger?: Ledger
   fetch?: typeof globalThis.fetch
   now?: () => Date
-}): Server {
+}
+
+export function createProdServer(opts: ProdOpts): Server {
+  return createServer(createProdHandler(opts))
+}
+
+// The request handler alone, for the Vercel function (server/vercel.ts), which serves only /api/*.
+export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: ServerResponse) => Promise<unknown> {
   const { distDir, env } = opts
   const fetchFn = opts.fetch ?? fetch
   const now = opts.now ?? (() => new Date())
@@ -67,12 +76,13 @@ export function createProdServer(opts: {
     createAuditService({
       client: createSdkClient(env),
       fetch: fetchFn,
-      getTopicId: () => (offline ? null : resolveTopicId(env, readConfigTopicId())),
+      getTopicId: () => (offline ? null : resolveTopicId(env, env.HEDERA_TOPIC_ID ? null : readConfigTopicId())),
       now,
     })
   const execute: ExecuteDeps = {
     audit,
-    ledger: opts.ledger ?? createLedger(path.resolve(".midbook", "m7-daily.json")),
+    // MIDBOOK_LEDGER_PATH: where the day cap is kept (Vercel's only writable place is /tmp).
+    ledger: opts.ledger ?? createLedger(env.MIDBOOK_LEDGER_PATH || path.resolve(".midbook", "m7-daily.json")),
     signer: demoSigner(env),
     fetch: fetchFn,
     now: () => now().getTime(),
@@ -81,7 +91,7 @@ export function createProdServer(opts: {
   const ethReadOpts = { env, fetch: fetchFn, offline, now: () => now().getTime() }
   const serveStatic = createStaticHandler(distDir)
 
-  return createServer(async (req, res) => {
+  return async (req, res) => {
     try {
       const pathname = (req.url ?? "").split(/[?#]/)[0]
       if (pathname === "/api/explain") {
@@ -119,5 +129,5 @@ export function createProdServer(opts: {
         res.end(JSON.stringify({ error: "Internal error." }))
       } else res.destroy()
     }
-  })
+  }
 }

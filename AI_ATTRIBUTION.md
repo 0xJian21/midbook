@@ -829,3 +829,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `FEEDBACK.md`, `docs/ENS_RECORDS.md` | Claude Code (Opus) for Jian | v7: Uniswap developer feedback; the ENS text records to publish on midbook.eth (values, ENS app steps, a cast loop) |
 | `docs/SUBMISSION.md`, `docs/prompts/v7-demo.md`, `docs/screenshots/v7/*.png` | Claude Code (Opus) for Jian | v7: paste-ready submission text, the v7 task prompt, v7 screenshots (Playwright on the live URL, fresh contexts) |
 | `src/Intro.tsx` | Claude Code (Opus) for Jian | v7: /intro, five silent auto-advancing slides from the landing beats for screen recording |
+| `server/vercel.ts`, `scripts/vercel-build.mjs` | Claude Code (Opus) for Jian | Vercel: the prod handler as one /api function; Build Output API v3 for vercel deploy --prebuilt |
