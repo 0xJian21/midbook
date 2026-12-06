@@ -7,6 +7,7 @@ import { ledgerEvent, trailHash, trailOf, type Trail } from "@/lib/ledger"
 import { loadPermissions } from "@/lib/permissions"
 
 const KEY = "midbook.ledger.v1"
+const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`
 type Anchored = { hash: string; trail: Trail }
 function loadAnchored(id: string): Anchored | null {
   try {
@@ -64,7 +65,7 @@ export function SessionLedger({ s }: { s: Session }) {
         <ScrollText className="size-4 text-accent" aria-hidden="true" />
         <h3 className="text-sm font-semibold">Agent ledger</h3>
         <span className="text-xs text-muted-foreground" data-testid="session-ledger-counts">
-          {trail.news.length} news · {trail.markets.length} markets · {trail.tools.length} reads · {trail.intents.length} intents · caps ${trail.permission.maxOrderUsd}/order, drift{" "}
+          {trail.news.length} news · {n(trail.markets.length, "market")} · {n(trail.tools.length, "read")} · {n(trail.intents.length, "intent")} · caps ${trail.permission.maxOrderUsd}/order, drift{" "}
           {trail.permission.driftPct}%
         </span>
         <span className="flex-1" />

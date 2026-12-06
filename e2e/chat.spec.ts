@@ -137,7 +137,7 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
 
   // The agent ledger anchors the session's decision trail as one message: the hash and counts only.
   const ledger = page.getByTestId("session-ledger")
-  await expect(ledger.getByTestId("session-ledger-counts")).toContainText("1 intents")
+  await expect(ledger.getByTestId("session-ledger-counts")).toContainText("1 intent ·")
   await ledger.getByTestId("session-ledger-anchor").click()
   await expect(ledger.getByTestId("session-ledger-anchor")).toHaveText("Anchored")
   const anchored = posts.at(-1)!
