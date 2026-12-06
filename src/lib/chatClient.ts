@@ -24,7 +24,7 @@ export type ChatEvent =
 export type ChatRequest = {
   sessionId: string
   turns: { role: "user" | "assistant"; content: string }[]
-  context: { address: string | null; attachments: ChatAttachment[]; rules: Permissions }
+  context: { address: string | null; attachments: ChatAttachment[]; rules: Permissions; demo?: boolean }
 }
 
 // "fallback": the agent is not set up (no key) or unreachable, so the caller answers with the rule-based chat.

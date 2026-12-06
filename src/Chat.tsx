@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { HederaReceipt } from "@/HederaReceipt"
+import { hedgeImpact } from "@/lib/hedgeImpact"
 import { SessionLedger } from "@/SessionLedger"
 import { targetLabel } from "@/lib/chatAgent"
 import { decidePlan, sendMessage, stateFix } from "@/lib/chatRun"
@@ -698,6 +699,7 @@ function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; l
         draft={d}
         source={m.source}
         why={intentWhy(d, m.cited ?? (d.status === "drafted" ? (s.sources ?? []) : []))}
+        impact={hedgeImpact(m.group, d)}
         onApprove={() => decidePlan(s.id, m.id, d, "approved", m.source)}
         onReject={() => decidePlan(s.id, m.id, d, "rejected", m.source)}
         actions={latest && d.status === "drafted" ? <Adjust sessionId={s.id} /> : undefined}

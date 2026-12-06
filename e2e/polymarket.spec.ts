@@ -55,7 +55,7 @@ async function send(page: Page, text: string) {
   await page.getByRole("button", { name: "Send" }).click()
 }
 
-test("an address check ends with Polymarket trends and a preview-only suggestion, kept after a reload", async ({ page }) => {
+test("an address check stays on Hyperliquid; asked, Polymarket trends add a preview-only suggestion, kept after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const { executed } = await mockChat(page)
   const asked = await mockTrending(page, { status: 200, body: { ok: true, markets: [DIP, UPDOWN], fetchedAt: 1 } })
@@ -63,6 +63,8 @@ test("an address check ends with Polymarket trends and a preview-only suggestion
   await send(page, SMALL_ADDRESS)
 
   await expect(page.getByTestId("draft-card-ETH")).toBeVisible()
+  await expect(page.getByTestId("trends")).toHaveCount(0)
+  await send(page, "polymarket trends")
   const trends = page.getByTestId("trends")
   await expect(trends.getByTestId("tool-result-polymarket")).toHaveText("2 markets for ETH")
   expect(asked).toEqual(["ETH"])
@@ -117,6 +119,8 @@ test("a failed trends read says so honestly and shows no markets", async ({ page
   await mockTrending(page, { status: 502, body: { ok: false, error: "upstream_failed" } })
   await page.goto("/app")
   await send(page, SMALL_ADDRESS)
+  await expect(page.getByTestId("draft-card-ETH")).toBeVisible()
+  await send(page, "polymarket trends")
   await expect(page.getByTestId("tool-result-polymarket")).toHaveText("Failed")
   await expect(page.getByTestId("trends-error")).toContainText("I couldn't read Polymarket trends: Polymarket's public API did not answer")
   await expect(page.getByTestId("suggestion-card")).toHaveCount(0)
@@ -148,6 +152,8 @@ test.describe("390px", () => {
     await mockTrending(page, { status: 200, body: { ok: true, markets: [DIP, UPDOWN], fetchedAt: 1 } })
     await page.goto("/app")
     await send(page, SMALL_ADDRESS)
+    await expect(page.getByTestId("draft-card-ETH")).toBeVisible()
+    await send(page, "polymarket trends")
     await expect(page.getByTestId("suggestion-card")).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })

@@ -124,7 +124,10 @@ describe("draftHedgeFix returns null", () => {
   it("when the group is not hedged", () => {
     const g = groupLegs([], [{ coin: "UETH", total: "10", hold: "0" }], { ETH: { markPx: 3000, funding: 0 } })[0]
     expect(g.hedged).toBe(false)
-    expect(draftHedgeFix(g, undefined, undefined, NOW)).toBeNull()
+    // Spot with no perp short yet: the fix opens the short for the whole balance.
+    const d = draftHedgeFix(g, undefined, undefined, NOW)!
+    expect(d).toMatchObject({ side: "sell", size: 10, driftBefore: 100, driftAfter: 0 })
+    expect(draftHedgeFix(g, undefined, undefined, NOW, 300)).toMatchObject({ side: "sell", size: 0.1, notionalUsd: 300 })
   })
   it("when drift is null", () => {
     expect(draftHedgeFix({ ...under(), drift: null }, undefined, undefined, NOW)).toBeNull()
@@ -139,9 +142,8 @@ describe("draftHedgeFix returns null", () => {
     expect(draftHedgeFix({ ...g, spot: { coin: "UETH", total: "abc", hold: "0" } }, undefined, undefined, NOW)).toBeNull()
     expect(draftHedgeFix({ ...g, perp: { ...g.perp!, szi: "NaN" } }, undefined, undefined, NOW)).toBeNull()
   })
-  it("when there is no spot or no perp leg", () => {
+  it("when there is no spot leg", () => {
     expect(draftHedgeFix({ ...under(), spot: undefined }, undefined, undefined, NOW)).toBeNull()
-    expect(draftHedgeFix({ ...under(), perp: undefined }, undefined, undefined, NOW)).toBeNull()
   })
   it("when the group is exactly hedged", () => {
     expect(draftHedgeFix(group({ spot: "10", short: "10", mark: 3000 }), undefined, undefined, NOW)).toBeNull()

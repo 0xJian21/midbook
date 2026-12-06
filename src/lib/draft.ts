@@ -50,11 +50,14 @@ export function draftHedgeFix(
   // Optional (the console's testnet order size): state the fix at this notional instead of the full gap. Still M6-checked.
   fixedNotionalUsd?: number,
 ): Draft | null {
-  if (!group.hedged || group.drift === null || !group.spot || !group.perp || group.mark === null) return null
+  // A spot balance with no perp short yet is fully unhedged: the fix opens the short (drift 100%).
+  if (!group.spot || group.mark === null) return null
+  if (group.perp && (!group.hedged || group.drift === null)) return null
   const spotTotal = Number(group.spot.total)
-  const perpShort = Math.abs(Number(group.perp.szi))
+  const perpShort = group.perp ? Math.abs(Number(group.perp.szi)) : 0
   const mark = group.mark
-  if (![spotTotal, perpShort, mark, group.drift].every(Number.isFinite) || mark <= 0) return null
+  const driftBefore = group.perp ? group.drift : 100
+  if (driftBefore === null || ![spotTotal, perpShort, mark, driftBefore].every(Number.isFinite) || mark <= 0 || spotTotal <= 0) return null
 
   // Positive gap: under-hedged, sell more perp. Negative: over-hedged, buy back.
   const gap = spotTotal - perpShort
@@ -81,7 +84,7 @@ export function draftHedgeFix(
     size: sizeCoins,
     market: group.underlying,
     notionalUsd,
-    driftBefore: group.drift,
+    driftBefore,
     driftAfter,
     decision,
     status: "drafted",

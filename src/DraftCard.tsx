@@ -6,6 +6,7 @@ import { describeDraft, ruleLine, type Draft, type DraftStatus } from "@/lib/dra
 import { pct, size } from "@/lib/format"
 import { demoPreview, fetchExecutionPreview, type ExecutionPreview } from "@/lib/executionPreview"
 import { formatUsd } from "@/lib/hedge"
+import type { HedgeImpact } from "@/lib/hedgeImpact"
 import { QUOTE_TITLE, fetchQuote, type QuoteState } from "@/lib/quote"
 
 const STATUS_LABEL: Record<DraftStatus, string> = { drafted: "Intent stated", approved: "Approved", rejected: "Rejected" }
@@ -24,8 +25,11 @@ export function DraftCard({
   actions,
   children,
   why,
+  impact,
 }: {
   draft: Draft
+  // The intent in dollars for a 10% drop (chat intents); omitted where no spot balance is known.
+  impact?: HedgeImpact | null
   source: DataSource
   // Why the intent was stated (the chat's drift reason plus any cited news source). Plain text.
   why?: string
@@ -67,6 +71,7 @@ export function DraftCard({
           {why}
         </p>
       )}
+      {impact && <ImpactLines u={u} i={impact} />}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-5">
         <Item label="Side" value={d.side === "sell" ? "Sell (add to short)" : "Buy (reduce-only)"} />
         <Item label="Size" value={`${size(preview.size)} ${d.market}`} testid={`draft-size-${u}`} />
@@ -104,10 +109,31 @@ export function DraftCard({
         </div>
       )}
       <p className="text-sm text-muted-foreground" data-testid={`draft-footer-${u}`}>
-        {denied ? "Nothing is sent to the exchange." : "Approving records your decision only. Nothing is sent to the exchange."}
+        {denied ? "Nothing is sent to the exchange." : "Approving records your decision and unlocks one testnet order; nothing is sent until you place it."}
       </p>
       {children}
     </div>
+  )
+}
+
+const signed = (n: number) => `${n < 0 ? "−" : "+"}${formatUsd(Math.abs(n))}`
+
+function ImpactLines({ u, i }: { u: string; i: HedgeImpact }) {
+  return (
+    <ul className="space-y-1 rounded-xl border border-raised bg-background/40 p-3 text-sm" data-testid={`draft-impact-${u}`}>
+      <li>
+        You hold {size(i.holdCoins)} {u} ({formatUsd(i.holdUsd)}).
+      </li>
+      <li>
+        If {u} drops {i.dropPct}%, you lose <span className="font-medium text-destructive">{formatUsd(i.spotLoss)}</span>.
+      </li>
+      <li>
+        After this order the perp short pays <span className="font-medium text-status-healthy">{signed(i.shortPays)}</span>.
+      </li>
+      <li className="font-medium" data-testid={`draft-impact-net-${u}`}>
+        Net: {signed(i.net)}
+      </li>
+    </ul>
   )
 }
 

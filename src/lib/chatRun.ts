@@ -90,12 +90,13 @@ export async function sendMessage(
       return void sayText(sessionId, BAD_ADDRESS_TEXT, { tone: "alert" })
     case "need_address":
       return void sayText(sessionId, NEED_ADDRESS_TEXT)
+    // A wallet check stays on Hyperliquid: Polymarket ideas show only when you ask for them.
     case "check":
-      return runCheck(sessionId, { kind: "address", address: intent.address }, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
+      return runCheck(sessionId, { kind: "address", address: intent.address }, userInitiated)
     case "demo":
-      return runCheck(sessionId, { kind: "demo" }, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
+      return runCheck(sessionId, { kind: "demo" }, userInitiated)
     case "recheck":
-      return runCheck(sessionId, target!, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
+      return runCheck(sessionId, target!, userInitiated)
     case "trends":
       // Nothing read yet but a wallet in the book: read it, then match trends against it.
       if (!s.snapshot && target) return runCheck(sessionId, target, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
@@ -189,13 +190,24 @@ export async function fixFromPortfolio(sessionId: string, text: string, underlyi
 
 // States the fix for the focus group (optionally at a fixed USD notional, the Adjust size) and posts its
 // drafted event. Called only from the user's own send or click.
-export function stateFix(sessionId: string, notionalUsd?: number): boolean {
+// fitCaps (the agent's "hedge my BTC"): a full fix over the per-order cap is stated at the cap instead, so the
+// first slice can be approved; the card shows the size and the drift it leaves.
+export function stateFix(sessionId: string, notionalUsd?: number, fitCaps = false): boolean {
   const s = findSession(sessionId)
   const g = s && focusGroup(s)
   const rules = loadPermissions()
-  const draft = g ? draftHedgeFix(g, policyFor(rules), undefined, Date.now(), notionalUsd) : null
+  let draft = g ? draftHedgeFix(g, policyFor(rules), undefined, Date.now(), notionalUsd) : null
+  if (g && draft && fitCaps && notionalUsd === undefined && draft.notionalUsd > rules.maxOrderUsd)
+    draft = draftHedgeFix(g, policyFor(rules), undefined, Date.now(), rules.maxOrderUsd)
   if (!draft) {
-    sayText(sessionId, s?.snapshot ? `Nothing to fix: the hedge is within ${rules.driftPct}% drift or the size rounds to zero.` : NEED_ADDRESS_TEXT)
+    sayText(
+      sessionId,
+      !s?.snapshot
+        ? NEED_ADDRESS_TEXT
+        : !g
+          ? `This wallet holds no ${s.snapshot.focus ?? "such"} spot to hedge on Hyperliquid.`
+          : `Nothing to fix: the hedge is within ${rules.driftPct}% drift or the size rounds to zero.`,
+    )
     return false
   }
   statePlan(sessionId, draft)
@@ -252,6 +264,7 @@ export async function runAgent(sessionId: string, attachments: ChatAttachment[])
   const s = findSession(sessionId)
   const pinned: ChatAttachment[] = (s?.sources ?? []).map((x) => ({ kind: "news", title: x.title, url: x.url, sourceName: x.sourceName, ...(x.excerpt ? { excerpt: x.excerpt } : {}) }))
   const seen = new Set(pinned.map((p) => (p.kind === "news" ? p.url : "")))
+  const onDemo = s?.target?.kind === "demo"
   const all = [...pinned, ...attachments.filter((a) => a.kind !== "news" || !seen.has(a.url))].slice(0, 8)
 
   // Events are shown in order with a little pacing: the mascot thinks first, then each card lands, then the answer.
@@ -271,14 +284,14 @@ export async function runAgent(sessionId: string, attachments: ChatAttachment[])
       set((m) => ({ ...m, status: "working", steps: m.steps.some((x) => x.id === e.id) ? m.steps.map((x) => (x.id === e.id ? step : x)) : [...m.steps, step] }))
       const p = e.status === "ok" ? e.data?.portfolio : undefined
       const address = contextAddress(sessionId)
-      if (p && address) {
+      if (p && (address || onDemo)) {
         const a = analyse(p, Date.now(), undefined, loadPermissions())
-        updateSession(sessionId, (x) => ({ ...x, target: { kind: "address", address }, snapshot: a.snapshot }))
+        updateSession(sessionId, (x) => ({ ...x, target: onDemo ? { kind: "demo" } : { kind: "address", address: address! }, snapshot: a.snapshot }))
       }
     } else if (e.type === "intent") {
       after.push(() => {
         updateSession(sessionId, (x) => (x.snapshot ? { ...x, snapshot: { ...x.snapshot, focus: e.underlying } } : x))
-        stateFix(sessionId, e.notionalUsd ?? undefined)
+        stateFix(sessionId, e.notionalUsd ?? undefined, true)
       })
     } else if (e.type === "calculator") {
       after.push(() => void say(sessionId, { kind: "calculator", underlying: e.underlying, side: e.side, sizeUsd: e.sizeUsd, marketId: e.marketId }))
@@ -290,7 +303,7 @@ export async function runAgent(sessionId: string, attachments: ChatAttachment[])
   }
   let chain = Promise.resolve()
   const outcome = await streamChat(
-    { sessionId, turns: turnsOf(sessionId), context: { address: contextAddress(sessionId), attachments: all, rules: loadPermissions() ?? DEFAULT_PERMISSIONS } },
+    { sessionId, turns: turnsOf(sessionId), context: { address: onDemo ? null : contextAddress(sessionId), attachments: all, rules: loadPermissions() ?? DEFAULT_PERMISSIONS, ...(onDemo ? { demo: true } : {}) } },
     (e) => {
       chain = chain.then(() => show(e))
     },

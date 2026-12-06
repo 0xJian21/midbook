@@ -5,6 +5,7 @@
 import { analyse } from "../../src/lib/chatAgent.ts"
 import { annualizedFundingPct } from "../../src/lib/hedge.ts"
 import { ADDRESS_RE, fetchPortfolio, type Portfolio } from "../../src/lib/hyperliquid.ts"
+import { DEMO_PORTFOLIO } from "../../src/lib/demo.ts"
 import type { Permissions } from "../../src/lib/permissions.ts"
 import { SIGNAL_UNDERLYINGS, isSignalUnderlying, mentions, type NewsItem, type TrendingMarket } from "../../src/lib/signals/types.ts"
 import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
@@ -34,6 +35,8 @@ export type ChatContext = {
   attachments: Attachment[]
   // Already cleaned (cleanPermissions), so never looser than the server's M6 caps.
   rules: Permissions
+  // The chat is on the sample portfolio (fixed demo data, no address): get_positions reads that instead.
+  demo?: boolean
 }
 
 // What the browser renders, in order. Tool events come in pairs (running, then ok or error).
@@ -86,8 +89,8 @@ export function systemPrompt(ctx: ChatContext, now: Date): string {
     "You cannot move funds. A trade is only ever an intent card (draft_intent) that the user approves once; it runs on Hyperliquid testnet. Polymarket is never traded here; you may suggest a market and link it.",
     "Never ask for or accept a seed phrase or private key. Never print a full wallet address; say 'your wallet'.",
     `The user's permissions: drift threshold ${ctx.rules.driftPct}%, at most $${ctx.rules.maxOrderUsd} per order, coins ${ctx.rules.coins.join(", ")}.`,
-    ctx.address ? "The user has a wallet connected; get_positions reads it." : "No wallet is connected yet; get_positions will say so.",
-    "When the user wants to hedge with a prediction market, call hedge_calculator. When a hedge has drifted and the user wants it fixed, call draft_intent.",
+    ctx.demo ? "This chat is on Midbook's sample portfolio (demo data); get_positions reads it. Say it is the sample." : ctx.address ? "The user has a wallet connected; get_positions reads it." : "No wallet is connected yet; get_positions will say so.",
+    "When the user asks to hedge a coin they hold (\"hedge my BTC\") or to fix a drifted hedge, call get_positions, then draft_intent for that coin; the card states the size, the dollar effect and the caps check, so do not restate the size yourself. Only when the user names a prediction market or Polymarket, call hedge_calculator.",
     "Keep the final answer under 120 words. No markdown headings.",
   ].join("\n")
 }
@@ -156,6 +159,15 @@ async function allMarkets(deps: ToolDeps): Promise<TrendingMarket[]> {
 export async function runTool(name: ToolName, args: Record<string, unknown>, ctx: ChatContext, deps: ToolDeps): Promise<ToolOutput> {
   switch (name) {
     case "get_positions": {
+      if (ctx.demo) {
+        const a = analyse(DEMO_PORTFOLIO, deps.now(), undefined, ctx.rules)
+        return {
+          result: `Sample portfolio · ${a.steps[0].result}`,
+          detail: a.steps.map((s) => `${s.title}: ${s.result}`),
+          forModel: { sample: true, steps: a.steps.map((s) => ({ title: s.title, result: s.result, detail: s.detail })), headline: a.headline, fixAvailableFor: a.fix?.underlying ?? null },
+          data: { portfolio: DEMO_PORTFOLIO },
+        }
+      }
       if (!ctx.address || !ADDRESS_RE.test(ctx.address)) {
         return { result: "No wallet connected", detail: [], forModel: { error: "No wallet is connected. Ask the user to connect one in the sidebar." } }
       }
