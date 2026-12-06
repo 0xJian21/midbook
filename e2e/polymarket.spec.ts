@@ -125,12 +125,12 @@ test("a failed trends read says so honestly and shows no markets", async ({ page
   await expect(page.getByTestId("draft-card-ETH")).toBeVisible()
 })
 
-test("the Polymarket plugin is read-only, says you place trades yourself, and checks the top market live", async ({ page }) => {
+test("the Polymarket plugin is read-only, says orders are manual for now, and checks the top market live", async ({ page }) => {
   await mockTrending(page, { status: 200, body: { ok: true, markets: [UPDOWN, DIP], fetchedAt: 1 } })
   await page.goto("/app/plugins?c=polymarket")
   const card = page.getByTestId("plugin-card-polymarket")
   await expect(card.getByTestId("plugin-state")).toHaveText("Active · Read-only")
-  await expect(card).toContainText("Midbook never trades there")
+  await expect(card).toContainText("Polymarket orders are manual for now")
   await expect(card.getByTestId("plugin-live-polymarket")).toHaveText("Live now: Top: 'Will Ethereum dip to $2,500 by December 31, 2026?' 22% YES")
 })
 

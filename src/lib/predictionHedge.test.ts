@@ -143,7 +143,7 @@ describe("leg composition", () => {
       payoutUsd: 400,
       pays: { direction: "above", threshold: 3300 },
     })
-    expect(p.why).toContain("Midbook never trades there")
+    expect(p.why).toContain("Midbook does not trade there yet")
   })
 })
 
