@@ -7,6 +7,7 @@ import type { RateWindows } from "../explain-guard.ts"
 import { agentIdentity, resolveAddress, resolveIdentity, type Identity } from "../ens/ens.ts"
 import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
 import { getQuote, type QuoteError, type QuoteResult } from "../quote/quote.ts"
+import { readAaveRates, readLpPositions, type AaveRates, type LpPosition } from "../defi/defi.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
 import { guard } from "./execute-route.ts"
 
@@ -26,6 +27,11 @@ const QUOTE_TTL_MS = 15_000
 const ENS_TTL_MS = 5 * 60_000
 const MAX_CACHED = 1000
 const quoteCache = new Map<string, { at: number; reply: QuoteResult }>()
+// v4 Track 5: LP positions per owner and the Aave rates. MIDBOOK_DEFI_RATE_LIMIT (default 20) per window.
+const defiWindows: RateWindows = new Map()
+const DEFI_TTL_MS = 60_000
+const lpCache = new Map<string, { at: number; positions: LpPosition[] }>()
+const aaveCache = new Map<string, { at: number; rates: AaveRates }>()
 const ensCache = new Map<string, { at: number; identity: Identity | null }>()
 
 function cached<T extends { at: number }>(cache: Map<string, T>, key: string, ttl: number, now: number): T | undefined {
@@ -38,7 +44,7 @@ function store<T>(cache: Map<string, T>, key: string, value: T) {
 }
 
 export const resetEthReadForTests = () => {
-  for (const m of [quoteWindows, ensWindows, quoteCache, ensCache]) m.clear()
+  for (const m of [quoteWindows, ensWindows, quoteCache, ensCache, defiWindows, lpCache, aaveCache]) m.clear()
 }
 
 const rpcUrl = (env: Env) => env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL
@@ -67,7 +73,10 @@ export async function handleEns(req: { method?: string; url?: string }, { env, f
   const q = query(req.url)
   const reply = (identity: Identity | null): Reply => ({ status: 200, json: { ok: true, name: identity?.name ?? null, avatar: identity?.avatar ?? null } })
   // The agent's own name: one call per page load, and a failure shows the "Midbook" label, so it is not cached.
-  if (q.get("agent") === "1") return reply((await agentIdentity(env, { fetch: doFetch })).ens)
+  if (q.get("agent") === "1") {
+    const a = (await agentIdentity(env, { fetch: doFetch })).ens
+    return a ? { status: 200, json: { ok: true, name: a.name, avatar: a.avatar, network: a.network, records: a.records } } : reply(null)
+  }
   // GET /api/ens?name=x.eth: the address the name points to ({ok:true,name,address}, address null when none).
   const name = q.get("name")
   if (name !== null) {
@@ -95,4 +104,36 @@ export async function handleQuoteHttp(req: IncomingMessage, res: ServerResponse,
 export async function handleEnsHttp(req: IncomingMessage, res: ServerResponse, opts: EthReadOptions) {
   const refused = guard(req, opts, { windows: ensWindows, prefix: "MIDBOOK_ENS", defaultLimit: 60, sameOriginGet: true })
   sendReply(req, res, refused ?? (await handleEns(req, opts)))
+}
+
+// GET /api/defi/lp?address=0x…: the owner's live Uniswap v3 positions (at most 12, newest first).
+// GET /api/defi/aave: Aave v3 WETH supply rate, WETH LTV and liquidation threshold, USDC borrow rate.
+export async function handleDefi(req: { method?: string; url?: string }, { env, fetch: doFetch, offline = false, now = Date.now }: EthReadOptions): Promise<Reply> {
+  if (req.method !== "GET") return fail(405, "method_not_allowed")
+  if (offline) return fail(502, "rpc_failed")
+  const path = new URL(req.url ?? "", "http://x").pathname
+  const rpc = { fetch: doFetch, rpcUrl: rpcUrl(env) }
+  if (path.endsWith("/aave")) {
+    const hit = cached(aaveCache, "aave", DEFI_TTL_MS, now())
+    if (hit) return { status: 200, json: { ok: true, rates: hit.rates } }
+    const r = await readAaveRates(rpc)
+    if (!r.ok) return fail(502, r.error)
+    store(aaveCache, "aave", { at: now(), rates: r.rates })
+    return { status: 200, json: r }
+  }
+  if (!path.endsWith("/lp")) return fail(404, "not_found")
+  const address = query(req.url).get("address") ?? ""
+  if (!ADDRESS.test(address)) return fail(400, "invalid_address")
+  const key = address.toLowerCase()
+  const hit = cached(lpCache, key, DEFI_TTL_MS, now())
+  if (hit) return { status: 200, json: { ok: true, positions: hit.positions } }
+  const r = await readLpPositions(address, rpc)
+  if (!r.ok) return fail(502, r.error)
+  store(lpCache, key, { at: now(), positions: r.positions })
+  return { status: 200, json: r }
+}
+
+export async function handleDefiHttp(req: IncomingMessage, res: ServerResponse, opts: EthReadOptions) {
+  const refused = guard(req, opts, { windows: defiWindows, prefix: "MIDBOOK_DEFI", defaultLimit: 20, sameOriginGet: true })
+  sendReply(req, res, refused ?? (await handleDefi(req, opts)))
 }

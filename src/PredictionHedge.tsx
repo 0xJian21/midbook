@@ -62,7 +62,7 @@ function startUnderlying(s?: Session): string {
   return groups.map((g) => g.underlying).find(isSignalUnderlying) ?? "BTC"
 }
 
-type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
+export type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
 
 // The "Perp + prediction-market hedge" template (Track 5). The HL perp leg becomes a normal intent (M6
 // verdict, single-use approval token, ExecutePanel → testnet only); the Polymarket leg is preview only.
@@ -328,7 +328,7 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
               </Field>
               {Number(stake) > MAX_STAKE_USD && (
                 <p className="text-sm text-muted-foreground" data-testid="ph-stake-clamped">
-                  Clamped to {formatUsd(MAX_STAKE_USD)}, the M6 per-order cap.
+                  Clamped to {formatUsd(MAX_STAKE_USD)}, the per-order cap.
                 </p>
               )}
             </>
@@ -414,7 +414,7 @@ function driftWords(drift: number | null, form: HedgeForm, hm: HedgeMarket): str
   return `${word} (${pct(drift, 0)} drift)`
 }
 
-function PerpLegCard({
+export function PerpLegCard({
   form,
   scope,
   plan,
@@ -453,7 +453,7 @@ function PerpLegCard({
         <p className="text-sm text-muted-foreground">
           {form.side === "long"
             ? LONG_NOT_EXECUTABLE
-            : "States a sell that opens the short, checked against the M6 caps. You approve it with a single-use approval, then execute one IOC order on testnet."}
+            : "States a sell that opens the short, checked against your caps. You approve it with a single-use approval, then execute one IOC order on testnet."}
         </p>
         <Button className="h-9 rounded-full px-5" disabled={!draftable} onClick={onState} data-testid="ph-state-perp">
           State the perp intent

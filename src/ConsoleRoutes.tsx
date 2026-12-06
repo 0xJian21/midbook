@@ -4,6 +4,7 @@ import { getWallet, subscribeWallet } from "./lib/wallet"
 import { ChatPage } from "./Chat"
 import { Console } from "./Console"
 import { ConsoleLayout } from "./ConsoleLayout"
+import { LpPage } from "./LpPage"
 import { SettingsModal } from "./SettingsModal"
 
 const PrivyBridge = lazy(() => import("./PrivyBridge"))
@@ -34,6 +35,7 @@ export default function ConsoleRoutes() {
         <Route index element={<ChatPage />} />
         <Route path="c/:id" element={<ChatPage />} />
         <Route path="portfolio" element={<PortfolioPage />} />
+        <Route path="lp" element={<LpPage />} />
         {/* Plugins and Strategies are sections of the one Settings modal; the old links still land there. */}
         <Route path="plugins" element={<ToSettings section="plugins" from="c" to="c" />} />
         <Route path="strategies" element={<ToSettings section="strategies" from="s" to="id" />} />

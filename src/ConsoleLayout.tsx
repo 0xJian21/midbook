@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { AgentChip } from "@/AgentChip"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
-import { Blocks, Check, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { Blocks, Check, Droplets, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
 import { SignalsPanel } from "@/SignalsPanel"
 import { useSignalDrop } from "@/useSignals"
 import { WalletButton } from "@/WalletButton"
@@ -11,6 +12,7 @@ import { deleteStored, getSessions, renameStored, subscribeSessions, type Sessio
 
 const NAV = [
   { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
+  { to: "/app/lp", label: "LP and margin", icon: Droplets },
   { to: "/app/settings?s=strategies", label: "Strategies", icon: Layers },
   { to: "/app/settings?s=plugins", label: "Plugins", icon: Blocks },
 ]
@@ -173,6 +175,7 @@ function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: ()
           </button>
         )}
       </div>
+      <AgentChip collapsed={collapsed} />
       <Link
         to="/app"
         aria-label={collapsed ? "New chat" : undefined}
