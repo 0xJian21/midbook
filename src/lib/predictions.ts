@@ -29,7 +29,7 @@ export function parsePredictionPositions(address: string, body: unknown): Predic
     const outcome = str(r.outcome)
     const shares = num(r.current_size)
     const value = num(r.current_value)
-    if (!title || !outcome || shares === null || shares <= 0 || value === null || r.status === "CLOSED") continue
+    if (!title || !outcome || shares === null || shares <= 0 || value === null || value < 0.01 || r.status === "CLOSED") continue
     const slug = str(r.event_slug)
     const icon = str(r.icon)
     out.push({

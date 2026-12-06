@@ -93,7 +93,7 @@ export function ConsoleLayout() {
             data-testid="signals-toggle"
           >
             <Newspaper className="size-4 text-accent" aria-hidden="true" />
-            News · Polymarket
+            Signals
           </button>
         )}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-raised/70 bg-background/85 px-3 backdrop-blur md:hidden">
