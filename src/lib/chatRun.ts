@@ -238,7 +238,8 @@ function turnsOf(sessionId: string) {
 }
 
 function contextAddress(sessionId: string): string | null {
-  const t = findSession(sessionId)?.target
+  // The chat's own wallet, then your book (a Privy sign-in wallet is usually empty), then the sign-in wallet.
+  const t = findSession(sessionId)?.target ?? bookTarget()
   if (t?.kind === "address") return t.address
   return readWalletSession()?.address ?? null
 }
