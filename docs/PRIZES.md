@@ -1,56 +1,67 @@
-# Prize tracks: Hedera, Uniswap, ENS
+# Prize tracks: Uniswap, ENS, Hedera
 
-**Requirement text not yet quoted.** ethglobal.com refuses automated reads (HTTP 403 on
-`/events/agenticmarkets/prizes`), so the exact prize wording below is a placeholder. Paste each sponsor's
-requirement into the "Requirement (verbatim)" line from the live page before submitting, and check the mapping
-against it. Everything in the "Midbook" columns is verified against this repo at `v6-demo`.
+Requirements as given by Jian from ethglobal.com (Dec 6 2026). ethglobal.com refuses automated reads, so the
+quotes below are his; check the Uniswap line against the page before submitting.
 
-## Hedera
+## Uniswap: "Build with Uniswap"
 
-Requirement (verbatim): _paste from the prize page_.
+Requirement (from the prize page): build with Uniswap, and submit developer feedback through
+https://developers.uniswap.org/hackathon-feedback (the repo also carries `FEEDBACK.md`).
 
-| What we show | Where in the code | Demo moment |
+| What we show | Code | Demo moment |
 |---|---|---|
-| Every intent, approval and fill is a message on a Hedera testnet HCS topic (`0.0.11719294`), with the hash of the record | `server/hcs/` (SDK client, service, mirror reader), `server/api/audit-route.ts`, `hcs.config.json` | Beat 2, 2:10: the Hedera receipt on the intent card shows Intent, Approval and Fill sequence numbers |
-| Verify re-reads each message from the public mirror node and checks its hash | `src/HederaReceipt.tsx`, `src/AuditLog.tsx` | Click **Verify**, then **HashScan** |
-| The activity log of all audit events | `src/AuditLog.tsx` (Portfolio → Activity) | Beat 2, 0:55 |
-| Testnet only: topic create and messages, never an HBAR transfer | `server/hcs/*.test.ts` (tripwire test) | Say it in Beat 1 |
+| A wallet's Uniswap v3 LP positions read on Ethereum, keyless (`NonfungiblePositionManager`, `Factory`, `slot0`, owed fees by static `collect`) | `server/defi/defi.ts:85-165`, `/api/defi/lp` | LP and margin opens on the LP wallet |
+| The LP's delta, range and IL vs HODL | `src/lib/lp.ts:49-122` | The position card (Delta, Fees, range bar) |
+| The hedge in dollars (LP is long ETH; Midbook shorts that ETH on Hyperliquid; net and fees) with an animation | `src/LpPage.tsx:166-214` | The four lines and the bars |
+| The perp short becomes a testnet intent, approved once | `src/LpPage.tsx:289-414` | State the perp intent |
+| v3 QuoterV2 spot check on ETH intents | `server/quote/quote.ts` | An ETH intent card |
+| Developer feedback | `FEEDBACK.md` | Form submission (Jian) |
 
-**Is audit receipts on HCS the best fit?** HCS is Hedera's consensus service, so an append-only audit trail for
-agent actions is a direct use of it. If the page has a separate track for AI agents (for example the Hedera Agent
-Kit) or for tokenisation, Midbook does not use the Agent Kit or HTS today, so the consensus / general track is the
-fit. A gap you could close tonight only if that track asks for it: post the agent's ENS name and the policy caps
-as a first "agent registered" HCS message (one more `audit` event type, about 20 lines).
+README section "Uniswap integration" links the files and lines. Not built: swaps, v4, L2 pools.
 
-## Uniswap
+## ENS: "AI Agents with ENSv2"
 
-Requirement (verbatim): _paste from the prize page_.
+> "It should be obvious how ENS improves your agent's identity or discoverability, not just a cosmetic add-on. Your
+> agents' names must be registered on Sepolia or Mainnet and resolve... Demo must be functional (no hard-coded
+> values). Submit with a link to a working live demo, as a video alone won't qualify."
 
-| What we show | Where in the code | Demo moment |
-|---|---|---|
-| Uniswap v3 LP positions of a wallet read on Ethereum (range, amounts, fees, delta), hedged with a Hyperliquid short | `server/defi/defi.ts`, `/api/defi/lp`, `src/LpPage.tsx`, `src/lib/lp.ts` | Beat 2, 2:30: LP and margin, the four dollar lines and the animation |
-| Spot price check for the hedge: one v3 QuoterV2 `eth_call` (WETH/USDC 0.05%) on every ETH intent | `server/quote/quote.ts`, `/api/quote`, `src/DraftCard.tsx` (QuoteBlock) | An ETH intent card |
-| No swap is executed; reads only | `server/quote/quote.test.ts`, `e2e/quote.spec.ts` | Say "reads only" |
+| Requirement | How Midbook meets it | Code | Demo moment |
+|---|---|---|---|
+| Identity, not cosmetic | Every Hedera receipt is "Signed off by" the agent's ENS name, so each intent, approval and fill is tied to a name anyone can resolve | `src/HederaReceipt.tsx`, `src/AgentChip.tsx` | The receipt on the SOL intent |
+| Discoverability | The agent card is the name's text records (`description`, `url`, `hedera-topic`, `permissions`), read live and shown in Settings → Agent; a marketplace or another agent reads the same records | `server/ens/ens.ts` (`agentIdentity`), `src/SettingsModal.tsx` (`AgentCard`) | Settings → Agent |
+| Registered on Sepolia and resolves | `midbook.eth` on Sepolia; the card shows the address it resolves to, read live | `/api/ens?agent=1` | Settings → Agent (address) |
+| No hard-coded values | The name comes from `MIDBOOK_AGENT_ENS`; chip, receipts and card render only from the live resolve; while asking it says "Resolving", and an unresolved name says so | `src/AgentChip.tsx`, `src/SettingsModal.tsx` | — |
+| Working live demo | The tunnel URL (see SUBMISSION.md) | — | — |
 
-Gap: if the prize asks for a swap or the Uniswap API / v4 hooks, Midbook does not do that (quote and LP reads
-only). Not closable tonight without a new execution path.
+**Gap Jian closes:** publish the four text records (values in `docs/ENS_RECORDS.md`). Until then the card shows
+"Not set on the name yet" for each. Planned: a subname per user (`alice.midbook.eth`) as their agent's ID.
 
-## ENS
+## Hedera: "Smartest DeFi Agent"
 
-Requirement (verbatim): _paste from the prize page_.
+> "An AI agent that decides on and executes at least one DeFi action on Hedera testnet or mainnet, such as a trade,
+> order, deposit, repayment or vote." The HCS audit trail counts only as a bonus.
 
-| What we show | Where in the code | Demo moment |
-|---|---|---|
-| The agent's own ENS name, `midbook.eth` on Sepolia, in the sidebar chip, Settings and every Hedera receipt ("Signed off by midbook.eth") | `src/AgentChip.tsx`, `server/ens/`, `/api/ens?agent=1`, `docs/ENS_AGENT.md` | Beat 2, 2:40 |
-| Wallets added by ENS name; primary names and avatars on the watchlist | `server/ens/ens.ts`, `src/Console.tsx` | Add a wallet as `name.eth` |
-| Roadmap: a subname per user (`alice.midbook.eth`) as their agent ID; the agent's text records as an agent card for a marketplace | Not built | Beat 3, 2:58 |
+**Status: not met, and not faked.** Midbook's agent decides and executes on Hyperliquid testnet; on Hedera it writes
+the audit trail (HCS topic `0.0.11719294`: intent, approval, fill, with Verify against the mirror node). That is the
+bonus, not the DeFi action.
 
-**Gap you can close tonight:** `midbook.eth` resolves on Sepolia but has **no text records yet**
-(`/api/ens?agent=1` returns `records: {}` at 20:05 MYT). Publish `description`, `url`, `hedera-topic` and
-`permissions`; the chip and Settings show them as soon as they exist.
+What it would take (estimated 3 to 5 hours, so not tonight):
 
-**Sepolia subnames tonight?** Creating a subname is one transaction from the `midbook.eth` owner on the Sepolia
-NameWrapper or registry (`setSubnodeRecord`), paid in Sepolia ETH from a faucet, so the cost is zero in real
-money. Doing it per user needs a signer that owns `midbook.eth` on the server, which is a new key and a new
-write path: not tonight. One demo subname made by hand from the ENS app (for example `demo.midbook.eth`) is
-cheap and safe if you want to show it.
+1. **A rule change from Jian.** The project rule is "Hedera testnet only, never transfer HBAR". A swap or deposit
+   spends testnet HBAR or a token, so the rule would need an explicit exception (testnet, capped, for example 5 HBAR
+   per action).
+2. **A venue on Hedera testnet.** SaucerSwap's testnet router (a Uniswap v2 style `swapExactETHForTokens`), or a
+   Bonzo Finance testnet deposit. Confirm the testnet contract ids and that liquidity exists for the pair.
+3. **Token association.** The operator account must associate the output HTS token (`TokenAssociateTransaction`)
+   once, and hold enough testnet HBAR for fees.
+4. **Execution path.** A new `server/hedera/swap.ts` that builds a `ContractExecuteTransaction` with the router call,
+   behind the same intent, cap check, single-use approval and second confirm as `/api/execute`, with mainnet refused
+   in code, a tripwire test, and the HashScan transaction link plus an HCS audit message on success.
+5. **The agent's decision.** A `draft_hedera_intent` tool (for example "move idle testnet HBAR into USDC") so the agent
+   proposes it, the user approves, and it executes.
+
+The existing Hedera operator account and SDK client (`server/hcs/sdk-client.ts`) would be reused; no new paid key.
+
+## Not claimed
+
+Polymarket and news are read-only connectors, not sponsor claims.
