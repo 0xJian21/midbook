@@ -62,18 +62,24 @@ export function ConsoleLayout() {
     setSignalsWidth(next)
     localStorage.setItem(SIGNALS_W_KEY, String(next))
   }
-  const startResize = (e: ReactPointerEvent) => {
+  // Pointer capture keeps every move on the handle, so a drag that wanders over the draggable signal cards is
+  // never taken over by a native card drag.
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
     const move = (ev: PointerEvent) => resizeSignals(window.innerWidth - ev.clientX)
     const up = () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
       document.body.style.userSelect = ""
     }
     document.body.style.userSelect = "none"
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
   }
+
   // Signals drop into the chat pages; the portfolio map takes its own drops.
   const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
   const drop = useSignalDrop()
@@ -188,9 +194,13 @@ export function ConsoleLayout() {
               if (e.key === "ArrowLeft") resizeSignals(signalsWidth + 24)
               if (e.key === "ArrowRight") resizeSignals(signalsWidth - 24)
             }}
-            className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize outline-none hover:bg-accent/40 focus-visible:bg-accent/60 lg:block"
+            draggable={false}
+            className="group absolute inset-y-0 -left-2 z-20 hidden w-4 cursor-col-resize touch-none outline-none lg:block"
             data-testid="signals-resize"
-          />
+          >
+            <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-transparent transition-colors group-hover:bg-accent/60 group-focus-visible:bg-accent" />
+            <span className="absolute top-1/2 left-1/2 h-10 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-raised group-hover:bg-accent" aria-hidden="true" />
+          </div>
           <SignalsPanel onClose={() => setSignals(false)} />
         </aside>
       )}

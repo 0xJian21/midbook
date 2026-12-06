@@ -825,3 +825,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `docs/screenshots/v6/*.png` | Claude Code (Opus) for Jian | v6 demo screenshots at 1440 and 390 (Playwright; the chat hedge from a local prod build with live testnet keys) |
 | `docs/DEMO_SCRIPT.md` | Claude Code (Opus) for Jian | v6 demo script: three beats, what to say and what to click, read by Jian in his own voice |
 | `docs/PRIZES.md`, `docs/WALLET_DATA_COMPARE.md`, `docs/prompts/v6-demo.md` | Claude Code (Opus) for Jian | v6 write-ups: prize mapping (requirement text to paste, ethglobal.com refused automated reads), wallet data API comparison (from public docs, not re-checked live), the v6 task prompt |
+| `e2e/demo-wallet.spec.ts` | Claude Code (Opus) for Jian | v7: fresh signed-out Portfolio and LP open on the demo book; the signals panel widens by the drag distance |
