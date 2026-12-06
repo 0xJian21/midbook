@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { AgentChip } from "@/AgentChip"
 import { Link, Outlet, useLocation, useNavigate } from "react-router"
 import { Blocks, Check, Droplets, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
@@ -9,6 +9,7 @@ import { SECTIONS } from "@/SettingsModal"
 import { DropdownMenu } from "radix-ui"
 import Logo from "@/Logo"
 import { warmDemoWallet } from "@/lib/historyCache"
+import { loadFeed } from "@/lib/signals/feed"
 import { warmAaveRates } from "@/LpPage"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
@@ -20,6 +21,10 @@ const NAV = [
 ]
 
 const COLLAPSED_KEY = "midbook.sidebar.collapsed"
+const SIGNALS_W_KEY = "midbook.signals.width"
+const SIGNALS_MIN = 280
+const SIGNALS_MAX = 640
+const clampWidth = (w: number) => Math.round(Math.min(SIGNALS_MAX, Math.max(SIGNALS_MIN, w)))
 const readCollapsed = () => {
   try {
     return localStorage.getItem(COLLAPSED_KEY) === "1"
@@ -50,12 +55,32 @@ export function ConsoleLayout() {
   const open = openAt === location.key
   const setOpen = (o: boolean) => setOpenAt(o ? location.key : null)
   const [signals, setSignals] = useState(false)
+  // From lg the panel sits beside the page: drag its left edge (or use the arrow keys) to widen it; remembered.
+  const [signalsWidth, setSignalsWidth] = useState(() => clampWidth(Number(localStorage.getItem(SIGNALS_W_KEY)) || 320))
+  const resizeSignals = (w: number) => {
+    const next = clampWidth(w)
+    setSignalsWidth(next)
+    localStorage.setItem(SIGNALS_W_KEY, String(next))
+  }
+  const startResize = (e: ReactPointerEvent) => {
+    e.preventDefault()
+    const move = (ev: PointerEvent) => resizeSignals(window.innerWidth - ev.clientX)
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      document.body.style.userSelect = ""
+    }
+    document.body.style.userSelect = "none"
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
   // Signals drop into the chat pages; the portfolio map takes its own drops.
   const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
   const drop = useSignalDrop()
   useEffect(() => {
     warmDemoWallet()
     warmAaveRates()
+    loadFeed().catch(() => {})
   }, [])
   useEffect(() => {
     if (!open) return
@@ -146,8 +171,26 @@ export function ConsoleLayout() {
       {signals && (
         <aside
           aria-label="Signals"
-          className="fixed inset-y-0 right-0 z-50 w-[min(22rem,90vw)] border-l border-raised bg-panel shadow-2xl animate-in slide-in-from-right lg:sticky lg:top-0 lg:z-auto lg:h-svh lg:w-80 lg:shrink-0 lg:bg-panel/40 lg:shadow-none"
+          style={{ "--signals-w": `${signalsWidth}px` } as CSSProperties}
+          className="fixed inset-y-0 right-0 z-50 w-[min(22rem,90vw)] border-l border-raised bg-panel shadow-2xl animate-in slide-in-from-right lg:sticky lg:top-0 lg:z-auto lg:h-svh lg:w-(--signals-w) lg:shrink-0 lg:bg-panel/40 lg:shadow-none"
+          data-testid="signals-aside"
         >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize signals"
+            aria-valuenow={signalsWidth}
+            aria-valuemin={SIGNALS_MIN}
+            aria-valuemax={SIGNALS_MAX}
+            tabIndex={0}
+            onPointerDown={startResize}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") resizeSignals(signalsWidth + 24)
+              if (e.key === "ArrowRight") resizeSignals(signalsWidth - 24)
+            }}
+            className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize outline-none hover:bg-accent/40 focus-visible:bg-accent/60 lg:block"
+            data-testid="signals-resize"
+          />
           <SignalsPanel onClose={() => setSignals(false)} />
         </aside>
       )}

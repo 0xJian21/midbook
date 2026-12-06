@@ -36,8 +36,23 @@ export function loadFeed(force = false): Promise<Feed> {
     }
   })()
   cached = { at: Date.now(), feed }
-  feed.catch(() => (cached = null))
+  feed.then(
+    (f) => typeof sessionStorage !== "undefined" && sessionStorage.setItem(LAST_KEY, JSON.stringify({ at: Date.now(), f })),
+    () => (cached = null),
+  )
   return feed
+}
+
+// The last feed read in this tab (10 minutes at most), shown at once while a fresh read runs.
+const LAST_KEY = "midbook.feed.v1"
+export function lastFeed(): Feed | null {
+  if (typeof sessionStorage === "undefined") return null
+  try {
+    const x = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as { at: number; f: Feed } | null
+    return x && Date.now() - x.at < 600_000 ? x.f : null
+  } catch {
+    return null
+  }
 }
 
 export const resetFeedForTests = () => {

@@ -25,6 +25,8 @@ const trending = {
 }
 
 async function mockAll(page: Page) {
+  // The agent is not set up here: the rule-based chat answers (and the shared dev server's chat limit is never hit).
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 503, json: { ok: false, error: "not_configured" } }))
   const trendingCalls: string[] = []
   await page.route("**/api/polymarket/trending**", (route) => {
     trendingCalls.push(route.request().url())
