@@ -73,7 +73,10 @@ export async function handleEns(req: { method?: string; url?: string }, { env, f
   const q = query(req.url)
   const reply = (identity: Identity | null): Reply => ({ status: 200, json: { ok: true, name: identity?.name ?? null, avatar: identity?.avatar ?? null } })
   // The agent's own name: one call per page load, and a failure shows the "Midbook" label, so it is not cached.
-  if (q.get("agent") === "1") return reply((await agentIdentity(env, { fetch: doFetch })).ens)
+  if (q.get("agent") === "1") {
+    const a = (await agentIdentity(env, { fetch: doFetch })).ens
+    return a ? { status: 200, json: { ok: true, name: a.name, avatar: a.avatar, network: a.network, records: a.records } } : reply(null)
+  }
   // GET /api/ens?name=x.eth: the address the name points to ({ok:true,name,address}, address null when none).
   const name = q.get("name")
   if (name !== null) {
