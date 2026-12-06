@@ -102,7 +102,7 @@ describe("resolveName and agentIdentity", () => {
     const v = "https://img.example/a.png"
     expect(await agentIdentity({ MIDBOOK_AGENT_ENS: " Midbook.eth " }, deps(f))).toEqual({
       label: "Midbook",
-      ens: { name: "midbook.eth", avatar: v, network: "mainnet", records: { description: v, url: v, "hedera-topic": v, permissions: v } },
+      ens: { name: "midbook.eth", avatar: v, network: "mainnet", records: { description: v, url: v, "hedera-topic": v, permissions: v }, address: OTHER },
     })
   })
   it("reads the agent's testnet subname and its text records on Sepolia", async () => {

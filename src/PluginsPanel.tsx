@@ -33,7 +33,7 @@ const SITE: Partial<Record<string, { href: string; label: string }>> = {
   polymarket: { href: "https://polymarket.com", label: "Open Polymarket" },
   uniswap: { href: "https://app.uniswap.org", label: "Open Uniswap" },
   hedera: { href: "https://hashscan.io/testnet/topic/0.0.11719294", label: "Open on HashScan" },
-  ens: { href: "https://sepolia.app.ens.domains/midbook.eth", label: "Open in ENS" },
+  ens: { href: "https://sepolia.app.ens.domains/", label: "Open ENS" },
   mcp: { href: "https://github.com/0xJian21/midbook#commands", label: "Install" },
   x402: { href: "https://www.x402.org", label: "About x402" },
   openrouter: { href: "https://openrouter.ai", label: "Open OpenRouter" },

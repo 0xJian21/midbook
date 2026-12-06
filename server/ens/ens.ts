@@ -161,7 +161,7 @@ async function textOf(name: string, key: string, deps: Deps): Promise<string | n
   return v && v.length <= 200 && /^[^\p{Cc}]+$/u.test(v) ? v : null
 }
 
-export type AgentEns = Identity & { network: "mainnet" | "sepolia"; records: AgentRecords }
+export type AgentEns = Identity & { network: "mainnet" | "sepolia"; records: AgentRecords; address: string | null }
 
 // What the console and Telegram call for the agent's identity. MIDBOOK_AGENT_ENS_CHAIN=sepolia reads the name on
 // Sepolia (the testnet subname), over MIDBOOK_SEPOLIA_RPC_URL or the keyless public default.
@@ -175,7 +175,7 @@ export async function agentIdentity(
   const rpc = { fetch: deps.fetch, rpcUrl: network === "sepolia" ? env.MIDBOOK_SEPOLIA_RPC_URL || SEPOLIA_RPC_URL : env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL }
   const r = await resolveName(name, rpc)
   if (!r.ok || !r.identity) return { label: AGENT_LABEL, ens: null }
-  const values = await Promise.all(AGENT_RECORDS.map((k) => textOf(name, k, rpc)))
+  const [values, resolved] = await Promise.all([Promise.all(AGENT_RECORDS.map((k) => textOf(name, k, rpc))), resolveAddress(name, rpc)])
   const records: AgentRecords = Object.fromEntries(AGENT_RECORDS.flatMap((k, i) => (values[i] ? [[k, values[i]]] : [])))
-  return { label: AGENT_LABEL, ens: { ...r.identity, network, records } }
+  return { label: AGENT_LABEL, ens: { ...r.identity, network, records, address: resolved.ok ? resolved.address : null } }
 }

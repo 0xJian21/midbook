@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
-import { Blocks, CreditCard, Layers, LoaderCircle, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
+import { Blocks, Bot, CreditCard, Layers, LoaderCircle, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConsolePage, ListItem } from "@/ConsoleModal"
 import { PermissionsCard, SessionKeys } from "@/PermissionsCard"
@@ -21,6 +21,7 @@ export const SECTIONS = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "billing", label: "Billing", icon: CreditCard },
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "agent", label: "Agent", icon: Bot },
   { id: "permissions", label: "Permissions", icon: ShieldCheck },
   { id: "plugins", label: "Plugins", icon: Blocks },
   { id: "strategies", label: "Strategies", icon: Layers },
@@ -75,6 +76,7 @@ export function SettingsModal() {
             <SessionKeys />
           </>
         )}
+        {section === "agent" && <AgentCard />}
         {section === "billing" && <Billing />}
         {section === "appearance" && <Appearance />}
       </div>
@@ -90,6 +92,66 @@ export function SettingsModal() {
       onBack={() => setParams({}, { replace: true })}
       testId="settings-modal"
     />
+  )
+}
+
+// The agent card (ENS on Sepolia): every value is read live from the name's resolver through /api/ens?agent=1.
+// Nothing here is hard-coded; while asking it says so, and a name that does not resolve says that.
+const AGENT_RECORD_LABEL = { description: "Description", url: "URL", "hedera-topic": "Hedera audit topic", permissions: "Permissions" } as const
+function AgentCard() {
+  const a = useAgentEns()
+  if (a === undefined)
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="agent-card-loading">
+        Resolving the agent's ENS name…
+      </p>
+    )
+  if (a === null)
+    return (
+      <p className="rounded-xl border border-raised p-4 text-sm text-muted-foreground" data-testid="agent-card-unresolved">
+        The agent's ENS name did not resolve just now, so no identity is shown. Nothing is filled in by hand.
+      </p>
+    )
+  return (
+    <div className="space-y-4" data-testid="agent-card">
+      <Card title="Identity">
+        <p className="text-lg font-semibold" data-testid="agent-card-name">
+          {a.name}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          ENS on {a.network === "sepolia" ? "Sepolia testnet" : "Ethereum"}, resolved live
+          {a.address ? (
+            <>
+              {" "}
+              to <span className="font-figure text-foreground" data-testid="agent-card-address">{`${a.address.slice(0, 6)}…${a.address.slice(-4)}`}</span>
+            </>
+          ) : null}
+          . It signs off every Hedera receipt, so anyone can check which agent made a move.
+        </p>
+        <a href={ensAppUrl(a)} target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline-offset-4 hover:underline">
+          Open {a.name} in the ENS app
+        </a>
+      </Card>
+      <Card title="Agent card (ENS text records)" testId="agent-card-records">
+        <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
+          {(Object.keys(AGENT_RECORD_LABEL) as (keyof typeof AGENT_RECORD_LABEL)[]).map((k) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{AGENT_RECORD_LABEL[k]}</dt>
+              <dd className="break-words" data-testid={`agent-card-record-${k}`}>
+                {a.records[k] ?? <span className="text-muted-foreground">Not set on the name yet</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-sm text-muted-foreground">
+          These records make the agent discoverable: an agent marketplace or another agent can read what Midbook does, where it runs, where its audit log
+          is and what it is allowed to do, straight from its name.
+        </p>
+      </Card>
+      <Card title="Next">
+        <p className="text-sm text-muted-foreground">Each user gets their own subname (for example alice.midbook.eth) as their agent's ID, with the same records.</p>
+      </Card>
+    </div>
   )
 }
 
