@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Blocks, CreditCard, Layers, LoaderCircle, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ConsoleModal, ListItem } from "@/ConsoleModal"
+import { ConsolePage, ListItem } from "@/ConsoleModal"
 import { PermissionsCard, SessionKeys } from "@/PermissionsCard"
 import { PluginsPanel } from "@/PluginsPanel"
 import { StrategiesPanel } from "@/StrategiesPanel"
@@ -15,7 +15,7 @@ import { DEFAULT_POLICY_CONFIG } from "@/lib/policy/config"
 import { getWallet, logIn, signOut, subscribeWallet } from "@/lib/wallet"
 import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
 
-// One settings modal, after [02]: Account, Permissions, Plugins, Strategies, Billing and Appearance on the left,
+// One settings page (v6; a modal before), after [02]: Account, Permissions, Plugins, Strategies, Billing and Appearance on the left,
 // the section on the right. /app/settings?s=<section>; Plugins takes ?c=<plugin>, Strategies ?id=<strategy>.
 export const SECTIONS = [
   { id: "account", label: "Account", icon: UserRound },
@@ -81,7 +81,7 @@ export function SettingsModal() {
     )
 
   return (
-    <ConsoleModal
+    <ConsolePage
       title="Settings"
       description="Your account, what the agent may do, and what it connects to."
       list={list}

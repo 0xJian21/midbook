@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { AgentChip } from "@/AgentChip"
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
+import { Link, Outlet, useLocation, useNavigate } from "react-router"
 import { Blocks, Check, Droplets, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
 import { SignalsPanel } from "@/SignalsPanel"
 import { useSignalDrop } from "@/useSignals"
@@ -157,6 +157,12 @@ export function ConsoleLayout() {
 
 function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {
   const item = `${ITEM} ${collapsed ? "justify-center px-0" : ""}`
+  const location = useLocation()
+  const here = (to: string) => {
+    const [path, query] = to.split("?")
+    if (location.pathname !== path) return false
+    return !query || new URLSearchParams(location.search).get("s") === new URLSearchParams(query).get("s")
+  }
   return (
     <div className={`flex min-h-0 w-full flex-col gap-3 ${collapsed ? "items-stretch p-2" : "p-3"}`}>
       <div className={`flex items-center pt-1.5 ${collapsed ? "flex-col gap-2" : "justify-between px-1.5"}`}>
@@ -202,10 +208,18 @@ function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: ()
       {collapsed ? <div className="flex-1" /> : <History />}
       <nav aria-label="Console" className="flex flex-col gap-0.5 border-t border-raised/70 pt-3">
         {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={item} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}>
+          <Link
+            key={to}
+            to={to}
+            className={item}
+            // Strategies and Plugins are both /app/settings: only the one whose section is open is current.
+            aria-current={here(to) ? "page" : undefined}
+            aria-label={collapsed ? label : undefined}
+            title={collapsed ? label : undefined}
+          >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
             {!collapsed && label}
-          </NavLink>
+          </Link>
         ))}
       </nav>
       <div className="flex flex-col gap-2 border-t border-raised/70 pt-3">
