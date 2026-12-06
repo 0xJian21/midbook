@@ -4,8 +4,10 @@ import { Link } from "react-router"
 import Logo from "@/Logo"
 import { Orbit } from "@/landing/Orbit"
 import { AskFlow, ConnectFlow, LiveNews, LiveSignals } from "@/landing/Live"
-import { PredictionHedge } from "@/PredictionHedge"
+import { HedgeBuilder } from "@/landing/HedgeBuilder"
 import { BrandMark } from "@/BrandMark"
+import { ProductStrip } from "@/landing/ProductStrip"
+import positionsShot from "@/assets/shots/positions.jpg"
 import "@/landing/landing.css"
 
 // The landing doubles as the presentation: one idea per screen, and PageDown, Space or the
@@ -143,6 +145,7 @@ function Section({
   title,
   sub,
   layout = "split",
+  extra,
   children,
 }: {
   id: string
@@ -151,6 +154,8 @@ function Section({
   title: string
   sub?: ReactNode
   layout?: "split" | "flip" | "stack"
+  // Under the title: a screen from the app.
+  extra?: ReactNode
   children: ReactNode
 }) {
   const stack = layout === "stack"
@@ -179,6 +184,7 @@ function Section({
               {sub}
             </p>
           )}
+          {extra}
         </header>
         <div className={`l-glow ${layout === "flip" ? "lg:order-1" : ""}`}>{children}</div>
       </div>
@@ -194,11 +200,11 @@ const TRUST = [
 ]
 
 const INTEGRATIONS = [
-  { id: "hyperliquid", name: "Hyperliquid" },
-  { id: "uniswap", name: "Uniswap" },
-  { id: "hedera", name: "Hedera" },
-  { id: "ens", name: "ENS" },
-  { id: "polymarket", name: "Polymarket" },
+  { id: "hyperliquid", name: "Hyperliquid", href: "https://app.hyperliquid.xyz" },
+  { id: "uniswap", name: "Uniswap", href: "https://app.uniswap.org" },
+  { id: "hedera", name: "Hedera", href: "https://hedera.com" },
+  { id: "ens", name: "ENS", href: "https://ens.domains" },
+  { id: "polymarket", name: "Polymarket", href: "https://polymarket.com" },
 ]
 
 const FEATURES = [
@@ -213,9 +219,11 @@ function Integrations() {
     <div className="relative z-10 border-t border-white/[0.07] bg-[#060a14]/60 backdrop-blur-sm" data-testid="integrations">
       <ul className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-5 sm:px-10 lg:justify-between">
         {INTEGRATIONS.map((x) => (
-          <li key={x.id} className="flex items-center gap-2 text-sm text-[#b4c0d4]">
-            <BrandMark id={x.id} className="size-6" />
-            {x.name}
+          <li key={x.id}>
+            <a href={x.href} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2.5 text-[15px] font-medium text-[#b4c0d4] hover:text-white ${linkFocus}`}>
+              <BrandMark id={x.id} className="size-8 rounded-lg" />
+              {x.name}
+            </a>
           </li>
         ))}
       </ul>
@@ -297,7 +305,26 @@ export default function Landing() {
           <Integrations />
         </section>
 
-        <Section id="connect" index={1} kicker="Connect" title="Connect your wallets and venues.">
+        <ProductStrip />
+
+        <Section
+          id="connect"
+          index={1}
+          kicker="Connect"
+          title="Connect your wallets and venues."
+          sub="Sign in with email or a wallet. Then add any wallet by nickname, read-only."
+          extra={
+            <img
+              src={positionsShot}
+              alt="Midbook Portfolio: the positions of every wallet in your book"
+              loading="lazy"
+              className="mt-8 aspect-[1.6] w-full max-w-[460px] rounded-xl border border-white/10 object-cover object-top shadow-2xl"
+              data-reveal
+              style={d(240)}
+              data-testid="connect-shot"
+            />
+          }
+        >
           <ConnectFlow />
         </Section>
 
@@ -327,9 +354,9 @@ export default function Landing() {
           <LiveSignals />
         </Section>
 
-        <Section id="hedge" index={5} kicker="Hedge" layout="stack" title="Hedge a perp with a prediction market." sub="Pick the legs and a size. The shaded band is where the pair makes money.">
-          <div className="l-panel p-4 sm:p-6" data-testid="hedge-live" data-reveal>
-            <PredictionHedge readOnly />
+        <Section id="hedge" index={5} kicker="Hedge" layout="stack" title="Hedge a perp with a prediction market." sub="Pick a coin and a side, add the markets, read the result in dollars.">
+          <div className="l-panel p-4 sm:p-5" data-testid="hedge-live" data-reveal>
+            <HedgeBuilder />
           </div>
         </Section>
 
@@ -377,9 +404,11 @@ export default function Landing() {
               <p className="l-kicker">Built on</p>
               <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-3" data-testid="built-on">
                 {INTEGRATIONS.map((x) => (
-                  <li key={x.id} className="flex items-center gap-2 text-sm text-[#e8eef6]">
-                    <BrandMark id={x.id} className="size-5" />
-                    {x.name}
+                  <li key={x.id}>
+                    <a href={x.href} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 text-sm text-[#e8eef6] hover:text-white ${linkFocus}`}>
+                      <BrandMark id={x.id} className="size-6 rounded-md" />
+                      {x.name}
+                    </a>
                   </li>
                 ))}
               </ul>

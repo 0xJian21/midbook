@@ -83,6 +83,38 @@ test.describe("signed out", () => {
     expect(await page.evaluate(() => localStorage.getItem("midbook.wallet.v1"))).toBeNull()
   })
 
+  test("Sign in waits for the login to load: disabled with a spinner, never the browser-wallet message", async ({ page }) => {
+    await mockApis(page)
+    let answer: () => void = () => {}
+    const held = new Promise<void>((r) => (answer = r))
+    await page.route("**/api/config", async (route) => {
+      await held
+      await route.fulfill(json(200, {}))
+    })
+    await page.goto("/app")
+    const button = page.getByTestId("wallet-connect")
+    await expect(button).toBeDisabled()
+    await expect(button).toContainText("Loading sign-in…")
+    await expect(page.getByTestId("sign-in-chat")).toBeDisabled()
+    await expect(page.locator("body")).not.toContainText("No browser wallet found")
+    answer()
+    await expect(button).toBeEnabled()
+    await expect(button).toHaveText("Sign in")
+  })
+
+  test("Analyse my portfolio with no wallet linked says so in a notice you can dismiss", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await mockApis(page)
+    await page.goto("/app")
+    await page.getByTestId("signals-toggle").click()
+    await page.getByTestId("signals-analyse").click()
+    const notice = page.getByTestId("signals-notice")
+    await expect(notice).toContainText("No wallet is linked yet")
+    await expect(notice.getByTestId("signals-link-wallet")).toHaveAttribute("href", "/app/portfolio")
+    await notice.getByTestId("signals-notice-dismiss").click()
+    await expect(notice).toHaveCount(0)
+  })
+
   test("a signed-in wallet has its own chats, named without its address; signing out asks to sign in again", async ({ page }) => {
     await mockApis(page)
     const chat = (id: string, title: string) => ({ id, title, createdAt: 1, updatedAt: 1, messages: [] })
@@ -109,7 +141,7 @@ test.describe("signed out", () => {
   })
 })
 
-test("signals panel: ticked cards ride along as chips; a dragged market opens the hedge calculator", async ({ page }) => {
+test("signals panel: ticked cards ride along as chips; a dragged market is added to the same chat", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockApis(page)
   await page.goto("/app")
@@ -132,9 +164,12 @@ test("signals panel: ticked cards ride along as chips; a dragged market opens th
 
   await panel.getByTestId("signals-tab-predictions").click()
   await expect(panel.getByTestId("signal-market")).toContainText("34%")
+  // A drop does what "Add" does: the market joins the chips above the input of this same chat, nothing is sent.
+  const url = page.url()
   await panel.getByTestId("signal-market").dragTo(page.getByTestId("chat-thread"))
-  await expect(page.getByTestId("chat-thread")).toContainText('Hedge with a prediction market: "Will BTC hit $120k in December?" (Yes 34%)')
-  await expect(page.getByTestId("chat-calculator")).toBeVisible()
+  await expect(page.getByTestId("selected-chips")).toContainText("Will BTC hit $120k in December?")
+  await expect(page).toHaveURL(url)
+  await expect(page.getByTestId("chat-thread")).not.toContainText("Hedge with a prediction market")
 })
 
 test("Permissions tighten the chat's check: a lower order cap puts the demo fix over the caps", async ({ page }) => {

@@ -185,7 +185,7 @@ export function polymarketIntent(form: HedgeForm, hm: HedgeMarket): PolymarketPr
     pays,
     why:
       `${formatUsd(stakeUsd)} on ${name} at ${cent(price)} buys about ${formatSize(shares)} shares that pay ${formatUsd(shares)} ` +
-      `if ${form.underlying} ends ${pays.direction} ${usd0.format(pays.threshold)} under the market's own rules. You place this one on Polymarket; Midbook never trades there.`,
+      `if ${form.underlying} ends ${pays.direction} ${usd0.format(pays.threshold)} under the market's own rules. This leg is manual on Polymarket for now; Midbook does not trade there yet.`,
   }
 }
 

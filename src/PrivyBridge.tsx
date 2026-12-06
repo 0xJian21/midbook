@@ -7,10 +7,12 @@ import { registerPrivy, setPrivySession } from "@/lib/wallet"
 // so chats are kept per user. No key ever passes through here.
 function Sync() {
   const { ready, authenticated, user, login, logout } = usePrivy()
+  // Registered once Privy is ready, so a click on Sign in opens its modal and nothing else.
   useEffect(() => {
+    if (!ready) return
     registerPrivy({ login, logout })
     return () => registerPrivy(null)
-  }, [login, logout])
+  }, [ready, login, logout])
   useEffect(() => {
     if (!ready) return
     const address = user?.wallet?.address

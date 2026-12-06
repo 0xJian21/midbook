@@ -1,47 +1,31 @@
 import { useState, type DragEvent } from "react"
-import { useLocation, useNavigate } from "react-router"
-import { createSession, findSession, saveSession, updateSession } from "@/lib/chatStore"
-import { sendMessage } from "@/lib/chatRun"
-import { attachSource, isAttached, MAX_ATTACHED } from "@/lib/signals/attach"
-import { marketPrompt, parseSignal, SIGNAL_MIME, type Signal } from "@/lib/signals/drop"
+import type { ChatAttachment } from "@/lib/chatClient"
+import { sourceForUrl } from "@/lib/signals/news"
+import { addSelected, MAX_SELECTED, takeDragging } from "@/lib/signals/selection"
+import { parseSignal, SIGNAL_MIME } from "@/lib/signals/drop"
 
 // The chat the user is looking at, if any.
 export const chatIdOf = (pathname: string) => pathname.match(/^\/app\/c\/([^/]+)/)?.[1] ?? null
 
-// Puts a signal into a chat: a story is attached (cited in explain and the intent's why), a market asks for the
-// prediction-market hedge. With no chat open, a new one is started. Returns a short result for the status line.
-export function useApplySignal() {
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  return (signal: Signal): string => {
-    let id = chatIdOf(pathname)
-    if (!id || !findSession(id)) {
-      const s = createSession(Date.now())
-      saveSession(s)
-      id = s.id
-      navigate(`/app/c/${s.id}`)
-    }
-    if (signal.kind === "market") {
-      void sendMessage(id, marketPrompt(signal.market), { userInitiated: true })
-      return "Asked the chat about this market."
-    }
-    const s = findSession(id)!
-    if (isAttached(s, signal.source.url)) return "Already attached to this chat."
-    if ((s.sources?.length ?? 0) >= MAX_ATTACHED) return `Up to ${MAX_ATTACHED} sources per chat.`
-    updateSession(id, (x) => attachSource(x, signal.source, Date.now()))
-    return "Attached to this chat."
-  }
+// A link dropped from another tab: only https on the news allowlist, resolved to its story like "Paste a URL".
+function droppedUrl(e: DragEvent): string | null {
+  const raw = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain")).split("\n")[0]?.trim() ?? ""
+  return /^https:\/\/\S+$/.test(raw) ? raw : null
 }
 
-// Drop target props for the chat: accepts a signal dragged from the panel.
+// Drop target props for the chat. A drop does exactly what "Add" does: the card or the story joins the chips above
+// the input and goes with your next message, in the chat you are in. It never starts a new chat or sends anything.
 export function useSignalDrop() {
-  const apply = useApplySignal()
   const [over, setOver] = useState(false)
+  const [status, setStatus] = useState("")
+  const accepts = (e: DragEvent) => e.dataTransfer.types.includes(SIGNAL_MIME) || e.dataTransfer.types.includes("text/uri-list")
+  const add = (a: ChatAttachment) => setStatus(addSelected(a) ? "" : `Up to ${MAX_SELECTED} at a time.`)
   return {
     over,
+    status,
     props: {
       onDragOver: (e: DragEvent) => {
-        if (!e.dataTransfer.types.includes(SIGNAL_MIME)) return
+        if (!accepts(e)) return
         e.preventDefault()
         e.dataTransfer.dropEffect = "copy"
         setOver(true)
@@ -51,12 +35,20 @@ export function useSignalDrop() {
       },
       onDrop: (e: DragEvent) => {
         setOver(false)
-        const signal = parseSignal(e.dataTransfer.getData(SIGNAL_MIME))
-        if (!signal) return
+        if (!accepts(e)) return
         e.preventDefault()
-        apply(signal)
+        const card = takeDragging()
+        if (card) return add(card)
+        const signal = parseSignal(e.dataTransfer.getData(SIGNAL_MIME))
+        if (signal?.kind === "news") return add({ kind: "news", title: signal.source.title, sourceName: signal.source.sourceName, url: signal.source.url, excerpt: signal.source.excerpt })
+        const url = droppedUrl(e)
+        if (!url) return
+        setStatus("Reading the link…")
+        sourceForUrl(url, AbortSignal.timeout(15_000)).then(
+          (s) => add({ kind: "news", title: s.title, sourceName: s.sourceName, url: s.url, excerpt: s.excerpt }),
+          (err: unknown) => setStatus(err instanceof Error ? err.message : "That link could not be read."),
+        )
       },
     },
   }
 }
-

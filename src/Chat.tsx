@@ -14,6 +14,7 @@ import { takeSelected } from "@/lib/signals/selection"
 import { loadFeed, type Feed } from "@/lib/signals/feed"
 import { tokenPrice } from "@/lib/signals/tokens"
 import { Sparkline } from "@/Sparkline"
+import { useSignInReady } from "@/WalletButton"
 import { newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
 import type { ChatAttachment } from "@/lib/chatClient"
 import { getWallet, logIn, subscribeWallet } from "@/lib/wallet"
@@ -200,6 +201,7 @@ function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttach
 
 // Chat needs an account: chats are kept per user, and the agent reads that user's wallet.
 function SignInGate({ className = "" }: { className?: string }) {
+  const ready = useSignInReady()
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   async function go() {
     setState({ busy: true, error: null })
@@ -214,8 +216,8 @@ function SignInGate({ className = "" }: { className?: string }) {
   return (
     <div className={`flex flex-wrap items-center gap-3 rounded-[28px] border border-raised bg-panel/90 p-2.5 pl-5 ${className}`} data-testid="sign-in-gate">
       <p className="min-w-0 flex-1 text-[15px] text-muted-foreground">{state.error ?? "Sign in to chat. Email or wallet, no gas."}</p>
-      <Button className="h-11 rounded-full px-6" onClick={() => void go()} disabled={state.busy} data-testid="sign-in-chat">
-        {state.busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+      <Button className="h-11 rounded-full px-6" onClick={() => void go()} disabled={state.busy || !ready} aria-busy={!ready || undefined} data-testid="sign-in-chat">
+        {state.busy || !ready ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
         Sign in
       </Button>
     </div>

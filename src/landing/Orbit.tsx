@@ -10,20 +10,20 @@ const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[];
     r: 0.2,
     dur: "110s",
     dir: "normal",
-    chips: [
-      { id: "hyperliquid", name: "Hyperliquid", angle: -28, live: true },
-      { id: "uniswap", name: "Uniswap", angle: 168 },
-    ],
+    chips: [],
     dots: [80, 260],
   },
   {
     r: 0.3,
     dur: "150s",
     dir: "reverse",
+    // All five on one ring, spaced evenly, so no chip crosses the copy beside the orbit.
     chips: [
-      { id: "hedera", name: "Hedera", angle: 25 },
-      { id: "polymarket", name: "Polymarket", angle: 205 },
-      { id: "ens", name: "ENS", angle: 290 },
+      { id: "hyperliquid", name: "Hyperliquid", angle: -18, live: true },
+      { id: "hedera", name: "Hedera", angle: 54 },
+      { id: "uniswap", name: "Uniswap", angle: 126 },
+      { id: "polymarket", name: "Polymarket", angle: 198 },
+      { id: "ens", name: "ENS", angle: 270 },
     ],
     dots: [120, 340],
   },
@@ -31,8 +31,7 @@ const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[];
     r: 0.42,
     dur: "200s",
     dir: "normal",
-    chips: [
-    ],
+    chips: [],
     dots: [20, 70, 230],
   },
 ]
@@ -57,7 +56,7 @@ export function Orbit() {
             {ring.chips.map((c) => (
               <span key={c.name} className="orbit-slot" style={{ "--a": `${c.angle}deg` } as CSSProperties}>
                 <span className="orbit-chip" data-live={c.live ? "true" : undefined} data-kind={c.add ? "add" : undefined} data-testid="orbit-chip">
-                  {c.add ? <span className="orbit-mono">+</span> : <BrandMark id={c.id} className="size-6 rounded-md" />}
+                  {c.add ? <span className="orbit-mono">+</span> : <BrandMark id={c.id} className="size-5 rounded-md" />}
                   <span className="orbit-name">{c.add ? "Add a DEX" : c.name}</span>
                 </span>
               </span>

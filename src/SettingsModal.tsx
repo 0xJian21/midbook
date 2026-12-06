@@ -1,12 +1,12 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
-import { Blocks, CreditCard, Layers, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
+import { Blocks, CreditCard, Layers, LoaderCircle, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConsoleModal, ListItem } from "@/ConsoleModal"
 import { PermissionsCard, SessionKeys } from "@/PermissionsCard"
 import { PluginsPanel } from "@/PluginsPanel"
 import { StrategiesPanel } from "@/StrategiesPanel"
-import { useAccountName } from "@/WalletButton"
+import { useAccountName, useSignInReady } from "@/WalletButton"
 import { useAgentEns } from "@/AgentChip"
 import { ensAppUrl } from "@/lib/ens"
 import { clearStored, getSessions, subscribeSessions } from "@/lib/chatStore"
@@ -108,6 +108,7 @@ function Account() {
   const [watchlist] = useState(() => parseWatchlist(localStorage.getItem(watchlistKey())))
   const sessions = useSyncExternalStore(subscribeSessions, getSessions)
   const ens = useAgentEns()
+  const signInReady = useSignInReady()
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -125,7 +126,8 @@ function Account() {
         ) : (
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Sign in with email or a wallet. No gas, and Midbook never holds your keys.</p>
-            <Button size="sm" onClick={() => logIn().catch((e: unknown) => setError(e instanceof Error ? e.message.split("\n")[0] : "Sign-in failed."))}>
+            <Button size="sm" disabled={!signInReady} onClick={() => logIn().catch((e: unknown) => setError(e instanceof Error ? e.message.split("\n")[0] : "Sign-in failed."))}>
+              {!signInReady && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
               Sign in
             </Button>
             {error && <p className="text-sm text-status-breached">{error}</p>}

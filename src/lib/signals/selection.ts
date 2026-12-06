@@ -31,3 +31,18 @@ export const takeSelected = () => {
   set([])
   return out
 }
+
+// Adds one, as a drop does: a second drop of the same card keeps it on. Returns false when the list is full.
+export function addSelected(a: ChatAttachment): boolean {
+  if (isSelected(a)) return true
+  return toggleSelected(a)
+}
+
+// The card being dragged from the right panel, so a drop on the chat attaches exactly what "Add" would.
+let dragging: ChatAttachment | null = null
+export const setDragging = (a: ChatAttachment | null) => void (dragging = a)
+export const takeDragging = () => {
+  const out = dragging
+  dragging = null
+  return out
+}

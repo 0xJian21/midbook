@@ -200,7 +200,7 @@
 
 @media (max-width: 640px) {
   .orbit {
-    --size: 168vw;
+    --size: 118vw;
   }
   .orbit-chip {
     padding: 0.3rem;
@@ -542,11 +542,19 @@
     --orbit-x: 56%;
     --orbit-y: 50%;
   }
+  .landing #top {
+    --orbit-x: 58%;
+  }
   .landing #top .orbit {
-    --size: min(860px, 62vw);
+    --size: min(620px, 43vw);
   }
   .landing #top .mascot-stage {
-    width: clamp(180px, 18vw, 280px);
+    width: clamp(150px, 13vw, 210px);
+  }
+  .landing #top .orbit-chip {
+    font-size: 0.8rem;
+    padding: 0.3rem 0.7rem 0.3rem 0.3rem;
+    gap: 0.45rem;
   }
 }
 
@@ -567,4 +575,43 @@
 }
 .landing footer {
   scroll-snap-align: end;
+}
+
+/* Between 1024 and 1280 the orbit is narrow: marks only, so no chip reaches the copy. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .landing #top .orbit-chip {
+    padding: 0.3rem;
+    gap: 0;
+  }
+  .landing #top .orbit-chip .orbit-name {
+    display: none;
+  }
+}
+
+/* v5: the product strip under the hero, a slow loop of real screens; hover pauses it. */
+.l-marquee {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+.l-marquee-track {
+  display: flex;
+  gap: 1.25rem;
+  width: max-content;
+  animation: l-marquee 60s linear infinite;
+}
+.l-marquee:hover .l-marquee-track {
+  animation-play-state: paused;
+}
+@keyframes l-marquee {
+  to {
+    translate: calc(-50% - 0.625rem) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .l-marquee {
+    overflow-x: auto;
+  }
+  .l-marquee-track {
+    animation: none;
+  }
 }

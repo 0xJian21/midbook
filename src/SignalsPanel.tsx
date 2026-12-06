@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react"
-import { Activity, Check, LoaderCircle, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react"
+import { Activity, Check, ExternalLink, LoaderCircle, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
 import { Sparkline } from "@/Sparkline"
 import { fetchPortfolio } from "@/lib/hyperliquid"
@@ -9,10 +9,13 @@ import { aboutCoins, loadFeed, timeAgo, type Feed } from "@/lib/signals/feed"
 import { sourceFromItem } from "@/lib/signals/news"
 import { headlineOdds } from "@/lib/signals/polymarket"
 import { marketAttachment, newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
-import { getSelected, subscribeSelected, toggleSelected, MAX_SELECTED } from "@/lib/signals/selection"
+import { getSelected, setDragging, subscribeSelected, toggleSelected, MAX_SELECTED } from "@/lib/signals/selection"
 import { tokenPrice } from "@/lib/signals/tokens"
 import type { NewsItem, TrendingMarket, TrendingToken } from "@/lib/signals/types"
+import type { ChatAttachment } from "@/lib/chatClient"
 import { getWallet, subscribeWallet } from "@/lib/wallet"
+import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
+import { Link } from "react-router"
 
 type Tab = "all" | "news" | "predictions" | "tokens"
 const TABS: [Tab, string][] = [
@@ -44,8 +47,9 @@ function weave(f: Feed): Entry[] {
   return out
 }
 
-const drag = (signal: Signal | null) => (e: DragEvent) => {
+const drag = (signal: Signal | null, attachment?: ChatAttachment) => (e: DragEvent) => {
   if (!signal) return e.preventDefault()
+  setDragging(attachment ?? null)
   e.dataTransfer.setData(SIGNAL_MIME, JSON.stringify(signal))
   e.dataTransfer.setData("text/plain", signal.kind === "news" ? signal.source.url : signal.market.question)
   e.dataTransfer.effectAllowed = "copy"
@@ -58,7 +62,9 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("all")
   const [query, setQuery] = useState("")
   const [shown, setShown] = useState(PAGE)
-  const [holdings, setHoldings] = useState<{ state: "idle" } | { state: "loading" } | { state: "ok"; coins: string[] } | { state: "error"; text: string }>({ state: "idle" })
+  const [holdings, setHoldings] = useState<
+    { state: "idle" } | { state: "loading" } | { state: "ok"; coins: string[] } | { state: "error"; text: string; link?: boolean }
+  >({ state: "idle" })
   const [status, setStatus] = useState("")
   const selected = useSyncExternalStore(subscribeSelected, getSelected)
   const wallet = useSyncExternalStore(subscribeWallet, getWallet)
@@ -98,12 +104,19 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
 
   async function analyse() {
     if (holdings.state === "ok") return setHoldings({ state: "idle" })
-    if (!wallet) return setHoldings({ state: "error", text: "Connect a wallet to match the feed to your holdings." })
+    // Every counted wallet in your book, else the signed-in wallet.
+    const book = parseWatchlist(localStorage.getItem(watchlistKey())).filter((w) => w.included).map((w) => w.address)
+    const addresses = book.length ? book : wallet ? [wallet.address] : []
+    if (addresses.length === 0) return setHoldings({ state: "error", text: "No wallet is linked yet. Add one to match the feed to your holdings.", link: true })
     setHoldings({ state: "loading" })
     try {
-      const p = await fetchPortfolio(wallet.address, AbortSignal.timeout(10_000))
-      const coins = [...new Set([...p.positions.map((x) => x.coin), ...p.balances.map((b) => underlyingOf(b.coin))])].filter((c) => !STABLECOINS.has(c))
-      setHoldings(coins.length ? { state: "ok", coins } : { state: "error", text: "Your wallet holds no coins on Hyperliquid yet." })
+      const all = await Promise.all(addresses.map((a) => fetchPortfolio(a, AbortSignal.timeout(10_000))))
+      const coins = [...new Set(all.flatMap((p) => [...p.positions.map((x) => x.coin), ...p.balances.map((b) => underlyingOf(b.coin))]))].filter((c) => !STABLECOINS.has(c))
+      setHoldings(
+        coins.length
+          ? { state: "ok", coins }
+          : { state: "error", text: `${addresses.length === 1 ? "That wallet holds" : "Those wallets hold"} no coins on Hyperliquid yet, so the full feed stays on.`, link: true },
+      )
     } catch {
       setHoldings({ state: "error", text: "Could not read your positions just now." })
     }
@@ -170,9 +183,29 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
           {holdings.state === "ok" ? `Your holdings: ${holdings.coins.slice(0, 4).join(", ")}` : "Analyse my portfolio"}
           {holdings.state === "ok" && <X className="size-3.5 text-subtle" aria-label="Show everything" />}
         </button>
-        <p role="status" className="min-h-4 text-xs text-muted-foreground" data-testid="signals-status">
-          {holdings.state === "error" ? holdings.text : status}
-        </p>
+        {holdings.state === "error" ? (
+          <div role="alert" className="relative rounded-xl border border-raised bg-panel p-3 pr-9 text-sm shadow-lg" data-testid="signals-notice">
+            <p className="text-foreground/90">{holdings.text}</p>
+            {holdings.link && (
+              <Link to="/app/portfolio" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1 text-xs font-medium text-background hover:opacity-90" data-testid="signals-link-wallet">
+                <Plus className="size-3.5" aria-hidden="true" /> Link a wallet
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setHoldings({ state: "idle" })}
+              aria-label="Dismiss"
+              className="absolute top-2 right-2 grid size-6 place-items-center rounded-full text-subtle outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="signals-notice-dismiss"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="min-h-4 text-xs text-muted-foreground" data-testid="signals-status">
+            {status}
+          </p>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {feed.state === "loading" ? (
@@ -203,20 +236,43 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+// One obvious toggle per card: "Add to chat" puts it on your next message, "Added" takes it off again.
 function Tick({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
   return (
     <button
       type="button"
-      onClick={onToggle}
+      onClick={(ev) => {
+        ev.stopPropagation()
+        onToggle()
+      }}
       aria-pressed={on}
       aria-label={on ? `Remove from chat: ${label}` : `Add to chat: ${label}`}
-      className={`grid size-7 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
         on ? "bg-foreground text-background" : "bg-raised/70 text-muted-foreground hover:text-foreground"
       }`}
       data-testid="signal-tick"
     >
-      {on ? <Check className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
+      {on ? <Check className="size-3.5" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}
+      {on ? "Added" : "Add"}
     </button>
+  )
+}
+
+// The source, in a new tab: a small icon beside the item, so a click on the card itself only adds or removes it.
+function SourceLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(ev) => ev.stopPropagation()}
+      aria-label={`Open the source: ${label}`}
+      title="Open the source"
+      className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      data-testid="signal-source"
+    >
+      <ExternalLink className="size-3.5" aria-hidden="true" />
+    </a>
   )
 }
 
@@ -225,17 +281,18 @@ function Card({ e, on, onToggle }: { e: Entry; on: boolean; onToggle: () => void
   if (e.kind === "news") {
     const i = e.item
     return (
-      <li draggable onDragStart={drag({ kind: "news", source: sourceFromItem(i) })} className={`cursor-grab rounded-xl border bg-background/50 p-3 transition-colors ${ring}`} data-testid="signal-news">
+      <li draggable onDragStart={drag({ kind: "news", source: sourceFromItem(i) }, newsAttachment(i))} onDragEnd={() => setDragging(null)} onClick={onToggle} className={`cursor-pointer rounded-xl border bg-background/50 p-3 transition-colors ${ring}`} data-testid="signal-news">
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <span className="font-medium text-foreground/80">{i.sourceName}</span>
           <span>{timeAgo(i.publishedAt)}</span>
           <span className="ml-auto rounded-full bg-raised/70 px-2 py-0.5">News</span>
+          <SourceLink href={i.url} label={i.title} />
           <Tick on={on} onToggle={onToggle} label={i.title} />
         </div>
         <div className="mt-2 flex gap-3">
-          <a href={i.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 text-sm leading-snug font-medium hover:underline">
+          <p className="min-w-0 flex-1 text-sm leading-snug font-medium">
             <span className="line-clamp-3">{i.title}</span>
-          </a>
+          </p>
           {i.image && <img src={i.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-lg object-cover" data-testid="signal-image" />}
         </div>
       </li>
@@ -248,13 +305,16 @@ function Card({ e, on, onToggle }: { e: Entry; on: boolean; onToggle: () => void
     return (
       <li
         draggable
-        onDragStart={drag({ kind: "market", market: { question: m.question, outcome: odds.outcome, price: odds.price } })}
-        className={`cursor-grab rounded-xl border bg-background/50 p-3 transition-colors ${ring}`}
+        onDragStart={drag({ kind: "market", market: { question: m.question, outcome: odds.outcome, price: odds.price } }, marketAttachment(m))}
+        onDragEnd={() => setDragging(null)}
+        onClick={onToggle}
+        className={`cursor-pointer rounded-xl border bg-background/50 p-3 transition-colors ${ring}`}
         data-testid="signal-market"
       >
         <div className="flex items-start gap-2.5">
           {m.image ? <img src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-lg object-cover" /> : <BrandMark id="polymarket" className="size-9 rounded-lg" />}
           <p className="min-w-0 flex-1 text-sm leading-snug font-medium">{m.question}</p>
+          <SourceLink href={m.url} label={m.question} />
           <Tick on={on} onToggle={onToggle} label={m.question} />
         </div>
         <ul className="mt-2.5 space-y-1 text-sm">
@@ -268,16 +328,14 @@ function Card({ e, on, onToggle }: { e: Entry; on: boolean; onToggle: () => void
         </ul>
         <p className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>${Math.round(m.volume24h).toLocaleString("en-US")} traded today</span>
-          <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground/80 hover:underline">
-            Polymarket
-          </a>
+          <span className="font-medium text-foreground/80">Polymarket</span>
         </p>
       </li>
     )
   }
   const t = e.t
   return (
-    <li className={`rounded-xl border bg-background/50 p-3 transition-colors ${ring}`} data-testid="signal-token">
+    <li onClick={onToggle} className={`cursor-pointer rounded-xl border bg-background/50 p-3 transition-colors ${ring}`} data-testid="signal-token">
       <div className="flex items-center gap-2.5">
         {t.image ? <img src={t.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-7 shrink-0 rounded-full" /> : <span className="size-7 rounded-full bg-raised" />}
         <div className="min-w-0 flex-1">

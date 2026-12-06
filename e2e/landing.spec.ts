@@ -12,7 +12,7 @@ function collectErrors(page: Page) {
 }
 
 async function sectionTop(page: Page, id: string) {
-  return page.evaluate((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top), id)
+  return page.evaluate((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top) + 0, id)
 }
 
 // The landing reads live sources (news, Polymarket, Hyperliquid); here they are mocked and nothing leaves the test.
@@ -40,7 +40,7 @@ async function mockLive(page: Page) {
   await page.route("https://api.hyperliquid.xyz/info", (r) => r.fulfill({ json: { BTC: "90000", ETH: "3000" } }))
 }
 
-// The connect and ask demos step on timers (900 and 1500 ms a step, about 23 s for both). Each poll moves the page's
+// The connect and ask demos step on timers (650 and 1000 ms a step, about 17 s for both). Each poll moves the page's
 // fake clock 1.5 s on instead of waiting it out, so the test does not depend on how fast the machine is.
 async function playUntil(page: Page, check: () => Promise<boolean>) {
   await expect
@@ -94,11 +94,16 @@ async function expectLanding(page: Page) {
     await expect(section.getByRole("heading", { level: 2 })).toHaveText(titles[id])
   }
 
-  // Connect plays the app's flow: sign in, a watch-only wallet by nickname, venues turning Active.
+  // A strip of real app screens under the hero.
+  await expect(page.getByTestId("product-strip").getByRole("img")).toHaveCount(6)
+
+  // Connect plays the app's flow: Sign in, the login modal, then your wallets appear, then venues turn Active.
   const connect = page.getByTestId("connect-flow")
   await connect.scrollIntoViewIfNeeded()
   await expect(connect.getByTestId("connect-venue")).toHaveCount(5)
+  await expect(connect.getByTestId("connect-book")).toHaveAttribute("data-open", "false")
   await playUntil(page, async () => (await connect.getByTestId("connect-venue").last().getAttribute("data-on")) === "true")
+  await expect(connect.getByTestId("connect-book")).toHaveAttribute("data-open", "true")
   await expect(connect.getByText("Main book")).toBeVisible()
   await expect(connect).not.toContainText("0x")
 
@@ -118,17 +123,35 @@ async function expectLanding(page: Page) {
   await expect(news.getByTestId("news-live-card")).toHaveCount(3)
   await expect(news.getByTestId("news-live-card").first()).toContainText("Bitcoin slides as funding flips negative")
   await expect(news.locator(`img[src='${PIC}']`).first()).toBeVisible()
+  // A card is one toggle (added, then off again); the icon beside it opens the story.
+  const card = news.getByTestId("news-live-card").nth(2)
+  await expect(card.getByRole("button")).toHaveAttribute("aria-pressed", "false")
+  await card.getByRole("button").click()
+  await expect(card.getByRole("button")).toHaveAttribute("aria-pressed", "true")
+  await expect(news).toContainText("Solana upgrade")
+  await card.getByRole("button").click()
+  await expect(card.getByRole("button")).toHaveAttribute("aria-pressed", "false")
+  await expect(card.getByTestId("news-live-source")).toHaveAttribute("href", `${NEWS.url}-3`)
 
-  // Signals: the BTC price, the odds and the agent's estimate at those odds ($100 at 25¢ returns $300).
+  // Signals: the hedge in dollars. $1,000 of BTC at $90,000 loses $111.11 at $80,000; half shorted pays $55.56,
+  // $40 YES at 25¢ pays $120, so the net there is +$64.44.
   const signals = page.getByTestId("signals-live")
   await expect(signals.getByTestId("signals-btc")).toHaveText("$90,000.00")
   await expect(signals.getByTestId("signals-market")).toContainText(MARKET.question)
-  await expect(page.getByTestId("signals-suggestion")).toContainText("+$300.00 if BTC ends below $80,000.00")
+  const suggestion = page.getByTestId("signals-suggestion")
+  await expect(suggestion).toContainText("BTC drops 11.1% to $80,000: you lose")
+  await expect(suggestion).toContainText("−$111.11")
+  await expect(suggestion).toContainText("+$55.56")
+  await expect(suggestion).toContainText("+$120.00")
+  await expect(suggestion.getByTestId("signals-net")).toHaveText("+$64.44")
 
-  // Hedge: the app's calculator, live and editable; the perp leg goes to the app, nothing is stated here.
+  // Hedge: coin, side, one or more markets, three lines in dollars, and one button for both legs.
   const hedge = page.getByTestId("hedge-live")
   await expect(hedge.getByTestId("payoff-chart")).toBeVisible()
-  await expect(hedge.getByTestId("ph-perp-open-app")).toBeVisible()
+  await expect(hedge.getByTestId("hb-market")).toHaveCount(1)
+  await expect(hedge.getByTestId("hb-summary")).toContainText("Short 0.0011 BTC perp (~$100) + $5 NO on BTC > $80k.")
+  await expect(hedge.getByTestId("hb-cta")).toHaveText("Do it in Midbook")
+  await expect(hedge).toContainText("Prediction leg: manual for now")
   await expect(hedge.getByRole("button", { name: /state|approve/i })).toHaveCount(0)
 
   const trust = page.getByTestId("trust")

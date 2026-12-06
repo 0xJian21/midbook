@@ -57,7 +57,7 @@ function strategies(): Strategy[] {
       status: "Template",
       connectors: "Hyperliquid + Polymarket",
       summary:
-        "A Hyperliquid perp leg paired with a Polymarket outcome that pays on the move the perp loses on. See the combined payoff, then state the perp leg as an intent. Only the perp leg executes, on testnet; you place the Polymarket leg yourself.",
+        "A Hyperliquid perp leg paired with a Polymarket outcome that pays on the move the perp loses on. See the combined payoff, then state the perp leg as an intent. The perp leg executes on testnet; the Polymarket leg is manual for now.",
       inputs: [
         ["Perp leg", "Long or short, size in USD"],
         ["Outcome", "A live Polymarket question, YES or NO, and a stake"],
@@ -70,7 +70,7 @@ function strategies(): Strategy[] {
         { phase: "check", label: "Policy", detail: "Your caps check the perp leg" },
         { phase: "approve", label: "You approve", detail: "A single-use approval for the perp leg", approval: true },
         { phase: "execute", label: "Perp leg", detail: "Hyperliquid testnet order" },
-        { phase: "execute", label: "Polymarket leg", detail: "You place it on Polymarket" },
+        { phase: "execute", label: "Polymarket leg", detail: "Manual for now, in-app soon" },
       ],
       use: { label: "Use in chat", to: `/app?ask=${encodeURIComponent("Hedge a BTC perp with a Polymarket market.")}` },
     },
@@ -104,7 +104,7 @@ export function StrategiesPanel({ picked, onPick, onPermissions }: { picked: str
   const at = useWalk(s.steps.length, s.id)
   return (
     <div className="flex min-w-0 flex-col gap-6 p-5 sm:p-6" data-testid={`strategy-${s.id}`}>
-      <div role="tablist" aria-label="Strategies" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Strategies" className="grid gap-3 sm:grid-cols-2">
         {all.map((x) => (
           <button
             key={x.id}
@@ -113,10 +113,17 @@ export function StrategiesPanel({ picked, onPick, onPermissions }: { picked: str
             aria-selected={x.id === s.id}
             onClick={() => onPick(x.id)}
             data-testid={`strategy-item-${x.id}`}
-            className="inline-flex items-center gap-2 rounded-full border border-border px-3.5 py-1.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-selected:border-accent/50 aria-selected:bg-raised aria-selected:text-foreground"
+            className="flex min-w-0 items-start gap-3 rounded-2xl border border-border bg-background/40 p-4 text-left outline-none transition-colors hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-ring aria-selected:border-accent/60 aria-selected:bg-accent/10"
           >
-            <x.icon className="size-4 text-accent" aria-hidden="true" />
-            {x.name}
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised">
+              <x.icon className="size-5 text-accent" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-medium">{x.name}</span>
+              <span className="block text-xs text-muted-foreground">
+                {x.status} · {x.connectors}
+              </span>
+            </span>
           </button>
         ))}
       </div>

@@ -87,6 +87,11 @@ export function ConsoleLayout() {
             Drop to add to this chat
           </div>
         )}
+        {chatRoute && drop.status && (
+          <p role="status" className="pointer-events-none fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-full border border-raised bg-panel/95 px-3 py-1.5 text-xs text-muted-foreground shadow-lg" data-testid="drop-status">
+            {drop.status}
+          </p>
+        )}
         {!signals && (
           <button
             type="button"

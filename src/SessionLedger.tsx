@@ -44,7 +44,8 @@ export function SessionLedger({ s }: { s: Session }) {
     }
   }, [key])
   const size = trail.news.length + trail.markets.length + trail.tools.length + trail.intents.length
-  if (!topic || size === 0) return null
+  // Only a chat that stated an intent gets the ledger: plain questions and reads have nothing to put on Hedera.
+  if (!topic || size === 0 || trail.intents.length === 0) return null
   const current = anchored?.hash === hash
 
   async function anchor() {

@@ -43,7 +43,7 @@ test("Settings → Plugins lists Active and Not active plugins, filters them, an
   const inactive = page.getByTestId("plugins-inactive")
   await expect(active.getByTestId("plugin-item-hyperliquid")).toContainText("Connector · Live")
   await expect(active.getByTestId("plugin-item-telegram")).toContainText("Skill · On")
-  await expect(inactive.getByTestId("plugin-item-openrouter")).toContainText("Connect")
+  await expect(inactive.getByRole("listitem").filter({ has: page.getByTestId("plugin-item-openrouter") })).toContainText("Connect")
   await expect(inactive.getByTestId("plugin-soon")).toHaveCount(4)
   await expect(inactive.getByTestId("plugin-soon").first()).toContainText("Coming soon")
   // No dev-speak and no Test buttons.
@@ -129,7 +129,7 @@ test("the account menu opens each section, and Strategies animates its steps up 
   await expect(steps.locator("[data-state=done]").first()).toBeVisible()
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page).toHaveURL(/id=prediction/)
-  await expect(page.getByTestId("strategy-prediction")).toContainText("You place it on Polymarket")
+  await expect(page.getByTestId("strategy-prediction")).toContainText("Manual for now, in-app soon")
   await expect(page.getByTestId("strategy-prediction")).not.toContainText(/preview/i)
 })
 
