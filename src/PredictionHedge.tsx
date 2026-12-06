@@ -38,7 +38,7 @@ import {
 import { SIGNAL_UNDERLYINGS, isSignalUnderlying, type TrendingMarket, type TrendingReply } from "@/lib/signals/types"
 
 const POLYMARKET_URL = /^https:\/\/polymarket\.com\//
-const ONLY_HL = "Only the Hyperliquid perp leg executes, on Hyperliquid testnet. You place the Polymarket leg yourself: Midbook never places Polymarket orders."
+const ONLY_HL = "The Hyperliquid perp leg executes on Hyperliquid testnet. The Polymarket leg is manual for now: Midbook does not place Polymarket orders yet."
 
 type Load<T> = { status: "loading" } | { status: "error" } | { status: "ok"; value: T }
 // A load result for one underlying: anything stored for another underlying reads as loading.

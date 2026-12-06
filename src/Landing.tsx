@@ -200,11 +200,11 @@ const TRUST = [
 ]
 
 const INTEGRATIONS = [
-  { id: "hyperliquid", name: "Hyperliquid" },
-  { id: "uniswap", name: "Uniswap" },
-  { id: "hedera", name: "Hedera" },
-  { id: "ens", name: "ENS" },
-  { id: "polymarket", name: "Polymarket" },
+  { id: "hyperliquid", name: "Hyperliquid", href: "https://app.hyperliquid.xyz" },
+  { id: "uniswap", name: "Uniswap", href: "https://app.uniswap.org" },
+  { id: "hedera", name: "Hedera", href: "https://hedera.com" },
+  { id: "ens", name: "ENS", href: "https://ens.domains" },
+  { id: "polymarket", name: "Polymarket", href: "https://polymarket.com" },
 ]
 
 const FEATURES = [
@@ -219,9 +219,11 @@ function Integrations() {
     <div className="relative z-10 border-t border-white/[0.07] bg-[#060a14]/60 backdrop-blur-sm" data-testid="integrations">
       <ul className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-5 sm:px-10 lg:justify-between">
         {INTEGRATIONS.map((x) => (
-          <li key={x.id} className="flex items-center gap-2 text-sm text-[#b4c0d4]">
-            <BrandMark id={x.id} className="size-6" />
-            {x.name}
+          <li key={x.id}>
+            <a href={x.href} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2.5 text-[15px] font-medium text-[#b4c0d4] hover:text-white ${linkFocus}`}>
+              <BrandMark id={x.id} className="size-8 rounded-lg" />
+              {x.name}
+            </a>
           </li>
         ))}
       </ul>
@@ -402,9 +404,11 @@ export default function Landing() {
               <p className="l-kicker">Built on</p>
               <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-3" data-testid="built-on">
                 {INTEGRATIONS.map((x) => (
-                  <li key={x.id} className="flex items-center gap-2 text-sm text-[#e8eef6]">
-                    <BrandMark id={x.id} className="size-5" />
-                    {x.name}
+                  <li key={x.id}>
+                    <a href={x.href} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 text-sm text-[#e8eef6] hover:text-white ${linkFocus}`}>
+                      <BrandMark id={x.id} className="size-6 rounded-md" />
+                      {x.name}
+                    </a>
                   </li>
                 ))}
               </ul>

@@ -102,7 +102,7 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   await expect(poly.getByTestId("ph-poly-badge")).toHaveText("Manual for now, in-app soon")
   await expect(poly.getByTestId("ph-poly-link")).toHaveAttribute("href", "https://polymarket.com/event/sol-1")
   await expect(poly.getByRole("button")).toHaveCount(0)
-  await expect(t.getByTestId("ph-only-hl")).toHaveText(/Only the Hyperliquid perp leg executes, on Hyperliquid testnet/)
+  await expect(t.getByTestId("ph-only-hl")).toHaveText(/The Hyperliquid perp leg executes on Hyperliquid testnet. The Polymarket leg is manual for now/)
 
   // A stake over the cap is clamped to $500.
   await t.getByTestId("ph-stake").fill("900")
