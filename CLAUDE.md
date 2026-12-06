@@ -1,6 +1,6 @@
 # Midbook
 
-An agent for your whole on-chain portfolio. Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). Telegram-first, plus a web console and an MCP/x402 API. Built for the ETHGlobal "Agentic Markets" hackathon (Dec 4 01:00 MYT to Dec 7 01:00 MYT, 2026). Solo builder: Jian Wei (GitHub 0xJian21).
+An agent for your whole on-chain portfolio. Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). Telegram-first, plus a web console and an MCP/x402 API. Built for the ETHGlobal "Agentic Markets" hackathon (Dec 4 01:00 MYT to Dec 7 01:00 MYT, 2026). Built by the Midbook team (GitHub 0xJian21).
 
 Status: hackathon build, v3 (Tracks A to E on PRs #66 to #70). Reads are live and keyless; the only execution is one IOC order on Hyperliquid testnet after a single-use approval, signed by the labelled demo signer. Mainnet is blocked in code. Real mainnet trades only with Jian's explicit OK.
 
