@@ -16,7 +16,7 @@ type Strategy = {
   summary: string
   inputs: [string, string][]
   steps: Step[]
-  use: { label: string; to: string }
+  use: { label: string; run: string }
 }
 
 function strategies(): Strategy[] {
@@ -48,7 +48,7 @@ function strategies(): Strategy[] {
         { phase: "execute", label: "Execute", detail: "One IOC order on Hyperliquid testnet" },
         { phase: "execute", label: "Audit", detail: "Intent, approval and fill on Hedera testnet" },
       ],
-      use: { label: "Use in chat", to: `/app?ask=${encodeURIComponent("Check my hedges.")}` },
+      use: { label: "Run in chat", run: "Check my hedges and hedge the one that drifted." },
     },
     {
       id: "prediction",
@@ -72,7 +72,7 @@ function strategies(): Strategy[] {
         { phase: "execute", label: "Perp leg", detail: "Hyperliquid testnet order" },
         { phase: "execute", label: "Polymarket leg", detail: "Manual for now, in-app soon" },
       ],
-      use: { label: "Use in chat", to: `/app?ask=${encodeURIComponent("Hedge a BTC perp with a Polymarket market.")}` },
+      use: { label: "Run in chat", run: "Hedge a BTC perp with a prediction market." },
     },
   ]
 }
@@ -190,7 +190,7 @@ export function StrategiesPanel({ picked, onPick, onPermissions }: { picked: str
         </dl>
       </section>
       <div className="flex flex-wrap gap-2">
-        <Button className="h-9 rounded-full px-5" onClick={() => navigate(s.use.to)} data-testid={`strategy-use-${s.id}`}>
+        <Button className="h-9 rounded-full px-5" onClick={() => navigate("/app", { state: { run: s.use.run } })} data-testid={`strategy-use-${s.id}`}>
           {s.use.label}
         </Button>
         <Button variant="outline" className="h-9 rounded-full px-5" onClick={onPermissions}>

@@ -145,9 +145,8 @@ test("a long leg is chart-only, an over-cap perp leg is denied, and a failed mar
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page.getByTestId("strategy-prediction").locator("[data-approval=true]")).toContainText("You approve")
   await page.getByTestId("strategy-use-prediction").click()
-  // "Use in chat" puts the question in the input; the user sends it.
-  await expect(page.getByLabel("Message Midbook")).toHaveValue("Hedge a BTC perp with a Polymarket market.")
-  await page.getByRole("button", { name: "Send" }).click()
+  // "Run in chat" starts the chat with the strategy's question.
+  await expect(page.getByTestId("user-message").first()).toContainText("Hedge a BTC perp with a prediction market.")
   const t = page.getByTestId("prediction-hedge")
   await expect(t.getByTestId("ph-context")).toContainText("Pick the legs below")
   await t.getByTestId("ph-underlying").selectOption("SOL")

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown, CircleAlert, Loader2, Lock } from "lucide-react"
 import { AgentTurnView, CalculatorView } from "@/AgentTurn"
 import { AttachSource } from "@/AttachSource"
@@ -82,6 +82,17 @@ export function ChatPage() {
   useEffect(() => {
     if (!id) startFromLink()
   }, [id])
+  // "Run in chat" from a strategy: router state, so only a click inside the app can start it (never a link).
+  const location = useLocation()
+  const run = (location.state as { run?: unknown } | null)?.run
+  const startRun = useEffectEvent(() => {
+    if (typeof run !== "string" || started.current || !getWallet()) return
+    started.current = true
+    start(run, true)
+  })
+  useEffect(() => {
+    if (!id) startRun()
+  }, [id, run])
 
   if (!id) return <Home onSend={(t, a) => start(t, true, a)} ask={params.get("ask")?.slice(0, 500) ?? ""} />
   if (!session) {
