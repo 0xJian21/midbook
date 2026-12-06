@@ -80,3 +80,21 @@ test("the calculator event opens the hedge calculator inline; a token cap says s
   await page.getByRole("button", { name: "Send" }).click()
   await expect(page.getByTestId("agent-error")).toHaveText("This chat has used its allowance. Start a new chat to keep going.")
 })
+
+test("the agent reads the first counted wallet in your book before the sign-in wallet", async ({ page }) => {
+  const book = "0x00000000000000000000000000000000000000b2"
+  await page.addInitScript(
+    (a) => localStorage.setItem("midbook.watchlist:0x00000000000000000000000000000000000000a1", JSON.stringify([{ address: a, included: true, label: "Main" }])),
+    book,
+  )
+  const bodies: { context: { address: string } }[] = []
+  await page.route("**/api/chat", (route) => {
+    bodies.push(route.request().postDataJSON())
+    return ndjson([{ type: "answer", text: "Read.", model: "test/model" }, { type: "done", tokens: 10 }])(route)
+  })
+  await page.goto("/app")
+  await page.getByLabel("Message Midbook").fill("How is my book?")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByTestId("agent-answer")).toHaveText("Read.")
+  expect(bodies[0].context.address).toBe(book)
+})

@@ -4,6 +4,7 @@
 // rendered as plain text; links go only to polymarket.com market pages (checked when the reply was parsed).
 import { useState } from "react"
 import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, CircleAlert, Eye, Loader2 } from "lucide-react"
+import { BrandMark } from "@/BrandMark"
 import type { ToolStep, TrendsMessage } from "@/lib/chatStore"
 import { size } from "@/lib/format"
 import { formatUsd } from "@/lib/hedge"
@@ -132,12 +133,7 @@ function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewInte
   return (
     <article className="min-w-0 space-y-4 rounded-2xl border border-raised bg-panel/60 p-4" data-testid="suggestion-card" aria-label={`Hedge idea for ${s.underlying}`}>
       <header className="flex items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="grid h-7 shrink-0 place-items-center rounded-lg border border-white/5 bg-gradient-to-br from-[#1c2b44] to-[#131f33] px-1.5 font-figure text-[0.6rem] font-semibold tracking-tight text-[#c9d4e6]"
-        >
-          POLY
-        </span>
+        <BrandMark id="polymarket" className="size-7 rounded-lg" />
         <h3 className="text-sm font-medium">Hedge idea · {s.underlying}</h3>
         <span className="ml-auto text-xs text-subtle">{s.exposure.side === "long" ? "Pays on a fall" : "Pays on a rally"}</span>
       </header>
@@ -163,7 +159,7 @@ function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewInte
             data-testid="suggestion-preview-badge"
           >
             <Eye className="size-3.5" aria-hidden="true" />
-            Preview · not executable
+            Suggestion · you place it
           </span>
         </div>
         <p className="font-figure text-[12.5px] leading-5 break-words text-foreground/90">

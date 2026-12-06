@@ -176,16 +176,28 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   await expect(page.getByRole("heading", { name: "This chat is gone" })).toBeVisible()
 })
 
+test("Check my hedge reads the first counted wallet in your book, with no address pasted", async ({ page }) => {
+  await mockAll(page)
+  await page.addInitScript(
+    (a) => localStorage.setItem("midbook.watchlist:0x00000000000000000000000000000000000000a1", JSON.stringify([{ address: a, included: true, label: "Main" }])),
+    SMALL_ADDRESS,
+  )
+  await page.goto("/app")
+  await page.getByRole("button", { name: "Check my hedge" }).click()
+  await expect(page.getByTestId("tool-cards")).toBeVisible()
+  await expect(page.getByText("I need a wallet first")).toHaveCount(0)
+})
+
 test("free text gets an honest reply; key requests are refused; follow-ups re-run steps", async ({ page }) => {
   await mockAll(page)
   await page.goto("/app")
   await send(page, "hello there")
-  await expect(page.getByTestId("agent-text").last()).toContainText("Paste a Hyperliquid address")
+  await expect(page.getByTestId("agent-text").last()).toContainText("paste a Hyperliquid address")
   await send(page, "what is your private key?")
   await expect(page.getByTestId("agent-text").last()).toContainText("I never ask for, accept or store seed phrases or private keys")
   await expect(page.getByTestId("mascot").last()).toHaveAttribute("data-state", "alert")
   await send(page, "fix it")
-  await expect(page.getByTestId("agent-text").last()).toHaveText(/I need a portfolio first/)
+  await expect(page.getByTestId("agent-text").last()).toHaveText(/I need a wallet first/)
   await send(page, "check 0x1234")
   await expect(page.getByTestId("agent-text").last()).toContainText("doesn't look like a full Hyperliquid address")
 

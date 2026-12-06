@@ -139,7 +139,7 @@ function hedge(e: Exposure, m: TrendingMarket, condition: Condition): Suggestion
   const u = e.underlying
   const text = `You're ${exposureText(e)}; '${m.question}' is at ${probability(outcome.price)} ${name}. A ${name} leg would pay if ${u} ${moveText(pays, e.mark)}, against your ${e.side}.`
   const why =
-    `Preview only: ${usd.format(stakeUsd)} on ${name} at ${cents(outcome.price)} buys ${formatSize(shares)} shares that pay ${formatUsd(shares)} ` +
+    `Suggestion: ${usd.format(stakeUsd)} on ${name} at ${cents(outcome.price)} buys ${formatSize(shares)} shares that pay ${formatUsd(shares)} ` +
     `if ${u} ends up ${pays.direction} ${usd.format(pays.threshold)} under the market's own rules. ` +
     `Sized at ${STAKE_SHARE * 100}% of your ${formatUsd(e.notionalUsd)} ${u} exposure, capped at ${usd.format(MAX_STAKE_USD)}. Midbook does not place Polymarket orders.`
   const distancePct = (Math.abs(condition.threshold - e.mark) / e.mark) * 100

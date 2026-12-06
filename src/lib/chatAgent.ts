@@ -175,7 +175,7 @@ function liqStep(hedged: HedgeGroup[]): ToolStep {
 
 function policyStep(hedged: HedgeGroup[], fixes: Map<string, Draft>, fix: Draft | null, rules: Permissions): ToolStep {
   const c = policyFor(rules)
-  const caps = `M6 caps: ${formatUsd(c.maxOrderUsd)} per order, ${formatUsd(c.maxDayUsd)} per day, Hyperliquid testnet only.`
+  const caps = `Caps: ${formatUsd(c.maxOrderUsd)} per order, ${formatUsd(c.maxDayUsd)} per day, Hyperliquid testnet only.`
   const lines = [...fixes.values()].map((d) => `${d.underlying}: ${describeDraft(d)}. ${ruleLine(d.decision, c)}`)
   let result: string
   if (hedged.length === 0) result = "Nothing to fix"

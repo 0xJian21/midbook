@@ -155,7 +155,7 @@ test("Permissions tighten the chat's check: a lower order cap puts the demo fix 
   // With every fix over the $100 cap, the most drifted group is the focus, and no fix is within the limits.
   await expect(page.getByTestId("tool-result-policy")).toHaveText(/ fix \(\$[\d,.]+\) is over the caps$/)
   await page.getByTestId("tool-card-policy").click()
-  await expect(page.getByTestId("tool-card-policy")).toContainText("M6 caps: $100.00 per order, $2,000.00 per day")
+  await expect(page.getByTestId("tool-card-policy")).toContainText("Caps: $100.00 per order, $2,000.00 per day")
 })
 
 test("the mascot above the chat turns happy when clicked", async ({ page }) => {
