@@ -11,6 +11,7 @@ describe("normalizeMarket", () => {
   it("rebuilds a real market with parsed outcomes, the event URL and the matched underlying", () => {
     const eth = raw().find((m) => m.id === "7425125")
     expect(normalizeMarket(eth)).toEqual({
+      image: null,
       id: "7425125",
       question: "Will the price of Ethereum be above $1,400 on December 5?",
       slug: expect.any(String),

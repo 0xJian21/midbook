@@ -3,7 +3,9 @@ import { ArrowRight, Ban, KeyRound, Lock, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
 import { Orbit } from "@/landing/Orbit"
-import { ChatMock, ConnectorsMock, FlowMock, HedgeMock, SignalsMock } from "@/landing/Mocks"
+import { AskFlow, ConnectFlow, LiveNews, LiveSignals } from "@/landing/Live"
+import { PredictionHedge } from "@/PredictionHedge"
+import { BrandMark } from "@/BrandMark"
 import "@/landing/landing.css"
 
 // The landing doubles as the presentation: one idea per screen, and PageDown, Space or the
@@ -12,7 +14,7 @@ const SECTIONS = [
   { id: "top", label: "Midbook" },
   { id: "connect", label: "Connect" },
   { id: "ask", label: "Ask" },
-  { id: "approve", label: "Approve" },
+  { id: "news", label: "News" },
   { id: "signals", label: "Signals" },
   { id: "hedge", label: "Hedge" },
   { id: "trust", label: "Trust" },
@@ -147,7 +149,7 @@ function Section({
   index: number
   kicker: string
   title: string
-  sub: ReactNode
+  sub?: ReactNode
   layout?: "split" | "flip" | "stack"
   children: ReactNode
 }) {
@@ -166,15 +168,17 @@ function Section({
         <header className={`${layout === "flip" ? "lg:order-2" : ""} ${stack ? "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-20" : ""}`}>
           <div>
             <p className="l-kicker" data-reveal>
-              <span className="text-[#e8eef6]">0{index}</span> · {kicker}
+              <span className="text-[#e8eef6]">{String(index).padStart(2, "0")}</span> · {kicker}
             </p>
             <h2 id={`${id}-title`} className="l-h2 mt-4" data-reveal style={d(80)}>
               {title}
             </h2>
           </div>
-          <p className={`l-sub max-w-[44ch] ${stack ? "mt-5 lg:mt-0" : "mt-5"}`} data-reveal style={d(160)}>
-            {sub}
-          </p>
+          {sub && (
+            <p className={`l-sub max-w-[44ch] ${stack ? "mt-5 lg:mt-0" : "mt-5"}`} data-reveal style={d(160)}>
+              {sub}
+            </p>
+          )}
         </header>
         <div className={`l-glow ${layout === "flip" ? "lg:order-1" : ""}`}>{children}</div>
       </div>
@@ -186,13 +190,47 @@ const TRUST = [
   { icon: KeyRound, title: "One approval per action", text: "Single-use, scoped to one intent, expires in 10 minutes." },
   { icon: Lock, title: "Never asks for your keys", text: "Read-only by default. No seed phrases, no wallet keys." },
   { icon: Ban, title: "Can't withdraw", text: "Midbook only builds order and cancel actions." },
-  { icon: ShieldCheck, title: "Mainnet blocked in code", text: "Testnet only, $500 per order, $2,000 per day." },
+  { icon: ShieldCheck, title: "Caps you set", text: "Per-order and per-day limits from your Permissions. Testnet today; mainnet blocked in code." },
 ]
+
+const INTEGRATIONS = [
+  { id: "hyperliquid", name: "Hyperliquid" },
+  { id: "uniswap", name: "Uniswap" },
+  { id: "hedera", name: "Hedera" },
+  { id: "ens", name: "ENS" },
+  { id: "polymarket", name: "Polymarket" },
+]
+
+const FEATURES = [
+  { k: "01", title: "Every venue, one chat", text: "Hyperliquid, Polymarket, Uniswap, ENS" },
+  { k: "02", title: "Nothing moves without your yes", text: "A single-use approval per action" },
+  { k: "03", title: "Hedge with prediction markets", text: "Perp plus Polymarket, priced live" },
+]
+
+// The strip under the hero: what Midbook reads, writes to or speaks.
+function Integrations() {
+  return (
+    <div className="relative z-10 border-t border-white/[0.07] bg-[#060a14]/60 backdrop-blur-sm" data-testid="integrations">
+      <ul className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-5 sm:px-10 lg:justify-between">
+        {INTEGRATIONS.map((x) => (
+          <li key={x.id} className="flex items-center gap-2 text-sm text-[#b4c0d4]">
+            <BrandMark id={x.id} className="size-6" />
+            {x.name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
 
 export default function Landing() {
   const active = usePresenter()
+  useEffect(() => {
+    document.documentElement.classList.add("l-snap")
+    return () => document.documentElement.classList.remove("l-snap")
+  }, [])
   const [motion] = useState(() => !reducedMotion())
 
   return (
@@ -202,20 +240,13 @@ export default function Landing() {
           <Link to="/" aria-label="Midbook home" className={linkFocus}>
             <Logo />
           </Link>
-          <nav aria-label="Landing" className="flex items-center gap-6 text-sm">
-            <a href="#approve" className={`hidden text-[#b4c0d4] hover:text-[#e8eef6] sm:inline ${linkFocus}`}>
-              How it works
-            </a>
-            <a href="#trust" className={`text-[#b4c0d4] hover:text-[#e8eef6] ${linkFocus}`}>
-              Security
-            </a>
-            <Link
-              to="/app"
-              className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
-            >
-              Console
-            </Link>
-          </nav>
+          <Link
+            to="/app"
+            data-testid="header-try"
+            className="rounded-full bg-[#e8eef6] px-4 py-2 text-sm font-medium text-[#0b1020] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+          >
+            Try Midbook
+          </Link>
         </div>
       </header>
 
@@ -231,49 +262,43 @@ export default function Landing() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#060a14] via-[#060a14]/70 to-transparent"
           />
-          <div className="relative z-10 mx-auto mt-auto w-full max-w-[1320px] px-6 pb-10 sm:px-10 sm:pb-14 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
-            <div className="hero-rise">
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-[#b4c0d4]">
-                <span className="size-1.5 rounded-full bg-[#2dd4a7]" aria-hidden="true" />
-                Hyperliquid first · more venues plug in
+          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1320px] gap-10 px-6 pb-10 sm:px-10 sm:pb-14 lg:my-auto lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:pb-0">
+            <div className="lg:max-w-[470px]">
+              <p className="hero-rise inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] py-1 pr-3 pl-1 text-sm text-[#b4c0d4] backdrop-blur" data-testid="hero-new">
+                <span className="rounded-full bg-[#e8eef6] px-2.5 py-0.5 text-xs font-medium text-[#0b1020]">New</span>
+                Hedge perps with prediction markets
               </p>
-              <h1 id="hero-title" className="l-display mt-5 text-[clamp(2.6rem,1rem+5vw,5.6rem)]">
+              <h1 id="hero-title" className="l-display hero-rise mt-5 text-[clamp(2.2rem,1rem+3vw,3.6rem)]" style={d(60)}>
                 An agent for your whole <span className="whitespace-nowrap">on-chain</span> portfolio.
               </h1>
-            </div>
-            <div className="hero-rise mt-6 lg:mt-0 lg:pb-2" style={d(120)}>
-              <p className="l-sub max-w-[40ch]">
-                Connect wallets and venues. Midbook reads them, explains what changed, and drafts every action for you to approve with a single-use, expiring approval.
+              <p className="l-sub hero-rise mt-5 max-w-[38ch]" style={d(120)}>
+                It reads every venue, explains what changed, and asks before it moves.
               </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Link
-                  to="/app"
-                  data-testid="cta-app"
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#e8eef6] px-6 font-medium text-[#0b1020] outline-none transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-[#6e8bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060a14]"
-                >
-                  Open the console
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/app?demo=1"
-                  data-testid="cta-demo"
-                  className="inline-flex h-12 items-center rounded-full border border-white/15 bg-white/[0.04] px-6 font-medium outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
-                >
-                  Try demo
-                </Link>
-              </div>
+              <Link
+                to="/app"
+                data-testid="cta-app"
+                className="hero-rise mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-[#e8eef6] px-6 font-medium text-[#0b1020] outline-none transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-[#6e8bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060a14]"
+                style={d(180)}
+              >
+                Try Midbook
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
+            <ul className="hidden space-y-9 lg:block" data-testid="hero-features">
+              {FEATURES.map((f, i) => (
+                <li key={f.k} className="hero-rise max-w-[15rem]" style={d(240 + i * 90)}>
+                  <p className="l-mono text-sm text-[#6e8bff]">{f.k}</p>
+                  <p className="mt-1 text-xl font-medium tracking-tight">{f.title}</p>
+                  <p className="mt-1 text-sm text-[#8b99ae]">{f.text}</p>
+                </li>
+              ))}
+            </ul>
           </div>
+          <Integrations />
         </section>
 
-        <Section
-          id="connect"
-          index={1}
-          kicker="Connect"
-          title="Connect wallets and venues."
-          sub="Hyperliquid is the first connector. The agent reads everything and holds nothing."
-        >
-          <ConnectorsMock />
+        <Section id="connect" index={1} kicker="Connect" title="Connect your wallets and venues.">
+          <ConnectFlow />
         </Section>
 
         <Section
@@ -281,51 +306,35 @@ export default function Landing() {
           index={2}
           kicker="Ask"
           layout="flip"
-          title="Ask in plain words."
-          sub="It shows its work: drift, PnL and funding, explained from your own numbers."
+          title="Ask. It shows its work, then asks for your yes."
+          sub="Each answer lists what it read. Each action names the permission it uses and a key that works once."
         >
-          <ChatMock />
+          <AskFlow />
         </Section>
 
-        <Section
-          id="approve"
-          index={3}
-          kicker="Approve"
-          layout="stack"
-          title="Every action is an intent you approve once."
-          sub={
-            <>
-              Caps checked, a single-use approval, a testnet fill and a Hedera audit entry.{" "}
-              <span className="text-[#74829a]">Today a labelled demo signer places the testnet order.</span>
-            </>
-          }
-        >
-          <FlowMock />
+        <Section id="news" index={3} kicker="News" title="Today's news, read against your book." sub="Attach stories to the chat. The answer cites them.">
+          <LiveNews />
         </Section>
 
         <Section
           id="signals"
           index={4}
           kicker="Signals"
-          title="News and markets, turned into suggestions."
-          sub="Polymarket trends and the sources you attach, read against your positions. Preview."
+          layout="flip"
+          title="Prices, odds and news, turned into a hedge."
+          sub="Live Hyperliquid prices and Polymarket odds. The agent prices the hedge before you ask."
         >
-          <SignalsMock />
+          <LiveSignals />
         </Section>
 
-        <Section
-          id="hedge"
-          index={5}
-          kicker="Hedge"
-          layout="flip"
-          title="Hedge a perp with a prediction market."
-          sub="The perp leg runs on testnet through the same approval. The Polymarket leg is preview only."
-        >
-          <HedgeMock />
+        <Section id="hedge" index={5} kicker="Hedge" layout="stack" title="Hedge a perp with a prediction market." sub="Pick the legs and a size. The shaded band is where the pair makes money.">
+          <div className="l-panel p-4 sm:p-6" data-testid="hedge-live" data-reveal>
+            <PredictionHedge readOnly />
+          </div>
         </Section>
 
         <section id="trust" data-testid="trust" aria-labelledby="trust-title" className="l-section">
-          <div className="mx-auto w-full max-w-[1240px] px-6 py-20 sm:px-10 lg:py-32">
+          <div className="mx-auto flex min-h-[100svh] w-full max-w-[1240px] flex-col justify-center px-6 py-20 sm:px-10">
             <p className="l-kicker" data-reveal>
               Trust
             </p>
@@ -341,30 +350,42 @@ export default function Landing() {
                 </li>
               ))}
             </ul>
-            <p className="mt-14 max-w-[70ch] text-sm text-[#74829a]" data-reveal style={d(500)}>
-              Testnet demo: a labelled demo signer places the order after your approval (option B). A per-action key approved by your own wallet (option C) is not built yet.
-            </p>
+
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.07]">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-6 py-10 text-sm text-[#8b99ae] sm:px-10 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
-            <Logo />
-            <p>Reads public data. Executes only on Hyperliquid testnet; mainnet is blocked in code. Built for ETHGlobal Agentic Markets.</p>
+      <footer className="border-t border-white/[0.07]" data-testid="footer">
+        <div className="mx-auto max-w-[1240px] px-6 py-12 text-[#8b99ae] sm:px-10">
+          <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:justify-between">
+            <div className="space-y-3">
+              <Logo />
+              <p className="text-[#e8eef6]">Born at ETHGlobal Agentic Markets 2026</p>
+            </div>
+            <nav aria-label="Footer" className="flex gap-7 text-[#e8eef6]">
+              <a href="#ask" className={`hover:text-white ${linkFocus}`}>
+                How it works
+              </a>
+              <a href="#trust" className={`hover:text-white ${linkFocus}`}>
+                Security
+              </a>
+              <a href="https://github.com/0xJian21/midbook" className={`hover:text-white ${linkFocus}`}>
+                GitHub
+              </a>
+            </nav>
+            <div>
+              <p className="l-kicker">Built on</p>
+              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-3" data-testid="built-on">
+                {INTEGRATIONS.map((x) => (
+                  <li key={x.id} className="flex items-center gap-2 text-sm text-[#e8eef6]">
+                    <BrandMark id={x.id} className="size-5" />
+                    {x.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <nav aria-label="Footer" className="flex gap-6">
-            <Link to="/app" className={`hover:text-[#e8eef6] ${linkFocus}`}>
-              Console
-            </Link>
-            <Link to="/app?demo=1" className={`hover:text-[#e8eef6] ${linkFocus}`}>
-              Demo
-            </Link>
-            <a href="https://github.com/0xJian21/midbook" className={`hover:text-[#e8eef6] ${linkFocus}`}>
-              GitHub
-            </a>
-          </nav>
+          <p className="mt-10 border-t border-white/[0.07] pt-6 text-xs">Testnet execution only · not audited · not affiliated with the projects above</p>
         </div>
       </footer>
 

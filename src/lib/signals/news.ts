@@ -77,7 +77,8 @@ function isItem(x: unknown): x is NewsItem {
     (x.publishedAt === null || isText(x.publishedAt)) &&
     isSource(x.source) &&
     isText(x.sourceName) &&
-    isText(x.summary)
+    isText(x.summary) &&
+    (x.image === null || x.image === undefined || (isText(x.image) && x.image.startsWith("https://")))
   )
 }
 

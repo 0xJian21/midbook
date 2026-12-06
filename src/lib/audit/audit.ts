@@ -52,6 +52,17 @@ export type AuditEvent =
       fill: "filled" | "resting"
       scope: "testnet"
     }
+  | {
+      // One chat session's decision trail, anchored: the SHA-256 of the trail (kept in the browser) and its counts.
+      type: "session_ledger"
+      sessionId: string
+      trailHash: string
+      news: number
+      markets: number
+      tools: number
+      maxOrderUsd: number
+      driftPct: number
+    }
 
 export type DraftEventKind = "drafted" | "denied" | "approved" | "rejected"
 
@@ -112,6 +123,8 @@ type Field =
   | "order_id"
   | "fill"
   | "testnet"
+  | "sha256"
+  | "count"
 
 const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
   group_detected: {
@@ -143,6 +156,15 @@ const FIELDS: Record<AuditEvent["type"], Record<string, Field>> = {
     orderId: "order_id",
     fill: "fill",
     scope: "testnet",
+  },
+  session_ledger: {
+    sessionId: "short",
+    trailHash: "sha256",
+    news: "count",
+    markets: "count",
+    tools: "count",
+    maxOrderUsd: "usd",
+    driftPct: "pct",
   },
 }
 
@@ -202,6 +224,12 @@ function checkField(kind: Field, v: unknown): unknown {
     case "testnet":
       if (v === "testnet") return v
       break
+    case "sha256":
+      if (typeof v === "string" && /^[0-9a-f]{64}$/.test(v)) return v
+      break
+    case "count":
+      if (Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= 10_000) return v
+      break
   }
   throw new AuditError("invalid_event")
 }
@@ -226,7 +254,7 @@ export function validateEvent(input: unknown): AuditEvent {
   return out as AuditEvent
 }
 
-function sortKeys(x: unknown): unknown {
+export function sortKeys(x: unknown): unknown {
   if (Array.isArray(x)) return x.map(sortKeys)
   if (typeof x === "object" && x !== null) {
     return Object.fromEntries(

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown, CircleAlert, Loader2, Lock } from "lucide-react"
+import { AgentTurnView, CalculatorView } from "@/AgentTurn"
 import { AttachSource } from "@/AttachSource"
 import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
@@ -8,10 +9,19 @@ import { InteractiveMascot, Mascot, type MascotState } from "@/Mascot"
 import { ResultPanel } from "@/ResultPanel"
 import { TrendsView } from "@/SuggestionCards"
 import { SourceChips, SourceLinks } from "@/SourceChips"
+import { AttachmentChip, SelectedChips } from "@/SelectedChips"
+import { takeSelected } from "@/lib/signals/selection"
+import { loadFeed, type Feed } from "@/lib/signals/feed"
+import { tokenPrice } from "@/lib/signals/tokens"
+import { Sparkline } from "@/Sparkline"
+import { newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
+import type { ChatAttachment } from "@/lib/chatClient"
+import { getWallet, logIn, subscribeWallet } from "@/lib/wallet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
-import { hashscanTopicUrl, type AuditResponse } from "@/lib/audit/client"
+import { HederaReceipt } from "@/HederaReceipt"
+import { SessionLedger } from "@/SessionLedger"
 import { targetLabel } from "@/lib/chatAgent"
 import { decidePlan, sendMessage, stateFix } from "@/lib/chatRun"
 import {
@@ -31,8 +41,6 @@ import {
   type ToolStep,
 } from "@/lib/chatStore"
 import { DATA_SOURCE_LABEL } from "@/lib/demo"
-import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
-import { shortAddress } from "@/lib/format"
 import { detachSource, intentWhy } from "@/lib/signals/attach"
 
 const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
@@ -54,11 +62,11 @@ export function ChatPage() {
   const session = id ? sessions.find((s) => s.id === id) : undefined
   const started = useRef(false)
 
-  function start(text: string, userInitiated: boolean) {
+  function start(text: string, userInitiated: boolean, attachments: ChatAttachment[] = []) {
     const s = createSession(Date.now())
     saveSession(s)
     navigate(`/app/c/${s.id}`, { replace: !userInitiated })
-    void sendMessage(s.id, text, { userInitiated })
+    void sendMessage(s.id, text, { userInitiated, attachments })
   }
 
   // A link-started chat (?demo=1, ?address=) reads and explains, but states no fix until the user asks.
@@ -73,7 +81,7 @@ export function ChatPage() {
     if (!id) startFromLink()
   }, [id])
 
-  if (!id) return <Home onSend={(t) => start(t, true)} />
+  if (!id) return <Home onSend={(t, a) => start(t, true, a)} ask={params.get("ask")?.slice(0, 500) ?? ""} />
   if (!session) {
     return (
       <main className="grid flex-1 place-items-center p-6 text-center">
@@ -93,46 +101,124 @@ export function ChatPage() {
 
 // ---- Home: an empty chat ----
 
-function Home({ onSend }: { onSend: (text: string) => void }) {
-  const [watched] = useState(() => parseWatchlist(localStorage.getItem(watchlistKey())).slice(0, 1))
+// ask: text from a "Use in chat" link, put in the input for the user to send (never sent by itself).
+function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttachment[]) => void; ask: string }) {
+  const [feed, setFeed] = useState<Feed | null>(null)
+  const signedIn = useSyncExternalStore(subscribeWallet, getWallet) !== null
+  useEffect(() => {
+    loadFeed().then(setFeed, () => setFeed({ news: [], markets: [], tokens: [], failed: ["news", "markets", "tokens"] }))
+  }, [])
   const chips = [
-    { label: "Try the demo portfolio", text: "Show me the demo portfolio" },
-    ...watched.map((w) => ({ label: `Check ${shortAddress(w.address)}`, text: `Check ${w.address}` })),
-    { label: "What's trending on Polymarket?", text: "What's trending on Polymarket?" },
+    { label: "Check my hedge", text: "Check my hedge: drift, funding and liquidation distance." },
+    { label: "Hedge BTC with a prediction market", text: "Hedge a BTC perp with a Polymarket market." },
     { label: "How do approvals work?", text: "How do approvals work?" },
-  ].slice(0, 3)
+  ]
+  const news = (feed?.news ?? []).slice(0, 3)
   return (
     <main className="relative flex flex-1 flex-col overflow-hidden">
       <Glow />
-      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pt-10 pb-6 md:pt-0">
-        <InteractiveMascot state="idle" className="h-16 md:h-20" />
-        <h1 className="mt-5 text-center text-[2rem] leading-tight font-semibold tracking-tight md:text-5xl">Check your hedge</h1>
-        <p className="mt-3 max-w-md text-center text-base text-muted-foreground md:text-lg">
-          Paste a Hyperliquid address. I'll read your positions, explain the drift and ask before I change anything.
-        </p>
-        <Composer className="mt-8 w-full" onSend={onSend} big autoFocus />
-        <ul className="mt-4 grid w-full gap-3 sm:grid-cols-3" aria-label="Suggestions">
+      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pt-10 pb-6 md:pt-0">
+        <InteractiveMascot state="idle" className="h-14 self-start md:h-16" />
+        <h1 className="mt-4 text-[2rem] leading-tight font-semibold tracking-tight md:text-[2.5rem]">What should we look at?</h1>
+        <p className="mt-2 text-base text-muted-foreground">Ask about your positions, a coin or a market. Nothing moves without your yes.</p>
+        {signedIn ? <Composer className="mt-6 w-full" onSend={(t) => onSend(t, takeSelected())} big autoFocus initial={ask} /> : <SignInGate className="mt-6 w-full" />}
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Suggestions">
           {chips.map((c) => (
             <li key={c.label}>
               <button
                 type="button"
-                onClick={() => onSend(c.text)}
-                className="h-full w-full rounded-2xl border border-raised/60 bg-panel/50 px-4 py-3.5 text-left text-sm text-foreground/90 outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => (signedIn ? onSend(c.text, takeSelected()) : void logIn().catch(() => undefined))}
+                className="rounded-full border border-raised/70 bg-panel/50 px-3.5 py-1.5 text-sm text-foreground/90 outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {c.label}
               </button>
             </li>
           ))}
         </ul>
-        <p className="mt-6 text-center text-sm text-subtle">
-          Hyperliquid is the first connector; more venues plug in the same way.{" "}
-          <Link to="/app/plugins" className="text-muted-foreground underline-offset-4 hover:underline">
-            Plugins
-          </Link>
-        </p>
+        <section className="mt-7" aria-labelledby="home-news" data-testid="home-news">
+          <h2 id="home-news" className="text-sm text-muted-foreground">
+            From today's news
+          </h2>
+          <ul className="mt-2 space-y-2">
+            {feed === null
+              ? [0, 1, 2].map((i) => <li key={i} className="h-9 w-3/4 animate-pulse rounded-full bg-raised/40" />)
+              : news.map((n) => (
+                  <li key={n.url}>
+                    <button
+                      type="button"
+                      onClick={() => (signedIn ? onSend(`What does this mean for my positions? “${n.title}”`, [newsAttachment(n)]) : void logIn().catch(() => undefined))}
+                      className="inline-flex max-w-full items-center gap-2 rounded-full bg-raised/50 py-1.5 pr-3.5 pl-1.5 text-left text-sm text-foreground/90 outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="home-news-prompt"
+                    >
+                      {n.image ? <img src={n.image} alt="" referrerPolicy="no-referrer" className="size-6 shrink-0 rounded-full object-cover" /> : <span className="size-6 shrink-0 rounded-full bg-raised" />}
+                      <span className="truncate">{n.title}</span>
+                    </button>
+                  </li>
+                ))}
+          </ul>
+        </section>
+        {(feed === null || feed.tokens.length > 0) && (
+          <section className="mt-7" aria-labelledby="home-tokens" data-testid="home-tokens">
+            <h2 id="home-tokens" className="text-sm text-muted-foreground">
+              Trending tokens
+            </h2>
+            <ul className="mt-2 flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {feed === null
+                ? [0, 1, 2, 3].map((i) => <li key={i} className="h-[74px] w-40 shrink-0 animate-pulse rounded-2xl bg-raised/40" />)
+                : feed.tokens.map((t) => (
+                    <li key={t.id} className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => (signedIn ? onSend(`What's going on with ${t.symbol}?`, [tokenAttachment(t)]) : void logIn().catch(() => undefined))}
+                        className="w-40 rounded-2xl border border-raised/70 bg-panel/50 p-3 text-left outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
+                        data-testid="home-token"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          {t.image && <img src={t.image} alt="" referrerPolicy="no-referrer" className="size-4 rounded-full" />}
+                          <span className="truncate text-sm font-semibold">{t.symbol}</span>
+                          {t.change24h !== null && (
+                            <span className={`ml-auto font-figure text-xs ${t.change24h >= 0 ? "text-status-healthy" : "text-status-breached"}`}>
+                              {`${t.change24h >= 0 ? "+" : ""}${t.change24h.toFixed(1)}%`}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1.5 flex items-end justify-between gap-2">
+                          <span className="font-figure text-sm">{tokenPrice(t.priceUsd)}</span>
+                          <Sparkline values={t.sparkline} className="h-6 w-14" />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+            </ul>
+          </section>
+        )}
       </div>
       <LockLine />
     </main>
+  )
+}
+
+// Chat needs an account: chats are kept per user, and the agent reads that user's wallet.
+function SignInGate({ className = "" }: { className?: string }) {
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
+  async function go() {
+    setState({ busy: true, error: null })
+    try {
+      await logIn()
+      setState({ busy: false, error: null })
+    } catch (e) {
+      const text = e instanceof Error ? e.message.split("\n")[0] : "Sign-in failed."
+      setState({ busy: false, error: /reject|denied|cancel/i.test(text) ? "You cancelled in the wallet." : text })
+    }
+  }
+  return (
+    <div className={`flex flex-wrap items-center gap-3 rounded-[28px] border border-raised bg-panel/90 p-2.5 pl-5 ${className}`} data-testid="sign-in-gate">
+      <p className="min-w-0 flex-1 text-[15px] text-muted-foreground">{state.error ?? "Sign in to chat. Email or wallet, no gas."}</p>
+      <Button className="h-11 rounded-full px-6" onClick={() => void go()} disabled={state.busy} data-testid="sign-in-chat">
+        {state.busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+        Sign in
+      </Button>
+    </div>
   )
 }
 
@@ -161,7 +247,9 @@ function Composer({
   autoFocus = false,
   className = "",
   attach,
+  initial = "",
 }: {
+  initial?: string
   onSend: (text: string) => void
   disabled?: boolean
   big?: boolean
@@ -170,7 +258,7 @@ function Composer({
   // The attach-source button, before the text (a saved chat only).
   attach?: ReactNode
 }) {
-  const [text, setText] = useState("")
+  const [text, setText] = useState(initial)
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -190,10 +278,12 @@ function Composer({
   return (
     <form
       onSubmit={submit}
-      className={`flex items-end gap-2 rounded-[28px] border border-raised bg-panel/90 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)] transition-colors focus-within:border-accent/50 ${
+      className={`rounded-[28px] border border-raised bg-panel/90 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)] transition-colors focus-within:border-accent/50 ${
         big ? "p-2.5 pl-5" : attach ? "p-2 pl-1.5" : "p-2 pl-4"
       } ${className}`}
     >
+      <SelectedChips />
+      <div className="flex items-end gap-2">
       {attach}
       <textarea
         ref={ref}
@@ -205,7 +295,7 @@ function Composer({
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
         }}
         aria-label="Message Midbook"
-        placeholder="Paste a Hyperliquid address (0x…) or ask “check my hedge”"
+        placeholder="Ask about your positions, a coin or a market"
         spellCheck={false}
         className={`max-h-40 min-w-0 flex-1 resize-none bg-transparent leading-6 text-foreground outline-none placeholder:text-subtle ${
           big ? "py-2.5 text-base" : "py-2 text-[15px]"
@@ -221,6 +311,7 @@ function Composer({
       >
         <ArrowUp className="size-5" aria-hidden="true" />
       </button>
+      </div>
     </form>
   )
 }
@@ -238,7 +329,7 @@ const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedi
 
 function isBusy(s: Session) {
   return s.messages.some(
-    (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading") || (m.kind === "trends" && m.status === "running")),
+    (m) => m.role === "agent" && ((m.kind === "check" && m.status === "running") || (m.kind === "explain" && m.state.status === "loading") || (m.kind === "trends" && m.status === "running") || (m.kind === "agent" && (m.status === "thinking" || m.status === "working"))),
   )
 }
 
@@ -267,6 +358,7 @@ function blocks(messages: ChatMessage[]) {
 
 function Thread({ s }: { s: Session }) {
   const busy = isBusy(s)
+  const signedIn = useSyncExternalStore(subscribeWallet, getWallet) !== null
   const lastPlan = s.messages.findLast((m): m is PlanMessage => m.role === "agent" && m.kind === "plan")
   const [panelClosed, setPanelClosed] = useState<string | null>(null)
   const wide = useWide()
@@ -302,7 +394,7 @@ function Thread({ s }: { s: Session }) {
         <div className="mx-auto w-full max-w-3xl flex-1 space-y-7 px-4 pt-5 pb-8 md:px-6" data-testid="chat-thread">
           {list.map((b, i) => (
             <div key={b.user?.id ?? b.agent[0]?.id ?? i} className="space-y-5">
-              {b.user && b.user.role === "user" && <UserBubble text={b.user.text} />}
+              {b.user && b.user.role === "user" && <UserBubble text={b.user.text} attachments={b.user.attachments} />}
               {b.agent.length > 0 && (
                 <div className="space-y-4">
                   <AgentHeader state={mascotFor(b.agent, busy && i === list.length - 1)} />
@@ -315,13 +407,18 @@ function Thread({ s }: { s: Session }) {
               )}
             </div>
           ))}
+          {!busy && <SessionLedger s={s} />}
           {/* Scrolled to on a new message; the margin keeps the last message clear of the sticky composer. */}
           <div ref={end} className="scroll-mb-36" />
         </div>
         <div className="sticky bottom-0 z-20 bg-[linear-gradient(to_top,var(--background)_75%,transparent)] pt-8">
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
             <SourceChips sources={s.sources ?? []} onRemove={(url) => updateSession(s.id, (x) => detachSource(x, url, Date.now()))} />
-            <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true })} disabled={busy} attach={<AttachSource session={s} />} />
+            {signedIn ? (
+              <Composer onSend={(t) => void sendMessage(s.id, t, { userInitiated: true, attachments: takeSelected() })} disabled={busy} attach={<AttachSource session={s} />} />
+            ) : (
+              <SignInGate />
+            )}
           </div>
           <div className="pt-2.5">
             <LockLine />
@@ -339,9 +436,16 @@ function Thread({ s }: { s: Session }) {
   )
 }
 
-function UserBubble({ text }: { text: string }) {
+function UserBubble({ text, attachments = [] }: { text: string; attachments?: ChatAttachment[] }) {
   return (
-    <div className="flex justify-end">
+    <div className="flex flex-col items-end gap-2">
+      {attachments.length > 0 && (
+        <ul className="flex max-w-[85%] flex-wrap justify-end gap-1.5" aria-label="Attached" data-testid="user-attachments">
+          {attachments.map((a) => (
+            <AttachmentChip key={a.kind === "news" ? a.url : a.id} a={a} />
+          ))}
+        </ul>
+      )}
       <p
         className="max-w-[85%] rounded-3xl rounded-br-lg bg-raised px-4 py-2.5 text-[15px] leading-6 break-words whitespace-pre-wrap"
         data-testid="user-message"
@@ -381,6 +485,8 @@ function AgentMessageView({
   if (m.kind === "check") return <CheckView m={m} />
   if (m.kind === "explain") return <ExplainView m={m} />
   if (m.kind === "trends") return <TrendsView m={m} />
+  if (m.kind === "agent") return <AgentTurnView m={m} />
+  if (m.kind === "calculator") return <CalculatorView m={m} s={s} />
   return <PlanView m={m} s={s} latest={m.id === latestPlanId} inlinePanel={inlinePanel} />
 }
 
@@ -617,7 +723,7 @@ function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; l
               The server has not recorded this approval yet, so Execute is unavailable.
             </p>
           ))}
-        {m.exec && <AuditLink seq={m.auditSeq} filled={m.exec.ok && m.exec.status !== "error"} />}
+        <HederaReceipt id={d.id} />
       </DraftCard>
     </div>
   )
@@ -664,42 +770,3 @@ function Adjust({ sessionId }: { sessionId: string }) {
   )
 }
 
-// The audit topic of this server, read once per page from GET /api/audit.
-let topicRequest: Promise<string | null> | null = null
-function auditTopic(): Promise<string | null> {
-  topicRequest ??= fetch("/api/audit")
-    .then((r) => (r.ok ? (r.json() as Promise<AuditResponse>) : null))
-    .then((d) => (d?.configured ? d.topicId : null))
-    .catch(() => null)
-  return topicRequest
-}
-
-function AuditLink({ seq, filled }: { seq?: number; filled: boolean }) {
-  const [topic, setTopic] = useState<string | null | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    void auditTopic().then((t) => live && setTopic(t))
-    return () => {
-      live = false
-    }
-  }, [])
-  if (!filled) return null
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="chat-audit">
-      {seq !== undefined ? <span>Recorded on the Hedera testnet audit log as #{seq}.</span> : <span>No audit row came back for this order.</span>}
-      {topic ? (
-        <a
-          href={hashscanTopicUrl(topic)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-accent underline-offset-4 hover:underline"
-          data-testid="chat-audit-link"
-        >
-          View on HashScan
-        </a>
-      ) : (
-        topic === null && <span className="text-muted-foreground">Hedera audit is not configured on this server.</span>
-      )}
-    </p>
-  )
-}

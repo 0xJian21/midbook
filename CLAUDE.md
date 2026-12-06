@@ -2,13 +2,13 @@
 
 An agent for your whole on-chain portfolio. Midbook watches and hedges solo Hyperliquid (HL) basis traders (spot long + perp short). Telegram-first, plus a web console and an MCP/x402 API. Built for the ETHGlobal "Agentic Markets" hackathon (Dec 4 01:00 MYT to Dec 7 01:00 MYT, 2026). Solo builder: Jian Wei (GitHub 0xJian21).
 
-Status: Phase 0 (M0 scaffold). Phase 1 is read-only. Real mainnet trades come later and only with Jian's explicit OK.
+Status: hackathon build, v3 (Tracks A to E on PRs #66 to #70). Reads are live and keyless; the only execution is one IOC order on Hyperliquid testnet after a single-use approval, signed by the labelled demo signer. Mainnet is blocked in code. Real mainnet trades only with Jian's explicit OK.
 
 Read `docs/SPEC.md` (what and security model) and `docs/PLAN.md` (milestones) before changing anything.
 
 ## Stack
 Vite + React + TypeScript + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts. Playwright for verification. pnpm.
-Routes: `/` landing (one-page product pitch with a security section), `/app` console.
+Routes: `/` landing (the presentation: one section per screen, with a security section), `/app` chat console, `/app/portfolio` (overview, wallet cluster, link map, Analyse portfolio), `/app/lp` (Uniswap LP and spot-margin hedges), `/app/prediction` (Hedge in prediction market), `/app/settings` (Permissions). Plugins and Strategies open as modals over the chat (`/app/plugins`, `/app/strategies`).
 
 ## Commands
 Valid once M0 scaffold lands. Update this list if they change.
@@ -19,7 +19,7 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm typecheck`
 - `pnpm lint`
 - `pnpm test:unit`: Vitest unit tests (`src/`, `server/`, `scripts/` `*.test.ts`)
-- `pnpm start`: production server (after `pnpm build`): serves `dist/` plus `/api/explain`, `/api/audit`, `/api/execute`, `/api/execute-preview`, `GET /api/quote`, `GET /api/ens`, `GET /api/polymarket/trending`, `GET /api/news/feed`, `GET /api/news/article`, `POST /api/mcp`, `GET /api/x402/summary` and `GET /api/connectors` via the same modules as the Vite plugins (`server/api/`)
+- `pnpm start`: production server (after `pnpm build`): serves `dist/` plus `/api/explain`, `/api/audit`, `/api/execute`, `/api/execute-preview`, `GET /api/quote`, `GET /api/ens`, `GET /api/defi/lp`, `GET /api/defi/aave`, `GET /api/polymarket/trending`, `GET /api/news/feed`, `GET /api/news/article`, `POST /api/mcp`, `GET /api/x402/summary` and `GET /api/connectors` via the same modules as the Vite plugins (`server/api/`)
 - `pnpm mcp`: stdio MCP server (read-only `group_summary` and `explain_group`). `pnpm mcp:smoke` is the opt-in live check and is not part of `pnpm test`
 - `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock held by the Node process, update_id dedupe, persisted offset, no webhook)
 - `pnpm test`: Vitest, then Playwright

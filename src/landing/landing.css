@@ -87,7 +87,7 @@
 .orbit {
   --size: min(1240px, 158vw);
   position: absolute;
-  left: 50%;
+  left: var(--orbit-x, 50%);
   top: var(--orbit-y, 42%);
   width: var(--size);
   aspect-ratio: 1;
@@ -217,7 +217,7 @@
 
 .mascot-stage {
   position: absolute;
-  left: 50%;
+  left: var(--orbit-x, 50%);
   top: var(--orbit-y, 42%);
   translate: -50% -50%;
   width: clamp(200px, 27vw, 400px);
@@ -459,4 +459,112 @@
   .mascot-pulse {
     display: none;
   }
+}
+
+/* Section 1: connecting, step by step, then each venue lights up. */
+.l-reveal .connect-step,
+.l-reveal .connect-venue {
+  opacity: 0.2;
+  filter: grayscale(1);
+  transform: translateY(6px);
+  transition:
+    opacity 0.6s var(--ease-out),
+    filter 0.6s var(--ease-out),
+    transform 0.6s var(--ease-out);
+  transition-delay: var(--d, 0ms);
+}
+
+.l-reveal .is-in .connect-step,
+.l-reveal .is-in .connect-venue {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+/* Section 2: the mascot thinks, then the answer card opens. */
+.think {
+  display: none;
+}
+
+.l-reveal .think {
+  display: inline-flex;
+  opacity: 0;
+}
+
+.l-reveal .is-in .think {
+  animation: think 1.3s var(--ease-out) var(--d, 0ms) forwards;
+}
+
+.think-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.l-reveal .is-in .think-dot {
+  animation: think-dot 0.9s ease-in-out var(--d, 0ms) 2;
+}
+
+@keyframes think {
+  0% { opacity: 0; }
+  15%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes think-dot {
+  50% { transform: translateY(-3px); }
+}
+
+.l-reveal .answer-expand {
+  clip-path: inset(0 0 100% 0 round 16px);
+  transition: clip-path 0.9s var(--ease-out);
+  transition-delay: var(--d, 0ms);
+}
+
+.l-reveal .is-in .answer-expand {
+  clip-path: inset(0 0 0 0 round 16px);
+}
+
+/* Scroll snaps section by section on large screens; off for reduced motion. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-snap-type: y proximity;
+  }
+  .landing .l-section {
+    scroll-snap-align: start;
+  }
+}
+
+/* Hero on large screens (after [01]): copy on the left, the orbit and mascot in the middle, features on the right. */
+@media (min-width: 1024px) {
+  .landing #top {
+    --orbit-x: 56%;
+    --orbit-y: 50%;
+  }
+  .landing #top .orbit {
+    --size: min(860px, 62vw);
+  }
+  .landing #top .mascot-stage {
+    width: clamp(180px, 18vw, 280px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .landing #top .orbit-field {
+    --fade: linear-gradient(to right, transparent 30%, rgb(0 0 0 / 0.6) 42%, #000 52%, #000 70%, rgb(0 0 0 / 0.35) 82%);
+  }
+}
+
+/* v4: full-page sections. On desktop the wheel or a swipe settles on exactly one section. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  html.l-snap {
+    scroll-snap-type: y mandatory;
+  }
+}
+.l-section {
+  scroll-snap-align: start;
+}
+.landing footer {
+  scroll-snap-align: end;
 }

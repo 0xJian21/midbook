@@ -4,7 +4,7 @@ import { ArrowLeft, X } from "lucide-react"
 import { useNavigate } from "react-router"
 import { ChatPage } from "@/Chat"
 
-// A Claude-settings-style modal for a console route (/app/plugins, /app/strategies): a list on the left, the picked
+// A Claude-settings-style modal for a console route (/app/settings): a list on the left, the picked
 // item's details on the right, over the chat home. Below md it shows the list, then the details with a Back button.
 // Closing goes back to the chat.
 export function ConsoleModal({
