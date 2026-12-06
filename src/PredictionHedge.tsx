@@ -256,7 +256,7 @@ export function PredictionHedge({ session, initial }: { session?: Session; initi
           )}
         </Fieldset>
 
-        <Fieldset title="Prediction leg" venue="Polymarket · preview only">
+        <Fieldset title="Prediction leg" venue="Polymarket · you place it">
           <Field label="Market" htmlFor="ph-market">
             {markets.status === "loading" ? (
               <p className="text-sm text-muted-foreground">Loading Polymarket markets…</p>
@@ -538,11 +538,11 @@ function PerpLegCard({
 
 function PolymarketLegCard({ intent, underlying }: { intent: ReturnType<typeof polymarketIntent>; underlying: string }) {
   return (
-    <section className="min-w-0 space-y-3 rounded-2xl border border-dashed border-raised p-4" aria-label="Polymarket leg preview" data-testid="ph-poly-leg">
+    <section className="min-w-0 space-y-3 rounded-2xl border border-dashed border-raised p-4" aria-label="Polymarket leg" data-testid="ph-poly-leg">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">Prediction leg · Polymarket</h3>
         <Badge className="bg-raised text-muted-foreground" data-testid="ph-poly-badge">
-          Preview · not executable
+          You place it on Polymarket
         </Badge>
       </div>
       {intent ? (
@@ -567,7 +567,7 @@ function PolymarketLegCard({ intent, underlying }: { intent: ReturnType<typeof p
               className="inline-flex items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline"
               data-testid="ph-poly-link"
             >
-              View the market on Polymarket
+              Open on Polymarket
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           )}

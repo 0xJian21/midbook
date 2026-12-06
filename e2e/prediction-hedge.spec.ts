@@ -92,11 +92,14 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   await expect(t.getByTestId("ph-stat-breakevens")).toContainText("$95.00")
   await expect(t.getByTestId("ph-stat-threshold")).toContainText("−$25.00 → +$0.00")
   await expect(t.getByTestId("ph-stat-drift")).toContainText("Covered")
+  // The profit zone is shaded: the band of prices where the pair makes money.
+  await expect(t.getByTestId("payoff-chart")).toHaveAttribute("data-zones", /^[1-9]/)
+  await expect(t.getByTestId("payoff-chart")).toContainText("Profit zone:")
   await expect(t.getByTestId("ph-explain")).toContainText("which pays $25.00 if SOL ends above $120")
 
   // The Polymarket leg: preview badge, market link, no approve or execute.
   const poly = t.getByTestId("ph-poly-leg")
-  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("Preview · not executable")
+  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("You place it on Polymarket")
   await expect(poly.getByTestId("ph-poly-link")).toHaveAttribute("href", "https://polymarket.com/event/sol-1")
   await expect(poly.getByRole("button")).toHaveCount(0)
   await expect(t.getByTestId("ph-only-hl")).toHaveText(/Only the Hyperliquid perp leg executes, on Hyperliquid testnet/)
@@ -176,6 +179,10 @@ test("390: the template fits with no horizontal overflow", async ({ page }) => {
   await openFromDemoChat(page)
   await expect(page.getByTestId("payoff-chart").locator("svg.recharts-surface")).toBeVisible()
   await expect(page.getByTestId("ph-poly-badge")).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  // "Show me" plays the legs and lights the profit band.
+  await page.getByTestId("hedge-show-me").click()
+  await expect(page.getByTestId("hedge-show-me-dialog")).toHaveAttribute("data-step", "3")
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { CheckCircle2, ChevronDown, CircleAlert, Loader2 } from "lucide-react"
 import { Mascot } from "@/Mascot"
 import { PredictionHedge } from "@/PredictionHedge"
+import { HedgeShowMe } from "@/HedgeShowMe"
 import type { AgentStep, AgentTurnMessage, CalculatorMessage, Session } from "@/lib/chatStore"
 
 // One model-backed reply (v4): the mascot thinks, the tool cards land one by one, and the answer opens only once
@@ -93,7 +94,11 @@ function StepCard({ step }: { step: AgentStep }) {
 // The hedge calculator in the chat: the same editable perp + prediction view as before, opened at the agent's values.
 export function CalculatorView({ m, s }: { m: CalculatorMessage; s: Session }) {
   return (
-    <section className="rounded-2xl border border-raised bg-panel/60 p-4 md:p-5" aria-label="Hedge calculator" data-testid="chat-calculator">
+    <section className="space-y-3 rounded-2xl border border-raised bg-panel/60 p-4 md:p-5" aria-label="Hedge calculator" data-testid="chat-calculator">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-semibold">Hedge a perp with a prediction market</h3>
+        <HedgeShowMe underlying={m.underlying} side={m.side} />
+      </div>
       <PredictionHedge session={s} initial={{ underlying: m.underlying, side: m.side, notionalUsd: m.sizeUsd, marketId: m.marketId }} />
     </section>
   )
