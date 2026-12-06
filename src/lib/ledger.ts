@@ -29,11 +29,11 @@ export function trailOf(s: Session, p: Permissions): Trail {
       }
       continue
     }
-    if (m.kind === "check") for (const t of m.steps) tools.push(`${t.title}: ${t.result}`)
+    if (m.kind === "check") for (const t of m.steps) if (t.status !== "error") tools.push(`${t.title}: ${t.result}`)
     if (m.kind === "agent") for (const t of m.steps) if (t.status === "ok") tools.push(t.result ? `${t.title}: ${t.result}` : t.title)
     if (m.kind === "explain") for (const x of m.sources ?? []) addNews(x)
     if (m.kind === "trends") {
-      if (m.step) tools.push(`${m.step.title}: ${m.step.result}`)
+      if (m.step && m.status === "done" && m.step.status !== "error") tools.push(`${m.step.title}: ${m.step.result}`)
       for (const x of m.suggestions) markets.set(x.market.question, { question: x.market.question })
     }
     if (m.kind === "plan") {
