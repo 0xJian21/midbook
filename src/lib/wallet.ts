@@ -37,7 +37,7 @@ function nonce(): string {
 
 export async function signIn(): Promise<WalletSession> {
   const provider = window.ethereum
-  if (!provider) throw new WalletError("No browser wallet found. Install MetaMask or another wallet, or keep using demo mode.")
+  if (!provider) throw new WalletError("No browser wallet found. Install MetaMask or another wallet to sign in.")
   // Plain EIP-1193 calls: the browser bundle carries no wallet-client or signer code (the bundle guard test checks).
   const [first] = (await provider.request({ method: "eth_requestAccounts" })) as string[]
   if (!first) throw new WalletError("The wallet shared no account.")
@@ -62,6 +62,7 @@ let privy: PrivyHooks | null = null
 const privyListeners = new Set<() => void>()
 export const registerPrivy = (hooks: PrivyHooks | null) => {
   privy = hooks
+  if (hooks) auth = "ready"
   privyListeners.forEach((l) => l())
 }
 export const hasPrivy = () => privy !== null
@@ -76,8 +77,36 @@ export function setPrivySession(s: { userId: string; address: `0x${string}`; lab
   set({ address: getAddress(s.address), signedAt: Date.now(), userId: s.userId, ...(s.label ? { label: s.label } : {}) })
 }
 
+// Whether sign-in can start: "checking" until /api/config answers, "loading" while Privy loads, then "ready".
+// Sign-in buttons wait on this (disabled, with a spinner), so an early click never falls back to the browser wallet.
+export type AuthState = "checking" | "loading" | "ready"
+let auth: AuthState = "checking"
+export const getAuthState = () => auth
+export const subscribeAuth = subscribePrivy
+export function setAuthState(next: AuthState) {
+  auth = next
+  privyListeners.forEach((l) => l())
+}
+
+function whenReady(ms: number): Promise<void> {
+  if (auth === "ready") return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const stop = subscribeAuth(() => {
+      if (auth !== "ready") return
+      clearTimeout(t)
+      stop()
+      resolve()
+    })
+    const t = setTimeout(() => {
+      stop()
+      reject(new WalletError("Sign-in is still loading. Try again in a moment."))
+    }, ms)
+  })
+}
+
 // Sign in with Privy when it is configured, else with the browser wallet.
 export async function logIn(): Promise<void> {
+  await whenReady(20_000)
   if (privy) return privy.login()
   await signIn()
 }

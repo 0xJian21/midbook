@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react"
 import { Navigate, Route, Routes, useSearchParams } from "react-router"
-import { getWallet, subscribeWallet } from "./lib/wallet"
+import { getWallet, setAuthState, subscribeWallet } from "./lib/wallet"
 import { ChatPage } from "./Chat"
 import { Console } from "./Console"
 import { ConsoleLayout } from "./ConsoleLayout"
@@ -15,8 +15,12 @@ function PrivyLoader() {
   useEffect(() => {
     fetch("/api/config")
       .then((r) => (r.ok ? r.json() : null))
-      .then((c: { privyAppId?: unknown } | null) => typeof c?.privyAppId === "string" && setAppId(c.privyAppId))
-      .catch(() => undefined)
+      .then((c: { privyAppId?: unknown } | null) => {
+        if (typeof c?.privyAppId !== "string") return setAuthState("ready")
+        setAuthState("loading")
+        setAppId(c.privyAppId)
+      })
+      .catch(() => setAuthState("ready"))
   }, [])
   return appId ? (
     <Suspense fallback={null}>

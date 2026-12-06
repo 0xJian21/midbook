@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { LoaderCircle, LogOut, Wallet } from "lucide-react"
 import { fetchEnsIdentity } from "@/lib/ens"
-import { getWallet, logIn, signOut, subscribeWallet } from "@/lib/wallet"
+import { getAuthState, getWallet, logIn, signOut, subscribeAuth, subscribeWallet } from "@/lib/wallet"
 import type { WalletSession } from "@/lib/walletSession"
 
 // What the account is called on screen: its email (Privy), its ENS name, or "Wallet 1". Never the raw address.
@@ -22,12 +22,16 @@ export function useAccountName(wallet: WalletSession | null): string {
   return wallet.label ?? (ens?.address === wallet.address && ens.name ? ens.name : "Wallet 1")
 }
 
+// False until sign-in can start (Privy still loading): sign-in buttons show a spinner and stay disabled.
+export const useSignInReady = () => useSyncExternalStore(subscribeAuth, getAuthState) === "ready"
+
 type State = { busy: boolean; error: string | null }
 
 // The sidebar's account row: sign in with a browser wallet (a signed nonce, checked here) or stay in demo mode.
 export function WalletButton({ collapsed = false }: { collapsed?: boolean }) {
   const wallet = useSyncExternalStore(subscribeWallet, getWallet)
   const name = useAccountName(wallet)
+  const ready = useSignInReady()
   const [state, setState] = useState<State>({ busy: false, error: null })
 
   async function connect() {
@@ -74,14 +78,15 @@ export function WalletButton({ collapsed = false }: { collapsed?: boolean }) {
       <button
         type="button"
         onClick={() => void connect()}
-        disabled={state.busy}
+        disabled={state.busy || !ready}
+        aria-busy={!ready || undefined}
         aria-label={collapsed ? "Sign in" : undefined}
         title={collapsed ? "Sign in" : undefined}
         className={`${row} border border-raised bg-raised/30 text-foreground hover:bg-raised disabled:opacity-60`}
         data-testid="wallet-connect"
       >
-        {state.busy ? <LoaderCircle className="size-4 animate-spin text-accent" aria-hidden="true" /> : <Wallet className="size-4 text-accent" aria-hidden="true" />}
-        {!collapsed && (state.busy ? "Check your wallet…" : "Sign in")}
+        {state.busy || !ready ? <LoaderCircle className="size-4 animate-spin text-accent" aria-hidden="true" /> : <Wallet className="size-4 text-accent" aria-hidden="true" />}
+        {!collapsed && (!ready ? "Loading sign-in…" : state.busy ? "Check your wallet…" : "Sign in")}
       </button>
       {!collapsed && (
         <p role="status" className="px-1 text-xs text-subtle" data-testid="wallet-status">
