@@ -1,14 +1,13 @@
 # Midbook demo script (3 to 3.5 minutes)
 
 Read in your own voice. Each row is what you say, then what you click. Timings are targets.
-Live URL: `cat ~/dev/midbook-wt/run/url.txt` (check `/api/health` shows the commit you expect).
+Live URL: https://midbook-beige.vercel.app (check `/api/health` shows the commit you expect). Fallback: the tunnel in `~/dev/midbook-wt/run/url.txt`.
 Testnet only; caps $500 per order, $2,000 per day.
 
 ## Pre-record checklist (10 minutes before)
 
-1. **URL is up and current.** `curl -s $URL/api/health` returns `{"ok":true,"commit":"…"}`. If you get a Cloudflare
-   error page, wait 30 s; if `Tunnel not found` persists, run `restart-tunnels.sh` then `redeploy.sh origin/v6-demo`
-   (the URL changes).
+1. **URL is up and current.** `curl -s https://midbook-beige.vercel.app/api/health` returns `{"ok":true,"commit":"…"}`. Redeploy with
+   `pnpm vercel:build && vercel deploy --prebuilt --prod`.
 2. **Warm up.** Open the landing, then `/app/portfolio` and `/app/lp` once in a **private window** (signed out). That
    warms the demo wallet's Net PnL (cold about 15 s, then cached an hour) and the LP reads. Keep that window open.
 3. **Privy loaded.** In your normal window open `/app` and sign in. Wait until the sidebar shows your account, not

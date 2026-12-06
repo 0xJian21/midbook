@@ -7,12 +7,11 @@ Settings → Agent and on every Hedera receipt. Nothing is filled in by hand: un
 | Key | Value |
 |---|---|
 | `description` | `Midbook: an agent for your on-chain portfolio. Reads Hyperliquid, Uniswap and Polymarket; states each hedge as an intent you approve once.` |
-| `url` | `https://github.com/0xJian21/midbook` |
+| `url` | `https://midbook-beige.vercel.app` |
 | `hedera-topic` | `0.0.11719294` |
 | `permissions` | `Hyperliquid testnet only. $500 per order, $2,000 per day. One single-use approval per move. Never withdraws.` |
 
-The `url` is the repo because the quick-tunnel demo URL changes when the tunnel restarts; set it to the live demo URL
-instead if you prefer, and update it when the URL changes.
+The `url` is the live demo on Vercel, which does not change. (The first published value was the repo URL; either works.)
 
 ## In the ENS app (easiest)
 
@@ -29,7 +28,7 @@ NODE=$(cast namehash midbook.eth)
 RESOLVER=$(cast call 0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e "resolver(bytes32)(address)" $NODE --rpc-url $RPC)
 for kv in \
   "description|Midbook: an agent for your on-chain portfolio. Reads Hyperliquid, Uniswap and Polymarket; states each hedge as an intent you approve once." \
-  "url|https://github.com/0xJian21/midbook" \
+  "url|https://midbook-beige.vercel.app" \
   "hedera-topic|0.0.11719294" \
   "permissions|Hyperliquid testnet only. \$500 per order, \$2,000 per day. One single-use approval per move. Never withdraws."; do
   cast send $RESOLVER "setText(bytes32,string,string)" $NODE "${kv%%|*}" "${kv#*|}" --rpc-url $RPC --interactive

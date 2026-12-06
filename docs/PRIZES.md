@@ -31,10 +31,9 @@ README section "Uniswap integration" links the files and lines. Not built: swaps
 | Discoverability | The agent card is the name's text records (`description`, `url`, `hedera-topic`, `permissions`), read live and shown in Settings → Agent; a marketplace or another agent reads the same records | `server/ens/ens.ts` (`agentIdentity`), `src/SettingsModal.tsx` (`AgentCard`) | Settings → Agent |
 | Registered on Sepolia and resolves | `midbook.eth` on Sepolia; the card shows the address it resolves to, read live | `/api/ens?agent=1` | Settings → Agent (address) |
 | No hard-coded values | The name comes from `MIDBOOK_AGENT_ENS`; chip, receipts and card render only from the live resolve; while asking it says "Resolving", and an unresolved name says so | `src/AgentChip.tsx`, `src/SettingsModal.tsx` | — |
-| Working live demo | The tunnel URL (see SUBMISSION.md) | — | — |
+| Working live demo | https://midbook-beige.vercel.app | — | — |
 
-**Gap Jian closes:** publish the four text records (values in `docs/ENS_RECORDS.md`). Until then the card shows
-"Not set on the name yet" for each. Planned: a subname per user (`alice.midbook.eth`) as their agent's ID.
+The four text records are published on Sepolia (Dec 6) and resolve live on the demo. Planned: a subname per user (`alice.midbook.eth`) as their agent's ID.
 
 ## Hedera: "Smartest DeFi Agent"
 

@@ -12,6 +12,10 @@ Built from scratch for the ETHGlobal "Agentic Markets" hackathon (Dec 4 to Dec 7
 
 ## Try it
 
+Live demo: **https://midbook-beige.vercel.app** (Vercel; Hyperliquid testnet orders only, read-only everywhere else).
+
+Or run it locally:
+
 ```
 pnpm install
 pnpm dev

@@ -28,7 +28,7 @@ off by the agent's ENS name, midbook.eth. It never holds keys and can never with
 - **ENS:** the agent's name midbook.eth on Sepolia, resolved live, with its text records as its agent card; wallets
   can be added by ENS name.
 - **Privy** for email or wallet sign-in (a nonce signature only, never a trade signature).
-- Served from a laptop through a Cloudflare tunnel for the demo.
+- Hosted on Vercel: the static build plus one Node function that runs the same API handler as the local server.
 
 ## Partner prizes
 - **Uniswap: Build with Uniswap.** Reads a wallet's v3 LP positions on-chain, computes the LP's ETH delta and IL, and
@@ -41,7 +41,7 @@ off by the agent's ENS name, midbook.eth. It never holds keys and can never with
   "Smartest DeFi Agent" DeFi-action requirement: execution is on Hyperliquid testnet, not Hedera.
 
 ## Links
-- Live demo: https://donated-mpegs-optimum-statistical.trycloudflare.com
+- Live demo: https://midbook-beige.vercel.app
 - Repo: https://github.com/0xJian21/midbook
 - Demo video: (upload link)
 
