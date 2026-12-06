@@ -811,3 +811,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/lib/chatRoute.ts`, `src/lib/chatAgent.ts`, `src/SuggestionCards.tsx`, `src/PredictionHedge.tsx`, `e2e/shell.spec.ts`, `CLAUDE.md` | Claude Code (Opus) for Jian | v4 polish: no dev-speak or preview labels in the chat's fallback replies, the caps card, the suggestion badge and the perp-leg note. |
 | `src/BrandMark.tsx` (real marks) | Claude Code (Opus) for Jian | v4 polish: the real Hyperliquid and Uniswap marks (@web3icons/core 4.0.62, MIT) and Polymarket's own mask icon replace the letter tiles. |
 | `src/SuggestionCards.tsx` (mark) | Claude Code (Opus) for Jian | v4 polish: hedge-idea cards show the Polymarket mark instead of a POLY letter tile. |
+| `docs/screenshots/v4/polish/*.png` | Claude Code (Opus) for Jian | v4 polish screenshots: before (deployed main) and after at 1440 and 390, on live data. |
