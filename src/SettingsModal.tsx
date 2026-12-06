@@ -119,7 +119,7 @@ function Account() {
 
   return (
     <>
-      <Card title="Signed in" testId="settings-signin">
+      <Card title={wallet ? "Signed in" : "Sign in"} testId="settings-signin">
         {wallet ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="size-2 rounded-full bg-status-healthy" aria-hidden="true" />
