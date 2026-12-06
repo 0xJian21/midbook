@@ -1,6 +1,7 @@
 // Runs one chat turn against the real tools: the Hyperliquid info API (read-only), /api/explain and, for a
 // fix, the M4/M6 draft plus its "drafted" audit post (which returns the in-memory approval token).
 // Every step writes its result into the session store, so the page only renders.
+import { parseWatchlist, watchlistKey } from "./watchlist"
 import { postDraftEvent } from "./audit/postEvent"
 import { analyse, targetLabel } from "./chatAgent"
 import { checkTrends } from "./chatTrends"
@@ -70,7 +71,9 @@ export async function sendMessage(
   if (userInitiated && !asksForSecret(text) && !/0x[0-9a-fA-F]{40}/.test(text) && !/\b(demo|sample)\b/i.test(text)) {
     if (await runAgent(sessionId, attachments)) return
   }
-  const intent = routeMessage(text, s.target !== undefined)
+  // A chat with no wallet read yet checks the first counted wallet in your book.
+  const target = s.target ?? bookTarget()
+  const intent = routeMessage(text, target !== undefined)
   switch (intent.kind) {
     case "secret":
       return void sayText(sessionId, SECRET_TEXT, { tone: "alert" })
@@ -92,8 +95,10 @@ export async function sendMessage(
     case "demo":
       return runCheck(sessionId, { kind: "demo" }, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
     case "recheck":
-      return runCheck(sessionId, s.target!, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
+      return runCheck(sessionId, target!, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
     case "trends":
+      // Nothing read yet but a wallet in the book: read it, then match trends against it.
+      if (!s.snapshot && target) return runCheck(sessionId, target, userInitiated).then(() => checkTrends(sessionId, { asked: false }))
       return checkTrends(sessionId, { asked: true })
     case "explain":
       return explainFocus(sessionId)
@@ -106,6 +111,11 @@ export async function sendMessage(
 const predictionText = (t: ChatTarget | undefined) =>
   `Here is the perp + prediction-market hedge${t ? ` for ${targetLabel(t)}` : ""}: a Hyperliquid perp plus a Polymarket outcome that pays on the move the perp loses on. ` +
   "Change the legs below; the perp leg runs after your single-use approval, and the Polymarket link opens the market."
+function bookTarget(): ChatTarget | undefined {
+  const w = parseWatchlist(localStorage.getItem(watchlistKey())).find((e) => e.included)
+  return w ? { kind: "address", address: w.address } : undefined
+}
+
 async function runCheck(sessionId: string, target: ChatTarget, userInitiated: boolean) {
   updateSession(sessionId, (s) => ({ ...s, target }))
   const id = say(sessionId, { kind: "check", target, status: "running", steps: [] })

@@ -2,8 +2,7 @@
 // preview-only suggestions. Read-only: one GET to /api/polymarket/trending. Nothing here signs or orders, and no
 // suggestion can be executed (Polymarket has no testnet; Midbook executes on Hyperliquid testnet only).
 import { addMessage, findSession, newId, patchMessage, updateSession, type Session, type TrendsMessage } from "./chatStore"
-import { DEMO_PORTFOLIO } from "./demo"
-import { groupLegs, type HedgeGroup } from "./hedge"
+import type { HedgeGroup } from "./hedge"
 import { fetchTrending } from "./signals/polymarket"
 import { MIN_EXPOSURE_USD, suggestHedges } from "./signals/suggest"
 import { failedStep, noUnderlyingsStep, pickSuggestions, trendsStep, trendUnderlyings } from "./signals/trends"
@@ -21,7 +20,7 @@ function patch(sessionId: string, id: string, change: (m: TrendsMessage) => Tren
 }
 
 // After a check: matches the read just made. `asked` (the user typed "polymarket" or "trends"): matches the
-// session's last read, or the labelled demo portfolio when there is none yet.
+// session's last read; with none yet, it asks for a wallet.
 export async function checkTrends(sessionId: string, { asked }: { asked: boolean }) {
   const s = findSession(sessionId)
   if (!s) return
@@ -31,10 +30,9 @@ export async function checkTrends(sessionId: string, { asked }: { asked: boolean
     groups = s.snapshot.groups
     source = s.target?.kind === "demo" ? "demo" : "live"
   } else if (asked) {
-    groups = groupLegs(DEMO_PORTFOLIO.positions, DEMO_PORTFOLIO.balances, DEMO_PORTFOLIO.markets)
-    source = "demo"
-    const text = "No portfolio is read in this chat yet, so I matched Polymarket trends against the demo portfolio (demo positions, live markets)."
+    const text = "No wallet is read in this chat yet. Add one in Portfolio or paste a Hyperliquid address (0x…), and I'll match Polymarket trends against its positions."
     updateSession(sessionId, (x) => addMessage(x, { id: newId(), at: Date.now(), role: "agent", kind: "text", text }, Date.now()))
+    return
   } else {
     return
   }

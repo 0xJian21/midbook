@@ -82,7 +82,7 @@ test("an address check ends with Polymarket trends and a preview-only suggestion
   await expect(card.getByTestId("suggestion-price")).toHaveText("YES 22¢")
   await expect(card.getByTestId("suggestion-stake")).toHaveText("$5")
   await expect(card.getByTestId("suggestion-payout")).toHaveText("$22.73")
-  await expect(card.getByTestId("suggestion-preview-badge")).toHaveText("Preview · not executable")
+  await expect(card.getByTestId("suggestion-preview-badge")).toHaveText("Suggestion · you place it")
   await expect(card.getByTestId("suggestion-intent")).toContainText("executable false")
   // No approve or execute control anywhere in the Polymarket turn.
   await expect(trends.getByRole("button", { name: /approve|execute|place|buy/i })).toHaveCount(0)
@@ -97,25 +97,19 @@ test("an address check ends with Polymarket trends and a preview-only suggestion
 
   await page.reload()
   await expect(page.getByTestId("suggestion-card")).toHaveCount(1)
-  await expect(page.getByTestId("suggestion-preview-badge")).toHaveText("Preview · not executable")
+  await expect(page.getByTestId("suggestion-preview-badge")).toHaveText("Suggestion · you place it")
   expect(asked).toHaveLength(1)
   expect(executed).toHaveLength(0)
 })
 
-test("asking for trends with no portfolio: the demo positions, labelled, against live markets", async ({ page }) => {
+test("asking for trends with no wallet asks for one, and invents no positions", async ({ page }) => {
   await mockChat(page)
   const asked = await mockTrending(page, { status: 200, body: { ok: true, markets: [DIP, SOL_DIP], fetchedAt: 1 } })
   await page.goto("/app")
   await send(page, "What's trending on Polymarket?")
-  await expect(page.getByTestId("agent-text")).toContainText("matched Polymarket trends against the demo portfolio")
-  await expect(page.getByTestId("tool-result-polymarket")).toHaveText("2 markets for ETH and SOL")
-  expect(asked).toEqual(["ETH,SOL,HYPE"])
-  await expect(page.getByTestId("trends-intro")).toContainText("Demo positions, live Polymarket prices.")
-  await expect(page.getByTestId("suggestion-card")).toHaveCount(2)
-  await expect(page.getByTestId("suggestion-preview-badge")).toHaveText(["Preview · not executable", "Preview · not executable"])
-  // Typing it works too, in the same chat.
-  await send(page, "polymarket")
-  await expect(page.getByTestId("trends")).toHaveCount(2)
+  await expect(page.getByTestId("agent-text")).toContainText("No wallet is read in this chat yet. Add one in Portfolio")
+  await expect(page.getByTestId("suggestion-card")).toHaveCount(0)
+  expect(asked).toHaveLength(0)
 })
 
 test("a failed trends read says so honestly and shows no markets", async ({ page }) => {
