@@ -552,7 +552,7 @@ function PolymarketLegCard({ intent, underlying }: { intent: ReturnType<typeof p
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">Prediction leg · Polymarket</h3>
         <Badge className="bg-raised text-muted-foreground" data-testid="ph-poly-badge">
-          You place it on Polymarket
+          Manual for now, in-app soon
         </Badge>
       </div>
       {intent ? (
