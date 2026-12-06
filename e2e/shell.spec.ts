@@ -139,7 +139,7 @@ test("signals panel: ticked cards ride along as chips; a dragged market opens th
 
 test("Permissions tighten the chat's check: a lower order cap puts the demo fix over the caps", async ({ page }) => {
   await mockApis(page)
-  await page.goto("/app/settings")
+  await page.goto("/app/settings?s=permissions")
   const perm = page.getByTestId("permissions")
   await expect(perm).toContainText("Auto within caps")
   await page.getByTestId("perm-order").fill("100")
@@ -178,6 +178,7 @@ test("390px: the signals panel and the Strategies modal fit without sideways scr
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByRole("button", { name: "Close signals" }).click()
   await page.goto("/app/strategies")
+  await expect(page).toHaveURL(/s=strategies/)
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page.getByTestId("strategy-steps")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

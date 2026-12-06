@@ -13,13 +13,12 @@ import {
   type NodeProps,
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
-import { Link2, Newspaper, Trash2 } from "lucide-react"
+import { Link2, Newspaper, Trash2, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { shortAddress } from "@/lib/format"
 import { formatUsd, groupLegs } from "@/lib/hedge"
 import type { Portfolio } from "@/lib/hyperliquid"
 import { loadPermissions } from "@/lib/permissions"
-import { cleanLinks, linkStats, parseLinks, PLATFORM_LABEL, type Item, type Link } from "@/lib/portfolioModel"
+import { autoPairs, cleanLinks, linkStats, parseLinks, PLATFORM_LABEL, type Item, type Link } from "@/lib/portfolioModel"
 import { parseSignal, SIGNAL_MIME, type MarketSignal } from "@/lib/signals/drop"
 import type { AttachedSource } from "@/lib/signals/types"
 import { readWalletSession } from "@/lib/walletSession"
@@ -27,18 +26,20 @@ import { readWalletSession } from "@/lib/walletSession"
 // Links are kept per wallet (or demo), like chats.
 const linksKey = (demo: boolean) => `midbook.links.v1:${demo ? "demo" : (readWalletSession()?.address.toLowerCase() ?? "guest")}`
 
-type Bubble = { item: Item; r: number; linked: boolean }
+// open: left unhedged by the last Auto-link.
+type Bubble = { item: Item; r: number; linked: boolean; open?: boolean }
 type MarketData = { market: MarketSignal }
 type BoxData = { title: string; sub: string; kind: "wallet" | "venue" }
 
 const COL = { wallet: 0, venue: 220, position: 450, market: 1000 }
 
 function BubbleNode({ data }: NodeProps<Node<Bubble>>) {
-  const { item, r, linked } = data
+  const { item, r, linked, open } = data
   const tone = item.side === "short" ? "from-[#3a2a10] to-[#2a1e0c] border-status-drifting/50" : "from-[#0f2f28] to-[#0b221d] border-status-healthy/50"
   return (
     <div
-      className={`grid place-items-center rounded-full border bg-gradient-to-br text-center shadow-lg ${tone} ${linked ? "ring-2 ring-accent/70" : ""}`}
+      className={`grid place-items-center rounded-full border bg-gradient-to-br text-center shadow-lg ${tone} ${linked ? "ring-2 ring-accent/70" : ""} ${open ? "outline-2 outline-offset-4 outline-dashed outline-status-breached" : ""}`}
+      data-open={open ? "true" : undefined}
       style={{ width: r * 2, height: r * 2 }}
       data-testid={`map-node-${item.id}`}
       title={`${item.coin} ${item.platform === "spot" ? "spot" : `perp ${item.side}`} · ${item.valueUsd === null ? "no price" : formatUsd(item.valueUsd)}`}
@@ -80,7 +81,7 @@ function MarketNode({ data }: NodeProps<Node<MarketData>>) {
 
 const nodeTypes = { bubble: BubbleNode, box: BoxNode, market: MarketNode }
 
-function layout(items: Item[], list: { address: string; portfolio: Portfolio }[], markets: MarketSignal[], links: Link[], demo: boolean): { nodes: Node[]; edges: Edge[] } {
+function layout(items: Item[], list: { address: string; portfolio: Portfolio }[], markets: MarketSignal[], links: Link[], demo: boolean, names: Record<string, string>): { nodes: Node[]; edges: Edge[] } {
   const max = Math.max(1, ...items.map((i) => i.valueUsd ?? 0))
   const linked = new Set(links.flatMap((l) => ["perpId" in l ? [l.spotId, l.perpId] : [l.spotId]].flat()))
   const nodes: Node[] = []
@@ -116,7 +117,7 @@ function layout(items: Item[], list: { address: string; portfolio: Portfolio }[]
       id: wid,
       type: "box",
       position: { x: COL.wallet, y: mid },
-      data: { title: demo ? "Demo wallet" : shortAddress(w.address), sub: `Wallet ${wi + 1}`, kind: "wallet" },
+      data: { title: demo ? "Sample wallet" : (names[w.address.toLowerCase()] ?? `Wallet ${wi + 1}`), sub: "Wallet", kind: "wallet" },
       draggable: false,
     })
     wy = Math.max(colY.spot, colY.perps) + 40
@@ -134,14 +135,17 @@ function layout(items: Item[], list: { address: string; portfolio: Portfolio }[]
   return { nodes, edges }
 }
 
-function MapView({ items, list, demo }: { items: Item[]; list: { address: string; portfolio: Portfolio }[]; demo: boolean }) {
+type MapProps = { items: Item[]; list: { address: string; portfolio: Portfolio }[]; demo: boolean; names: Record<string, string> }
+
+function MapView({ items, list, demo, names }: MapProps) {
   const key = linksKey(demo)
   const [links, setLinks] = useState<Link[]>(() => cleanLinks(parseLinks(localStorage.getItem(key)), items))
   const [markets, setMarkets] = useState<MarketSignal[]>(() => links.flatMap((l) => ("market" in l ? [l.market] : [])))
   const [context, setContext] = useState<AttachedSource[]>([])
   const [note, setNote] = useState("")
+  const [unhedged, setUnhedged] = useState<Set<string>>(new Set())
   const threshold = loadPermissions().driftPct
-  const base = useMemo(() => layout(items, list, markets, links, demo), [items, list, markets, links, demo])
+  const base = useMemo(() => layout(items, list, markets, links, demo, names), [items, list, markets, links, demo, names])
   const [nodes, setNodes, onNodesChange] = useNodesState(base.nodes)
   useEffect(() => setNodes(base.nodes), [base, setNodes])
   const flow = useReactFlow()
@@ -151,6 +155,16 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
     localStorage.setItem(key, JSON.stringify(next))
   }
   const byId = (id: string) => items.find((i) => i.id === id)
+
+  // Auto-link: pair every spot holding with a short perp on the same coin, then say what is left unhedged.
+  function autoLink() {
+    const { pairs, unpaired } = autoPairs(items)
+    const fresh = pairs.filter((p) => !links.some((l) => l.spotId === p.spotId))
+    save([...links.filter((l) => !fresh.some((p) => p.spotId === l.spotId)), ...fresh])
+    const open = [...new Set(unpaired.map((i) => `${i.coin} ${i.platform === "spot" ? "spot" : `perp ${i.side}`}`))]
+    setUnhedged(new Set(unpaired.map((i) => i.id)))
+    setNote(`${pairs.length === 0 ? "No offsetting pairs found." : `Linked ${pairs.length} hedge ${pairs.length === 1 ? "pair" : "pairs"}.`}${open.length ? ` Unhedged: ${open.join(", ")}.` : " Everything is paired."}`)
+  }
 
   function link(spotId: string, target: string) {
     const spot = byId(spotId)
@@ -162,7 +176,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
       setNote(`Linked ${spot.coin} spot to the ${perp.coin} perp.`)
     } else if (market) {
       save([...links.filter((l) => l.spotId !== spotId), { spotId, market }])
-      setNote(`Linked ${spot.coin} spot to “${market.question}” (preview).`)
+      setNote(`Linked ${spot.coin} spot to “${market.question}”.`)
     }
   }
 
@@ -184,7 +198,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
           labelBgStyle: { fill: "#111b2b" },
         }
       }
-      return { id: `link:${l.spotId}`, source: l.spotId, target: `m:${l.market.question}`, animated: true, style: { stroke: "#2E5CFF", strokeWidth: 2 }, label: "preview hedge", labelStyle: { fill: "#8fa6ff", fontSize: 11 }, labelBgStyle: { fill: "#111b2b" } }
+      return { id: `link:${l.spotId}`, source: l.spotId, target: `m:${l.market.question}`, animated: true, style: { stroke: "#2E5CFF", strokeWidth: 2 }, label: "hedge pair", labelStyle: { fill: "#8fa6ff", fontSize: 11 }, labelBgStyle: { fill: "#111b2b" } }
     }),
   ]
 
@@ -194,7 +208,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
     e.preventDefault()
     if (signal.kind === "market") {
       if (!markets.some((m) => m.question === signal.market.question)) setMarkets((m) => [...m, signal.market])
-      setNote("Market added: drag a spot position onto it to link a preview hedge.")
+      setNote("Market added: drag a spot position onto it to link a hedge.")
     } else {
       setContext((c) => (c.some((x) => x.url === signal.source.url) ? c : [...c, signal.source]))
       setNote("News attached to the map as context.")
@@ -219,7 +233,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
         data-testid="map-canvas"
       >
         <ReactFlow
-          nodes={nodes}
+          nodes={unhedged.size ? nodes.map((n) => (n.type === "bubble" && unhedged.has(n.id) ? { ...n, data: { ...n.data, open: true } } : n)) : nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
@@ -250,9 +264,12 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
       <div className="grid gap-3 lg:grid-cols-2">
         <section className="space-y-2 rounded-xl border border-border bg-background/40 p-3" aria-labelledby="links-title">
           <h4 id="links-title" className="flex items-center gap-1.5 text-sm font-medium">
-            <Link2 className="size-4 text-accent" aria-hidden="true" /> Hedge pairs you linked
+            <Link2 className="size-4 text-accent" aria-hidden="true" /> Hedge pairs
+            <Button type="button" size="sm" className="ml-auto h-7 rounded-full px-3 text-xs" onClick={autoLink} data-testid="auto-link">
+              <Wand2 aria-hidden="true" /> Auto-link
+            </Button>
           </h4>
-          {links.length === 0 && <p className="text-xs text-muted-foreground">None yet. Dashed lines are pairs Midbook found on its own.</p>}
+          {links.length === 0 && <p className="text-xs text-muted-foreground">None yet. Auto-link pairs offsetting positions, or drag a spot bubble onto a perp.</p>}
           <ul className="space-y-1.5">
             {links.map((l) => {
               const spot = byId(l.spotId)!
@@ -260,7 +277,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
               return (
                 <li key={l.spotId} className="flex items-center gap-2 rounded-lg bg-card/60 px-2.5 py-2 text-xs" data-testid="map-link">
                   <span className="min-w-0 flex-1">
-                    <span className="font-medium">{spot.coin} spot</span> ↔ {"perpId" in l ? `${byId(l.perpId)!.coin} perp` : `“${l.market.question}” (preview)`}
+                    <span className="font-medium">{spot.coin} spot</span> ↔ {"perpId" in l ? `${byId(l.perpId)!.coin} perp` : `“${l.market.question}”`}
                     {s && (
                       <span className={`block font-figure ${s.drifted ? "text-status-drifting" : "text-muted-foreground"}`} data-testid="map-link-stats">
                         net exposure {formatUsd(s.netUsd)}
@@ -269,7 +286,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
                     )}
                     {!s && "market" in l && (
                       <span className="block text-muted-foreground">
-                        {l.market.outcome} {Math.round(l.market.price * 100)}% · Polymarket never trades here
+                        {l.market.outcome} {Math.round(l.market.price * 100)}% · you place it on Polymarket
                       </span>
                     )}
                   </span>
@@ -291,7 +308,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
               <option value="">Spot…</option>
               {spots.map((i) => (
                 <option key={i.id} value={i.id}>
-                  {i.coin} spot{list.length > 1 ? ` (${shortAddress(i.address)})` : ""}
+                  {i.coin} spot{list.length > 1 ? ` (${names[i.address.toLowerCase()] ?? "wallet"})` : ""}
                 </option>
               ))}
             </select>
@@ -313,7 +330,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
             <Newspaper className="size-4 text-accent" aria-hidden="true" /> Context
           </h4>
           {context.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Drag a story or a market from the News · Polymarket panel onto the map.</p>
+            <p className="text-xs text-muted-foreground">Drag a story or a market from the Signals panel onto the map.</p>
           ) : (
             <ul className="space-y-1.5" data-testid="map-context">
               {context.map((c) => (
@@ -331,7 +348,7 @@ function MapView({ items, list, demo }: { items: Item[]; list: { address: string
 }
 
 // The link map (Kompose-style): wallets → venues → positions as bubbles sized by value.
-export default function LinkMap(props: { items: Item[]; list: { address: string; portfolio: Portfolio }[]; demo: boolean }) {
+export default function LinkMap(props: MapProps) {
   return (
     <ReactFlowProvider>
       <MapView {...props} />

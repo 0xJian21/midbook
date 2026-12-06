@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react"
-import { Check, ShieldCheck } from "lucide-react"
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
+import { Check, KeyRound, ShieldCheck } from "lucide-react"
+import { getSessionKeys, revokeSessionKey, subscribeSessionKeys } from "@/lib/audit/postEvent"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatUsd } from "@/lib/hedge"
@@ -34,8 +35,8 @@ export function PermissionsCard() {
             Permissions
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Your hedge rules. They can only tighten this server's caps ({formatUsd(server.maxOrderUsd)} per order, {formatUsd(server.maxDayUsd)} per
-            day), and the server still checks its own on every execute.
+            What the agent may do for you. Caps can only go below the limits ({formatUsd(server.maxOrderUsd)} per order, {formatUsd(server.maxDayUsd)} per
+            day), and every order is checked against them again.
           </p>
         </div>
       </div>
@@ -104,15 +105,18 @@ export function PermissionsCard() {
           <label className="flex items-start gap-2.5 rounded-xl border border-accent/40 bg-accent/5 px-3.5 py-2.5 text-sm">
             <input type="radio" name="approval" checked readOnly className="mt-1 accent-[var(--accent)]" />
             <span>
-              <span className="font-medium">Ask every time</span>
+              <span className="font-medium">Always ask</span>
               <span className="block text-muted-foreground">Each move needs its own single-use approval, scoped to that intent and expiring.</span>
             </span>
           </label>
           <label className="flex items-start gap-2.5 rounded-xl border border-raised px-3.5 py-2.5 text-sm text-muted-foreground">
             <input type="radio" name="approval" disabled className="mt-1" />
-            <span>
-              <span className="font-medium">Auto within caps</span>
-              <span className="block">Not built. Midbook never moves without your approval.</span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-2 font-medium">
+                Auto within caps, testnet only
+                <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-normal">Coming soon</span>
+              </span>
+              <span className="block">Moves inside your caps would run without a prompt. Until then, Midbook always asks.</span>
             </span>
           </label>
         </fieldset>
@@ -121,7 +125,7 @@ export function PermissionsCard() {
             Save permissions
           </Button>
           <Button type="button" size="sm" variant="outline" onClick={() => edit(DEFAULT_PERMISSIONS)}>
-            Reset to server defaults
+            Reset to defaults
           </Button>
           <span role="status" className="text-sm text-status-healthy" data-testid="perm-saved">
             {saved ? "Saved. The next chat check uses these rules." : ""}
@@ -139,5 +143,55 @@ function Field({ label, hint, children }: { label: string; hint: string; childre
       {children}
       <span className="block text-xs text-muted-foreground">{hint}</span>
     </label>
+  )
+}
+
+const minutesLeft = (t: number, now: number) => Math.max(0, Math.ceil((t - now) / 60_000))
+
+// The session keys this page holds: one per stated intent, single use, scoped to that one order, gone after 10
+// minutes. Revoke rejects the intent on the server, so the key can never be used.
+export function SessionKeys() {
+  const keys = useSyncExternalStore(subscribeSessionKeys, getSessionKeys)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(t)
+  }, [])
+  const live = keys.filter((k) => k.expiresAt > now)
+  return (
+    <section className="space-y-3 rounded-2xl border border-raised bg-panel/60 p-5" aria-labelledby="keys-title" data-testid="session-keys">
+      <div className="flex items-start gap-3">
+        <KeyRound className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
+        <div>
+          <h2 id="keys-title" className="font-medium">
+            Active session keys
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Each one is single use, works for one order only, and expires in 10 minutes.</p>
+        </div>
+      </div>
+      {live.length === 0 ? (
+        <p className="text-sm text-muted-foreground" data-testid="session-keys-empty">
+          None open. The agent asks for one when it states a move.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border/70">
+          {live.map((k) => (
+            <li key={k.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm" data-testid="session-key">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">
+                  {k.draft.side === "sell" ? "Sell" : "Buy"} {k.draft.size} {k.draft.market}-PERP
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {formatUsd(k.draft.notionalUsd)} · single use · expires in {minutesLeft(k.expiresAt, now)} min
+                </span>
+              </span>
+              <Button size="sm" variant="outline" onClick={() => void revokeSessionKey(k.id)} data-testid="session-key-revoke">
+                Revoke
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

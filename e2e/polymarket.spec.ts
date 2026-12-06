@@ -131,21 +131,19 @@ test("a failed trends read says so honestly and shows no markets", async ({ page
   await expect(page.getByTestId("draft-card-ETH")).toBeVisible()
 })
 
-test("the Polymarket plugin card is read-only, preview only, and its Test names the top market", async ({ page }) => {
+test("the Polymarket plugin is read-only, says you place trades yourself, and checks the top market live", async ({ page }) => {
   await mockTrending(page, { status: 200, body: { ok: true, markets: [UPDOWN, DIP], fetchedAt: 1 } })
   await page.goto("/app/plugins?c=polymarket")
   const card = page.getByTestId("plugin-card-polymarket")
-  await expect(page.getByTestId("plugin-status-polymarket")).toHaveText("Read-only")
-  await expect(card).toContainText("Preview only — no execution")
-  await page.getByTestId("plugin-test-polymarket").click()
-  await expect(page.getByTestId("plugin-result-polymarket")).toHaveText("Passed: Top: 'Will Ethereum dip to $2,500 by December 31, 2026?' 22% YES")
+  await expect(card.getByTestId("plugin-state")).toHaveText("Active · Read-only")
+  await expect(card).toContainText("Midbook never trades there")
+  await expect(card.getByTestId("plugin-live-polymarket")).toHaveText("Live now: Top: 'Will Ethereum dip to $2,500 by December 31, 2026?' 22% YES")
 })
 
-test("the Polymarket plugin Test fails honestly", async ({ page }) => {
+test("the Polymarket live check fails honestly", async ({ page }) => {
   await mockTrending(page, { status: 429, body: { ok: false, error: "rate_limited" } })
   await page.goto("/app/plugins?c=polymarket")
-  await page.getByTestId("plugin-test-polymarket").click()
-  await expect(page.getByTestId("plugin-result-polymarket")).toHaveText("Failed: Trends read failed: too many requests, try again in a minute")
+  await expect(page.getByTestId("plugin-live-polymarket")).toHaveText("Not reachable: Trends read failed: too many requests, try again in a minute")
 })
 
 test.describe("390px", () => {

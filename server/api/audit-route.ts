@@ -93,6 +93,11 @@ async function handlePost(
   } catch {
     return fail(400, "invalid_event")
   }
+  // A session's anchored decision trail: a hash and counts, no approval involved.
+  if (e.type === "session_ledger") {
+    const r = await service.post(e)
+    return r.ok ? { status: 200, json: r } : fail(POST_STATUS[r.error], r.error)
+  }
   if (e.type !== "draft_event") return fail(400, "invalid_event")
   const sent = req.headers?.["x-midbook-approval"]
   const header = typeof sent === "string" && sent ? sent : undefined

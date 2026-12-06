@@ -35,7 +35,10 @@ export function PortfolioView({
   loading,
   scope,
   onDraftEvent,
+  part,
 }: {
+  // overview: the net worth chart; positions: the perps table and hedge groups.
+  part: "overview" | "positions"
   p: AggregatedPortfolio
   history: History | null
   range: Range
@@ -57,9 +60,10 @@ export function PortfolioView({
       : null
   const groups = groupLegs(p.positions, p.balances, p.markets)
   const isEmpty = p.positions.length === 0 && p.balances.length === 0
-  if (p.complete && isEmpty) return <p>No perp positions or spot balances for the selected addresses.</p>
-  return (
-    <div className="space-y-6">
+  if (p.complete && isEmpty) return <p>No perp positions or spot balances in these wallets.</p>
+  if (part === "overview")
+    return (
+      <div className="space-y-3">
       <Snapshot
         view={p}
         history={history}
@@ -85,9 +89,13 @@ export function PortfolioView({
       />
       {!p.complete && (
         <p className="text-sm text-muted-foreground" data-testid="partial-note">
-          Totals show {dash} until every ticked address has loaded ({p.contributing.length} of {p.contributing.length + p.missing.length} loaded).
+          Totals show {dash} until every ticked wallet has loaded ({p.contributing.length} of {p.contributing.length + p.missing.length} loaded).
         </p>
       )}
+      </div>
+    )
+  return (
+    <div className="space-y-5">
       <Positions
         view={p}
         history={history}

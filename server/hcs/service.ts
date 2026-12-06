@@ -88,8 +88,10 @@ export function createAuditService(deps: {
         return { ok: false, error: "invalid_event" }
       }
 
-      // Draft events are posted once per eventId (per process). Concurrent callers share one submit.
-      const key = valid.type === "draft_event" ? valid.eventId : null
+      // Draft events are posted once per eventId, and a session's ledger once per trail (per process). Concurrent
+      // callers share one submit.
+      const key =
+        valid.type === "draft_event" ? valid.eventId : valid.type === "session_ledger" ? `ledger:${valid.sessionId}:${valid.trailHash}` : null
       const earlier = key === null ? undefined : seen.get(key)
       if (earlier) {
         const r = await earlier
