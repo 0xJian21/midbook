@@ -4,8 +4,10 @@ import { Link } from "react-router"
 import Logo from "@/Logo"
 import { Orbit } from "@/landing/Orbit"
 import { AskFlow, ConnectFlow, LiveNews, LiveSignals } from "@/landing/Live"
-import { PredictionHedge } from "@/PredictionHedge"
+import { HedgeBuilder } from "@/landing/HedgeBuilder"
 import { BrandMark } from "@/BrandMark"
+import { ProductStrip } from "@/landing/ProductStrip"
+import positionsShot from "@/assets/shots/positions.jpg"
 import "@/landing/landing.css"
 
 // The landing doubles as the presentation: one idea per screen, and PageDown, Space or the
@@ -143,6 +145,7 @@ function Section({
   title,
   sub,
   layout = "split",
+  extra,
   children,
 }: {
   id: string
@@ -151,6 +154,8 @@ function Section({
   title: string
   sub?: ReactNode
   layout?: "split" | "flip" | "stack"
+  // Under the title: a screen from the app.
+  extra?: ReactNode
   children: ReactNode
 }) {
   const stack = layout === "stack"
@@ -179,6 +184,7 @@ function Section({
               {sub}
             </p>
           )}
+          {extra}
         </header>
         <div className={`l-glow ${layout === "flip" ? "lg:order-1" : ""}`}>{children}</div>
       </div>
@@ -297,7 +303,26 @@ export default function Landing() {
           <Integrations />
         </section>
 
-        <Section id="connect" index={1} kicker="Connect" title="Connect your wallets and venues.">
+        <ProductStrip />
+
+        <Section
+          id="connect"
+          index={1}
+          kicker="Connect"
+          title="Connect your wallets and venues."
+          sub="Sign in with email or a wallet. Then add any wallet by nickname, read-only."
+          extra={
+            <img
+              src={positionsShot}
+              alt="Midbook Portfolio: the positions of every wallet in your book"
+              loading="lazy"
+              className="mt-8 aspect-[1.6] w-full max-w-[460px] rounded-xl border border-white/10 object-cover object-top shadow-2xl"
+              data-reveal
+              style={d(240)}
+              data-testid="connect-shot"
+            />
+          }
+        >
           <ConnectFlow />
         </Section>
 
@@ -327,9 +352,9 @@ export default function Landing() {
           <LiveSignals />
         </Section>
 
-        <Section id="hedge" index={5} kicker="Hedge" layout="stack" title="Hedge a perp with a prediction market." sub="Pick the legs and a size. The shaded band is where the pair makes money.">
-          <div className="l-panel p-4 sm:p-6" data-testid="hedge-live" data-reveal>
-            <PredictionHedge readOnly />
+        <Section id="hedge" index={5} kicker="Hedge" layout="stack" title="Hedge a perp with a prediction market." sub="Pick a coin and a side, add the markets, read the result in dollars.">
+          <div className="l-panel p-4 sm:p-5" data-testid="hedge-live" data-reveal>
+            <HedgeBuilder />
           </div>
         </Section>
 
