@@ -99,7 +99,7 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
 
   // The Polymarket leg: preview badge, market link, no approve or execute.
   const poly = t.getByTestId("ph-poly-leg")
-  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("You place it on Polymarket")
+  await expect(poly.getByTestId("ph-poly-badge")).toHaveText("Manual for now, in-app soon")
   await expect(poly.getByTestId("ph-poly-link")).toHaveAttribute("href", "https://polymarket.com/event/sol-1")
   await expect(poly.getByRole("button")).toHaveCount(0)
   await expect(t.getByTestId("ph-only-hl")).toHaveText(/Only the Hyperliquid perp leg executes, on Hyperliquid testnet/)
