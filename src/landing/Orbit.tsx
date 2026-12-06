@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react"
 import mascot from "@/assets/midbook-mascot-idle.svg"
+import { BrandMark } from "@/BrandMark"
 
-// Venues orbit the mascot. Monograms only: no third-party logo files.
-type Chip = { mono: string; name: string; angle: number; live?: boolean; add?: boolean }
+// Venues orbit the mascot, each with the same mark as the partner strip.
+type Chip = { id: string; name: string; angle: number; live?: boolean; add?: boolean }
 
 const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[]; dots: number[] }[] = [
   {
@@ -10,8 +11,8 @@ const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[];
     dur: "110s",
     dir: "normal",
     chips: [
-      { mono: "HL", name: "Hyperliquid", angle: -28, live: true },
-      { mono: "UNI", name: "Uniswap", angle: 168 },
+      { id: "hyperliquid", name: "Hyperliquid", angle: -28, live: true },
+      { id: "uniswap", name: "Uniswap", angle: 168 },
     ],
     dots: [80, 260],
   },
@@ -20,9 +21,9 @@ const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[];
     dur: "150s",
     dir: "reverse",
     chips: [
-      { mono: "HBAR", name: "Hedera", angle: 25 },
-      { mono: "POLY", name: "Polymarket", angle: 205 },
-      { mono: "ENS", name: "ENS", angle: 290 },
+      { id: "hedera", name: "Hedera", angle: 25 },
+      { id: "polymarket", name: "Polymarket", angle: 205 },
+      { id: "ens", name: "ENS", angle: 290 },
     ],
     dots: [120, 340],
   },
@@ -31,8 +32,6 @@ const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[];
     dur: "200s",
     dir: "normal",
     chips: [
-      { mono: "+", name: "DEX", angle: 318, add: true },
-      { mono: "TG", name: "Telegram", angle: 150 },
     ],
     dots: [20, 70, 230],
   },
@@ -58,7 +57,7 @@ export function Orbit() {
             {ring.chips.map((c) => (
               <span key={c.name} className="orbit-slot" style={{ "--a": `${c.angle}deg` } as CSSProperties}>
                 <span className="orbit-chip" data-live={c.live ? "true" : undefined} data-kind={c.add ? "add" : undefined} data-testid="orbit-chip">
-                  <span className="orbit-mono">{c.mono}</span>
+                  {c.add ? <span className="orbit-mono">+</span> : <BrandMark id={c.id} className="size-6 rounded-md" />}
                   <span className="orbit-name">{c.add ? "Add a DEX" : c.name}</span>
                 </span>
               </span>

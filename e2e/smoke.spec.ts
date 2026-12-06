@@ -5,7 +5,7 @@ test("landing and console load", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "An agent for your whole on-chain portfolio." }),
   ).toBeVisible()
-  await page.getByRole("link", { name: "Open the console" }).click()
+  await page.getByTestId("cta-app").click()
   await expect(page).toHaveURL(/\/app$/)
   await expect(page.getByRole("link", { name: "Midbook home" }).first()).toBeVisible()
   await expect(page.getByLabel("Message Midbook")).toBeVisible()
