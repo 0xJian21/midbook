@@ -7,7 +7,9 @@ import { ConsoleLayout } from "./ConsoleLayout"
 import { LpPage } from "./LpPage"
 import { SettingsModal } from "./SettingsModal"
 
-const PrivyBridge = lazy(() => import("./PrivyBridge"))
+// Fetched as soon as the console loads, alongside /api/config, so sign-in is ready sooner.
+const privyChunk = import("./PrivyBridge")
+const PrivyBridge = lazy(() => privyChunk)
 
 // Privy loads only when the server has a PRIVY_APP_ID; otherwise sign-in stays the browser wallet.
 function PrivyLoader() {

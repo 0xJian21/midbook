@@ -1,9 +1,11 @@
 import { lazy, Suspense } from "react"
 import Landing from "./Landing"
+import { AppSkeleton } from "./AppSkeleton"
+import { loadConsole } from "./loadConsole"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 // The console (charts, viem, the info client) loads only on /app, so the landing stays light.
-const ConsoleRoutes = lazy(() => import("./ConsoleRoutes"))
+const ConsoleRoutes = lazy(loadConsole)
 
 export default function App() {
   return (
@@ -15,7 +17,7 @@ export default function App() {
         <Route
           path="/app/*"
           element={
-            <Suspense fallback={null}>
+            <Suspense fallback={<AppSkeleton />}>
               <ConsoleRoutes />
             </Suspense>
           }

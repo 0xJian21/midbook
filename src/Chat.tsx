@@ -10,7 +10,7 @@ import { ResultPanel } from "@/ResultPanel"
 import { TrendsView } from "@/SuggestionCards"
 import { SourceChips, SourceLinks } from "@/SourceChips"
 import { AttachmentChip, SelectedChips } from "@/SelectedChips"
-import { takeSelected } from "@/lib/signals/selection"
+import { getSelected, subscribeSelected, takeSelected, toggleSelected } from "@/lib/signals/selection"
 import { loadFeed, type Feed } from "@/lib/signals/feed"
 import { tokenPrice } from "@/lib/signals/tokens"
 import { Sparkline } from "@/Sparkline"
@@ -107,6 +107,8 @@ export function ChatPage() {
 function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttachment[]) => void; ask: string }) {
   const [feed, setFeed] = useState<Feed | null>(null)
   const signedIn = useSyncExternalStore(subscribeWallet, getWallet) !== null
+  const selected = useSyncExternalStore(subscribeSelected, getSelected)
+  const picked = new Set(selected.flatMap((a) => (a.kind === "token" ? [a.symbol] : [])))
   useEffect(() => {
     loadFeed().then(setFeed, () => setFeed({ news: [], markets: [], tokens: [], failed: ["news", "markets", "tokens"] }))
   }, [])
@@ -171,8 +173,11 @@ function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttach
                     <li key={t.id} className="shrink-0">
                       <button
                         type="button"
-                        onClick={() => (signedIn ? onSend(`What's going on with ${t.symbol}?`, [tokenAttachment(t)]) : void logIn().catch(() => undefined))}
-                        className="w-40 rounded-2xl border border-raised/70 bg-panel/50 p-3 text-left outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
+                        // Same as "+": the token joins the chips above the input; nothing is sent or opened.
+                        onClick={() => toggleSelected(tokenAttachment(t))}
+                        aria-pressed={picked.has(t.symbol)}
+                        aria-label={`${picked.has(t.symbol) ? "Remove from chat" : "Add to chat"}: ${t.symbol}`}
+                        className={`w-40 rounded-2xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${picked.has(t.symbol) ? "border-accent bg-accent/10" : "border-raised/70 bg-panel/50 hover:border-raised hover:bg-panel"}`}
                         data-testid="home-token"
                       >
                         <span className="flex items-center gap-1.5">

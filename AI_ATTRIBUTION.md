@@ -821,3 +821,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `docs/screenshots/v5/*.png` | Claude Code (Opus) for Jian | v5 demo polish screenshots at 1440 and 390 (Playwright, local build, live data) |
 | `src/lib/historyCache.ts` | Claude Code (Opus) for Jian | v6 Net PnL cache: one shared request per wallet and range, kept an hour, warmed from the landing for the demo wallet |
 | `src/lib/hedgeImpact.ts`, `src/lib/hedgeImpact.test.ts` | Claude Code (Opus) for Jian | v6 intent in dollars: hold, loss on a 10% drop, what the short pays, net |
+| `src/AppSkeleton.tsx`, `src/loadConsole.ts` | Claude Code (Opus) for Jian | v6: the console shell while /app loads, and the console bundle shared so the landing can prefetch it |
