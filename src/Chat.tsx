@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown, CircleAlert, Loader2, Lock } from "lucide-react"
 import { AgentTurnView, CalculatorView } from "@/AgentTurn"
 import { AttachSource } from "@/AttachSource"
@@ -10,7 +10,7 @@ import { ResultPanel } from "@/ResultPanel"
 import { TrendsView } from "@/SuggestionCards"
 import { SourceChips, SourceLinks } from "@/SourceChips"
 import { AttachmentChip, SelectedChips } from "@/SelectedChips"
-import { takeSelected } from "@/lib/signals/selection"
+import { getSelected, subscribeSelected, takeSelected, toggleSelected } from "@/lib/signals/selection"
 import { loadFeed, type Feed } from "@/lib/signals/feed"
 import { tokenPrice } from "@/lib/signals/tokens"
 import { Sparkline } from "@/Sparkline"
@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { HederaReceipt } from "@/HederaReceipt"
+import { hedgeImpact } from "@/lib/hedgeImpact"
 import { SessionLedger } from "@/SessionLedger"
 import { targetLabel } from "@/lib/chatAgent"
 import { decidePlan, sendMessage, stateFix } from "@/lib/chatRun"
@@ -81,6 +82,17 @@ export function ChatPage() {
   useEffect(() => {
     if (!id) startFromLink()
   }, [id])
+  // "Run in chat" from a strategy: router state, so only a click inside the app can start it (never a link).
+  const location = useLocation()
+  const run = (location.state as { run?: unknown } | null)?.run
+  const startRun = useEffectEvent(() => {
+    if (typeof run !== "string" || started.current || !getWallet()) return
+    started.current = true
+    start(run, true)
+  })
+  useEffect(() => {
+    if (!id) startRun()
+  }, [id, run])
 
   if (!id) return <Home onSend={(t, a) => start(t, true, a)} ask={params.get("ask")?.slice(0, 500) ?? ""} />
   if (!session) {
@@ -106,6 +118,8 @@ export function ChatPage() {
 function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttachment[]) => void; ask: string }) {
   const [feed, setFeed] = useState<Feed | null>(null)
   const signedIn = useSyncExternalStore(subscribeWallet, getWallet) !== null
+  const selected = useSyncExternalStore(subscribeSelected, getSelected)
+  const picked = new Set(selected.flatMap((a) => (a.kind === "token" ? [a.symbol] : [])))
   useEffect(() => {
     loadFeed().then(setFeed, () => setFeed({ news: [], markets: [], tokens: [], failed: ["news", "markets", "tokens"] }))
   }, [])
@@ -170,8 +184,11 @@ function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttach
                     <li key={t.id} className="shrink-0">
                       <button
                         type="button"
-                        onClick={() => (signedIn ? onSend(`What's going on with ${t.symbol}?`, [tokenAttachment(t)]) : void logIn().catch(() => undefined))}
-                        className="w-40 rounded-2xl border border-raised/70 bg-panel/50 p-3 text-left outline-none transition-colors hover:border-raised hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring"
+                        // Same as "+": the token joins the chips above the input; nothing is sent or opened.
+                        onClick={() => toggleSelected(tokenAttachment(t))}
+                        aria-pressed={picked.has(t.symbol)}
+                        aria-label={`${picked.has(t.symbol) ? "Remove from chat" : "Add to chat"}: ${t.symbol}`}
+                        className={`w-40 rounded-2xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${picked.has(t.symbol) ? "border-accent bg-accent/10" : "border-raised/70 bg-panel/50 hover:border-raised hover:bg-panel"}`}
                         data-testid="home-token"
                       >
                         <span className="flex items-center gap-1.5">
@@ -698,6 +715,7 @@ function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; l
         draft={d}
         source={m.source}
         why={intentWhy(d, m.cited ?? (d.status === "drafted" ? (s.sources ?? []) : []))}
+        impact={hedgeImpact(m.group, d)}
         onApprove={() => decidePlan(s.id, m.id, d, "approved", m.source)}
         onReject={() => decidePlan(s.id, m.id, d, "rejected", m.source)}
         actions={latest && d.status === "drafted" ? <Adjust sessionId={s.id} /> : undefined}

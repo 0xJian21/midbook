@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { AgentChip } from "@/AgentChip"
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
+import { Link, Outlet, useLocation, useNavigate } from "react-router"
 import { Blocks, Check, Droplets, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
 import { SignalsPanel } from "@/SignalsPanel"
 import { useSignalDrop } from "@/useSignals"
@@ -8,6 +8,9 @@ import { WalletButton } from "@/WalletButton"
 import { SECTIONS } from "@/SettingsModal"
 import { DropdownMenu } from "radix-ui"
 import Logo from "@/Logo"
+import { warmDemoWallet } from "@/lib/historyCache"
+import { loadFeed } from "@/lib/signals/feed"
+import { warmAaveRates } from "@/LpPage"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
 const NAV = [
@@ -18,6 +21,10 @@ const NAV = [
 ]
 
 const COLLAPSED_KEY = "midbook.sidebar.collapsed"
+const SIGNALS_W_KEY = "midbook.signals.width"
+const SIGNALS_MIN = 280
+const SIGNALS_MAX = 640
+const clampWidth = (w: number) => Math.round(Math.min(SIGNALS_MAX, Math.max(SIGNALS_MIN, w)))
 const readCollapsed = () => {
   try {
     return localStorage.getItem(COLLAPSED_KEY) === "1"
@@ -48,9 +55,39 @@ export function ConsoleLayout() {
   const open = openAt === location.key
   const setOpen = (o: boolean) => setOpenAt(o ? location.key : null)
   const [signals, setSignals] = useState(false)
+  // From lg the panel sits beside the page: drag its left edge (or use the arrow keys) to widen it; remembered.
+  const [signalsWidth, setSignalsWidth] = useState(() => clampWidth(Number(localStorage.getItem(SIGNALS_W_KEY)) || 320))
+  const resizeSignals = (w: number) => {
+    const next = clampWidth(w)
+    setSignalsWidth(next)
+    localStorage.setItem(SIGNALS_W_KEY, String(next))
+  }
+  // Pointer capture keeps every move on the handle, so a drag that wanders over the draggable signal cards is
+  // never taken over by a native card drag.
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const move = (ev: PointerEvent) => resizeSignals(window.innerWidth - ev.clientX)
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      document.body.style.userSelect = ""
+    }
+    document.body.style.userSelect = "none"
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+  }
+
   // Signals drop into the chat pages; the portfolio map takes its own drops.
   const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
   const drop = useSignalDrop()
+  useEffect(() => {
+    warmDemoWallet()
+    warmAaveRates()
+    loadFeed().catch(() => {})
+  }, [])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenAt(null)
@@ -140,8 +177,30 @@ export function ConsoleLayout() {
       {signals && (
         <aside
           aria-label="Signals"
-          className="fixed inset-y-0 right-0 z-50 w-[min(22rem,90vw)] border-l border-raised bg-panel shadow-2xl animate-in slide-in-from-right lg:sticky lg:top-0 lg:z-auto lg:h-svh lg:w-80 lg:shrink-0 lg:bg-panel/40 lg:shadow-none"
+          style={{ "--signals-w": `${signalsWidth}px` } as CSSProperties}
+          className="fixed inset-y-0 right-0 z-50 w-[min(22rem,90vw)] border-l border-raised bg-panel shadow-2xl animate-in slide-in-from-right lg:sticky lg:top-0 lg:z-auto lg:h-svh lg:w-(--signals-w) lg:shrink-0 lg:bg-panel/40 lg:shadow-none"
+          data-testid="signals-aside"
         >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize signals"
+            aria-valuenow={signalsWidth}
+            aria-valuemin={SIGNALS_MIN}
+            aria-valuemax={SIGNALS_MAX}
+            tabIndex={0}
+            onPointerDown={startResize}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") resizeSignals(signalsWidth + 24)
+              if (e.key === "ArrowRight") resizeSignals(signalsWidth - 24)
+            }}
+            draggable={false}
+            className="group absolute inset-y-0 -left-2 z-20 hidden w-4 cursor-col-resize touch-none outline-none lg:block"
+            data-testid="signals-resize"
+          >
+            <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-transparent transition-colors group-hover:bg-accent/60 group-focus-visible:bg-accent" />
+            <span className="absolute top-1/2 left-1/2 h-10 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-raised group-hover:bg-accent" aria-hidden="true" />
+          </div>
           <SignalsPanel onClose={() => setSignals(false)} />
         </aside>
       )}
@@ -151,6 +210,12 @@ export function ConsoleLayout() {
 
 function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {
   const item = `${ITEM} ${collapsed ? "justify-center px-0" : ""}`
+  const location = useLocation()
+  const here = (to: string) => {
+    const [path, query] = to.split("?")
+    if (location.pathname !== path) return false
+    return !query || new URLSearchParams(location.search).get("s") === new URLSearchParams(query).get("s")
+  }
   return (
     <div className={`flex min-h-0 w-full flex-col gap-3 ${collapsed ? "items-stretch p-2" : "p-3"}`}>
       <div className={`flex items-center pt-1.5 ${collapsed ? "flex-col gap-2" : "justify-between px-1.5"}`}>
@@ -196,10 +261,18 @@ function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: ()
       {collapsed ? <div className="flex-1" /> : <History />}
       <nav aria-label="Console" className="flex flex-col gap-0.5 border-t border-raised/70 pt-3">
         {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={item} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}>
+          <Link
+            key={to}
+            to={to}
+            className={item}
+            // Strategies and Plugins are both /app/settings: only the one whose section is open is current.
+            aria-current={here(to) ? "page" : undefined}
+            aria-label={collapsed ? label : undefined}
+            title={collapsed ? label : undefined}
+          >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
             {!collapsed && label}
-          </NavLink>
+          </Link>
         ))}
       </nav>
       <div className="flex flex-col gap-2 border-t border-raised/70 pt-3">

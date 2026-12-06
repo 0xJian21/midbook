@@ -12,14 +12,16 @@ import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
 import { aggregatePortfolios } from "@/lib/aggregate"
 import { fetchAgentEns, fetchEnsAddress, fetchEnsIdentity, type EnsIdentity } from "@/lib/ens"
 import { aggregateHistories, pickHistory, RANGE_WIDTH, type History, type Range } from "@/lib/history"
-import { ADDRESS_RE, fetchHistory, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
+import { ADDRESS_RE, fetchPortfolio, type Portfolio } from "@/lib/hyperliquid"
+import { cachedHistories, loadHistory } from "@/lib/historyCache"
 import {
   addAddress,
+  initialList,
   INVALID_ADDRESS,
-  parseWatchlist,
   clusterNameKey,
   removeAddress,
   setIncluded,
+  isDemoList,
   watchlistKey,
   type WatchEntry,
 } from "@/lib/watchlist"
@@ -56,7 +58,7 @@ const DEMO_VIEW = aggregatePortfolios([{ address: "demo", portfolio: DEMO_PORTFO
 const DEMO_HISTORY = demoHistory()
 
 function initialWatchlist(paramAddress: string): WatchEntry[] {
-  const saved = parseWatchlist(localStorage.getItem(watchlistKey()))
+  const saved = initialList()
   if (!ADDRESS_RE.test(paramAddress)) return saved
   const added = addAddress(saved, paramAddress)
   return added.ok ? added.list : saved
@@ -88,7 +90,9 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   // which days a range means. Reload to roll over midnight.
   const [now] = useState(Date.now)
   const [portfolios, setPortfolios] = useState<Record<string, Loaded>>({})
-  const [histories, setHistories] = useState<Record<string, Hist>>({})
+  const [histories, setHistories] = useState<Record<string, Hist>>(() =>
+    Object.fromEntries(watchlist.map((e) => [key(e.address), { items: cachedHistories(e.address, now), error: null, failed: null }])),
+  )
   // ENS identity per address (null: asked, no name) and the agent's own ENS. Display only; a miss shows the short address.
   const [names, setNames] = useState<Record<string, EnsIdentity | null>>({})
   const [agentEns, setAgentEns] = useState<EnsIdentity | null>(null)
@@ -175,7 +179,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
         fetching.current.delete(id)
         setHistories((prev) => ({ ...prev, [k]: update(prev[k] ?? { items: [], error: null, failed: null }) }))
       }
-      fetchHistory(address, ctrl.signal, range, now).then(
+      loadHistory(address, range, now).then(
         (value) =>
           done((p) => ({
             items: [...p.items.filter((i) => !(value.windowStart <= i.windowStart && value.lastDay >= i.lastDay)), value],
@@ -340,7 +344,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
 
   return (
     <main className="min-w-0 flex-1 space-y-5 p-4 md:p-6">
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="flex flex-wrap items-center gap-3 md:pr-32">
         <span className="grid size-11 place-items-center rounded-full bg-gradient-to-br from-accent/60 to-accent/10 text-lg" aria-hidden="true">
           ◎
         </span>
@@ -381,6 +385,23 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
         )}
       </header>
       <h1 className="sr-only">Portfolio</h1>
+      {!demo && isDemoList(watchlist) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm" data-testid="demo-wallet-banner">
+          <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-medium text-accent">Demo wallet</span>
+          <span className="min-w-0 flex-1 text-muted-foreground">A public Hyperliquid trader's book, live and read-only. Link yours to see your own.</span>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setWalletsOpen(true)
+              requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[aria-label='Wallet address']")?.focus())
+            }}
+            data-testid="link-your-wallet"
+          >
+            Link your wallet
+          </Button>
+        </div>
+      )}
 
       {(walletsOpen || (!demo && watchlist.length === 0)) && !demo && (
         <section className="max-w-xl space-y-3 rounded-2xl border border-raised bg-panel/50 p-4" aria-label="Wallets" data-testid="wallets-panel">
@@ -436,7 +457,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
         </section>
       )}
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-raised" aria-label="Portfolio sections">
+      <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-raised [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Portfolio sections">
         {TABS.map((t) => (
           <button
             key={t.id}

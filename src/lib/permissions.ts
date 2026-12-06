@@ -22,10 +22,13 @@ export const DRIFT_MAX_PCT = 20
 
 const server = DEFAULT_POLICY_CONFIG
 
+// The majors are on by default; the server's other markets can be ticked in Settings.
+export const DEFAULT_COINS = ["BTC", "ETH", "SOL", "HYPE"].filter((c) => server.markets.includes(c))
+
 export const DEFAULT_PERMISSIONS: Permissions = {
   maxOrderUsd: server.maxOrderUsd,
   maxDayUsd: server.maxDayUsd,
-  coins: [...server.markets],
+  coins: [...DEFAULT_COINS],
   driftPct: DRIFT_ALERT_PCT,
   approval: "each",
 }
@@ -37,7 +40,7 @@ const clamp = (x: unknown, lo: number, hi: number, fallback: number) =>
 export function cleanPermissions(x: unknown): Permissions {
   const r = typeof x === "object" && x !== null ? (x as Record<string, unknown>) : {}
   const maxOrderUsd = clamp(r.maxOrderUsd, 0, server.maxOrderUsd, server.maxOrderUsd)
-  const coins = Array.isArray(r.coins) ? server.markets.filter((m) => (r.coins as unknown[]).includes(m)) : [...server.markets]
+  const coins = Array.isArray(r.coins) ? server.markets.filter((m) => (r.coins as unknown[]).includes(m)) : [...DEFAULT_COINS]
   return {
     maxOrderUsd,
     maxDayUsd: Math.max(maxOrderUsd, clamp(r.maxDayUsd, 0, server.maxDayUsd, server.maxDayUsd)),

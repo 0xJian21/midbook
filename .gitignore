@@ -40,3 +40,5 @@ playwright/.cache/
 
 # M7 execution ledger (day usage and executed intent ids)
 .midbook/
+.vercel
+.env.local

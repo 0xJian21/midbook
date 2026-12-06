@@ -84,7 +84,7 @@ export function parseChatBody(body: unknown): ChatBody | null {
   const raw = Array.isArray(c.attachments) ? c.attachments.slice(0, 8) : []
   const attachments = raw.map(parseAttachment)
   if (attachments.includes(null)) return null
-  return { sessionId, turns, context: { address, attachments: attachments as Attachment[], rules: cleanPermissions(c.rules) } }
+  return { sessionId, turns, context: { address, attachments: attachments as Attachment[], rules: cleanPermissions(c.rules), ...(c.demo === true ? { demo: true } : {}) } }
 }
 
 async function readBody(req: IncomingMessage): Promise<unknown> {

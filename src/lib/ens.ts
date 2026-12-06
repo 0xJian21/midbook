@@ -15,7 +15,12 @@ async function get(query: string, doFetch: typeof fetch): Promise<EnsIdentity | 
 
 export const fetchEnsIdentity = (address: string, doFetch: typeof fetch = fetch) => get(`address=${encodeURIComponent(address)}`, doFetch)
 // The agent's own name (v4 Track 7): on Sepolia for the testnet subname, with its text records. One read per page.
-export type AgentEns = EnsIdentity & { network: "mainnet" | "sepolia"; records: Partial<Record<"description" | "url" | "hedera-topic" | "permissions", string>> }
+export type AgentEns = EnsIdentity & {
+  network: "mainnet" | "sepolia"
+  records: Partial<Record<"description" | "url" | "hedera-topic" | "permissions", string>>
+  // The address the name resolves to, read live; null when the read did not return one.
+  address?: string | null
+}
 const RECORD_KEYS = ["description", "url", "hedera-topic", "permissions"] as const
 let agentRequest: Promise<AgentEns | null> | null = null
 export function fetchAgentEns(doFetch?: typeof fetch): Promise<AgentEns | null> {
@@ -28,7 +33,7 @@ export function fetchAgentEns(doFetch?: typeof fetch): Promise<AgentEns | null> 
 async function readAgent(doFetch: typeof fetch): Promise<AgentEns | null> {
   try {
     const res = await doFetch("/api/ens?agent=1")
-    const j = (await res.json()) as { ok?: boolean; name?: unknown; avatar?: unknown; network?: unknown; records?: unknown }
+    const j = (await res.json()) as { ok?: boolean; name?: unknown; avatar?: unknown; network?: unknown; records?: unknown; address?: unknown }
     if (!j.ok || typeof j.name !== "string" || !j.name) return null
     const raw = typeof j.records === "object" && j.records !== null ? (j.records as Record<string, unknown>) : {}
     const records = Object.fromEntries(RECORD_KEYS.flatMap((k) => (typeof raw[k] === "string" ? [[k, raw[k] as string]] : [])))
@@ -37,6 +42,7 @@ async function readAgent(doFetch: typeof fetch): Promise<AgentEns | null> {
       avatar: typeof j.avatar === "string" && j.avatar.startsWith("https://") ? j.avatar : null,
       network: j.network === "sepolia" ? "sepolia" : "mainnet",
       records,
+      address: typeof j.address === "string" && /^0x[0-9a-fA-F]{40}$/.test(j.address) ? j.address : null,
     }
   } catch {
     return null

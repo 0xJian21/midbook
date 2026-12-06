@@ -1,0 +1,5 @@
+// Vercel function: every /api/* request, through the same handler as `pnpm start` (server/prod-server.ts).
+// Static files are served by Vercel itself (scripts/vercel-build.mjs). Env comes from the Vercel project.
+import { createProdHandler } from "./prod-server.ts"
+
+export default createProdHandler({ distDir: "", env: process.env })

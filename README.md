@@ -12,6 +12,10 @@ Built from scratch for the ETHGlobal "Agentic Markets" hackathon (Dec 4 to Dec 7
 
 ## Try it
 
+Live demo: **https://midbook-beige.vercel.app** (Vercel; Hyperliquid testnet orders only, read-only everywhere else).
+
+Or run it locally:
+
 ```
 pnpm install
 pnpm dev
@@ -71,6 +75,36 @@ Other connectors, all read-only:
 | MCP and x402 | `server/mcp/` |
 | Telegram | `server/telegram/` |
 | Connector list (Plugins) | `server/api/connectors-route.ts`, `src/lib/connectors.ts`, `src/Plugins.tsx` |
+
+## Uniswap integration
+
+Midbook reads Uniswap v3 on Ethereum with plain `eth_call`s (no key, no subgraph) and hedges an LP's ETH with a
+Hyperliquid perp short. Nothing swaps.
+
+| What | File and lines |
+| --- | --- |
+| Read a wallet's v3 LP positions: NonfungiblePositionManager `balanceOf` → `tokenOfOwnerByIndex` → `positions`, Factory `getPool`, pool `slot0`, owed fees by a static `collect` as the owner | [`server/defi/defi.ts:85-165`](server/defi/defi.ts) (`readLpPositions`), amounts from liquidity at [`server/defi/defi.ts:79-83`](server/defi/defi.ts) |
+| Serve them at `GET /api/defi/lp?address=` with the origin guard and rate limit | [`server/api/eth-read-route.ts`](server/api/eth-read-route.ts) |
+| Orient the pair, compute the LP's delta (the ETH it is long), range and IL vs HODL | [`src/lib/lp.ts:49-122`](src/lib/lp.ts) (`orient`, `ilVsHodl`) |
+| Explain the hedge in dollars and state the perp short as a testnet intent | [`src/LpPage.tsx:166-214`](src/LpPage.tsx) (explainer), [`src/LpPage.tsx:289-414`](src/LpPage.tsx) (hedge) |
+| v3 QuoterV2 spot check on ETH intents | [`server/quote/quote.ts`](server/quote/quote.ts) |
+
+Developer feedback on building this: [FEEDBACK.md](FEEDBACK.md).
+
+## ENS
+
+The agent has its own name, `midbook.eth` on Sepolia, read live from its resolver (`server/ens/ens.ts`,
+`agentIdentity`; `GET /api/ens?agent=1`). Nothing about it is hard-coded: the name comes from `MIDBOOK_AGENT_ENS`, and
+the app shows it only when it resolves.
+
+- **Identity.** The sidebar chip and every Hedera receipt ("Signed off by midbook.eth") name the agent that stated,
+  had approved and executed a move, so a receipt can be tied to an agent anyone can look up.
+- **Discoverability.** The name's text records (`description`, `url`, `hedera-topic`, `permissions`) are the agent's
+  card, shown in Settings → Agent. Another agent or a marketplace can read what Midbook does, where its audit log is
+  and what it may do, straight from the name. Values to publish: [docs/ENS_RECORDS.md](docs/ENS_RECORDS.md).
+- **Planned.** A subname per user (`alice.midbook.eth`) as that user's agent ID, with the same records, so each
+  user's agent can be listed in an agent marketplace by its name.
+- Wallets can be added by ENS name, and watched addresses show their primary names and avatars.
 
 ## Security model
 

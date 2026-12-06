@@ -25,6 +25,8 @@ const trending = {
 }
 
 async function mockAll(page: Page) {
+  // The agent is not set up here: the rule-based chat answers (and the shared dev server's chat limit is never hit).
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 503, json: { ok: false, error: "not_configured" } }))
   const trendingCalls: string[] = []
   await page.route("**/api/polymarket/trending**", (route) => {
     trendingCalls.push(route.request().url())
@@ -145,9 +147,8 @@ test("a long leg is chart-only, an over-cap perp leg is denied, and a failed mar
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page.getByTestId("strategy-prediction").locator("[data-approval=true]")).toContainText("You approve")
   await page.getByTestId("strategy-use-prediction").click()
-  // "Use in chat" puts the question in the input; the user sends it.
-  await expect(page.getByLabel("Message Midbook")).toHaveValue("Hedge a BTC perp with a Polymarket market.")
-  await page.getByRole("button", { name: "Send" }).click()
+  // "Run in chat" starts the chat with the strategy's question.
+  await expect(page.getByTestId("user-message").first()).toContainText("Hedge a BTC perp with a prediction market.")
   const t = page.getByTestId("prediction-hedge")
   await expect(t.getByTestId("ph-context")).toContainText("Pick the legs below")
   await t.getByTestId("ph-underlying").selectOption("SOL")

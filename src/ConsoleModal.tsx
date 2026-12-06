@@ -1,13 +1,11 @@
-import type { ReactNode } from "react"
-import { Dialog } from "radix-ui"
+import { useEffect, type ReactNode } from "react"
 import { ArrowLeft, X } from "lucide-react"
 import { useNavigate } from "react-router"
-import { ChatPage } from "@/Chat"
 
-// A Claude-settings-style modal for a console route (/app/settings): a list on the left, the picked
-// item's details on the right, over the chat home. Below md it shows the list, then the details with a Back button.
-// Closing goes back to the chat.
-export function ConsoleModal({
+// Settings as its own page in the console (v6): a list on the left, the picked section on the right, beside the
+// sidebar. No popup over the chat and no backdrop. Below md it shows the list, then the section with a Back button.
+// Close (or Escape) goes back to the chat.
+export function ConsolePage({
   title,
   description,
   list,
@@ -26,47 +24,48 @@ export function ConsoleModal({
   testId: string
 }) {
   const navigate = useNavigate()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Escape inside a popover or menu closes that first.
+      if (e.key === "Escape" && !document.querySelector("[data-radix-popper-content-wrapper], [role=dialog]")) navigate("/app")
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [navigate])
   return (
-    <>
-      <ChatPage />
-      <Dialog.Root open onOpenChange={(o) => !o && navigate("/app")}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-          <Dialog.Content
-            data-testid={testId}
-            className="dark fixed top-1/2 left-1/2 z-50 flex h-[min(760px,calc(100svh-1.5rem))] w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-card font-brand text-foreground shadow-2xl shadow-black/60 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+    <main className="flex h-svh min-w-0 flex-1 flex-col" data-testid={testId} aria-labelledby={`${testId}-title`}>
+      <div className="flex items-start justify-between gap-4 border-b border-raised px-5 py-4 md:px-6">
+        <div className="min-w-0">
+          <h1 id={`${testId}-title`} className="text-lg font-semibold">
+            {title}
+          </h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate("/app")}
+          aria-label="Close"
+          className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:mr-28"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="grid min-h-0 flex-1 md:grid-cols-[15rem_1fr]">
+        <nav aria-label={`${title} list`} className={`min-h-0 overflow-y-auto border-raised p-2 md:block md:border-r ${showDetail ? "hidden" : "block"}`}>
+          {list}
+        </nav>
+        <div className={`min-h-0 min-w-0 overflow-y-auto md:block ${showDetail ? "block" : "hidden"}`}>
+          <button
+            type="button"
+            onClick={onBack}
+            className="m-3 mb-0 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-raised hover:text-foreground md:hidden"
           >
-            <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-              <div className="min-w-0">
-                <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-sm text-muted-foreground">{description}</Dialog.Description>
-              </div>
-              <Dialog.Close
-                aria-label="Close"
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </Dialog.Close>
-            </div>
-            <div className="grid min-h-0 flex-1 md:grid-cols-[17rem_1fr]">
-              <nav aria-label={`${title} list`} className={`min-h-0 overflow-y-auto border-border p-2 md:block md:border-r ${showDetail ? "hidden" : "block"}`}>
-                {list}
-              </nav>
-              <div className={`min-h-0 min-w-0 overflow-y-auto md:block ${showDetail ? "block" : "hidden"}`}>
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="m-3 mb-0 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-raised hover:text-foreground md:hidden"
-                >
-                  <ArrowLeft className="size-4" aria-hidden="true" /> Back
-                </button>
-                {detail}
-              </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-    </>
+            <ArrowLeft className="size-4" aria-hidden="true" /> Back
+          </button>
+          <div className="mx-auto max-w-4xl">{detail}</div>
+        </div>
+      </div>
+    </main>
   )
 }
 

@@ -9,7 +9,7 @@ import { fetchMarket } from "@/lib/hyperliquid"
 import { fetchLpPositions, ilVsHodl, orient, perpFor, rangeMid, type LpPosition, type Oriented } from "@/lib/lp"
 import { fetchAaveRates, loop, type AaveRates } from "@/lib/marginLoop"
 import { perpIntent, type HedgeForm } from "@/lib/predictionHedge"
-import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
+import { initialList } from "@/lib/watchlist"
 
 // /app/lp (v4 Track 5): hedge a Uniswap v3 LP and a spot-margin loop with a Hyperliquid short. Everything shown is
 // read live (Uniswap and Aave on Ethereum, Hyperliquid). Only the perp leg can become an intent; the LP and the
@@ -17,8 +17,10 @@ import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
 const pct = (x: number, d = 2) => `${x >= 0 ? "" : "−"}${Math.abs(x).toFixed(d)}%`
 const num = (x: number, d = 4) => x.toLocaleString("en-US", { maximumFractionDigits: d })
 
+// undefined while reading, null when the read failed; retry() reads again.
 function useMarket(coin: string) {
   const [m, setM] = useState<{ coin: string; market: Market | null } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const ctl = new AbortController()
     fetchMarket(coin, ctl.signal).then(
@@ -26,17 +28,53 @@ function useMarket(coin: string) {
       () => !ctl.signal.aborted && setM({ coin, market: null }),
     )
     return () => ctl.abort()
-  }, [coin])
-  return m?.coin === coin ? m.market : undefined
+  }, [coin, attempt])
+  const retry = () => {
+    setM(null)
+    setAttempt((a) => a + 1)
+  }
+  return [m?.coin === coin ? m.market : undefined, retry] as const
+}
+
+// One read per wallet for the visit: the auto-pick and the position list share it.
+const lpReads = new Map<string, Promise<LpPosition[]>>()
+function readLp(address: string): Promise<LpPosition[]> {
+  const k = address.toLowerCase()
+  let p = lpReads.get(k)
+  if (!p) {
+    p = fetchLpPositions(address)
+    p.catch(() => lpReads.delete(k))
+    lpReads.set(k, p)
+  }
+  return p
+}
+
+// With no wallet picked, open on the first wallet in the book that holds an LP position (else the first wallet).
+function useAutoPick(named: { address: string }[], skip: boolean): string | null | undefined {
+  const [pick, setPick] = useState<string | null | undefined>(named.length <= 1 ? (named[0]?.address ?? null) : undefined)
+  const list = named.map((w) => w.address).join(",")
+  useEffect(() => {
+    if (skip || named.length <= 1) return
+    let live = true
+    void Promise.all(named.map((w) => readLp(w.address).then((l) => l.length > 0, () => false))).then((has) => {
+      if (live) setPick(named[has.indexOf(true)]?.address ?? named[0].address)
+    })
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, skip])
+  return pick
 }
 
 export function LpPage() {
   const [params, setParams] = useSearchParams()
-  const wallets = useMemo(() => parseWatchlist(localStorage.getItem(watchlistKey())), [])
+  const wallets = useMemo(initialList, [])
   const param = params.get("address")
   const named = wallets.map((w, i) => ({ address: w.address, name: w.label ?? `Wallet ${i + 1}` }))
   if (param && !named.some((w) => w.address.toLowerCase() === param.toLowerCase())) named.push({ address: param, name: `Wallet ${named.length + 1}` })
-  const address = param ?? named[0]?.address ?? null
+  const auto = useAutoPick(named, !!param)
+  const address = param ?? auto ?? null
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 md:px-6" data-testid="lp-page">
@@ -69,7 +107,9 @@ export function LpPage() {
             </label>
           )}
         </div>
-        {address ? (
+        {!param && auto === undefined ? (
+          <div className="h-40 animate-pulse rounded-2xl bg-raised/40" aria-busy="true" aria-label="Finding the wallet with an LP position" />
+        ) : address ? (
           <Positions key={address} address={address} />
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -92,7 +132,7 @@ function Positions({ address }: { address: string }) {
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => {
     const ctl = new AbortController()
-    fetchLpPositions(address, ctl.signal).then(
+    readLp(address).then(
       (positions) => !ctl.signal.aborted && setLoad({ state: "ok", positions }),
       (e: unknown) => !ctl.signal.aborted && setLoad({ state: "error", message: e instanceof Error ? e.message : "Could not read Uniswap positions" }),
     )
@@ -122,8 +162,59 @@ function Positions({ address }: { address: string }) {
           </li>
         ))}
       </ul>
+      {current?.o && <LpExplainer o={current.o} />}
       {current?.o && <LpHedge key={current.p.tokenId} p={current.p} o={current.o} />}
     </div>
+  )
+}
+
+// The LP hedge in one picture and four lines, at a small drop of the volatile coin, from this position's own numbers.
+function LpExplainer({ o }: { o: Oriented }) {
+  const coin = perpFor(o.volatile)
+  // A drop that keeps the position in range (at most 2%; a tight range gains coin fast, so bigger moves need the short resized): out of range the LP is all coin and needs a new hedge.
+  const drop = o.inRange ? Math.max(1, Math.min(2, Math.floor(((o.price - o.lower) / o.price) * 100))) : 2
+  const lowered = o.price * (1 - drop / 100)
+  const at = o.amountsAt(lowered)
+  const lpLoss = o.valueUsd - (at.volatileAmount * lowered + at.stableAmount)
+  const shortPays = o.delta * (o.price - lowered)
+  const net = shortPays - lpLoss
+  const signed = (n: number) => `${n < 0 ? "−" : "+"}${formatUsd(Math.abs(n))}`
+  return (
+    <section aria-label="How the LP hedge works" className="grid gap-4 rounded-2xl border border-accent/30 bg-accent/5 p-4 md:grid-cols-[minmax(0,1fr)_14rem]" data-testid="lp-explainer">
+      <ol className="space-y-2 text-sm">
+        <li>
+          Your Uniswap LP holds <b className="font-figure">{num(o.volatileAmount, 3)} {coin}</b> ({formatUsd(o.volatileAmount * o.price)}), so you are long {coin}.
+        </li>
+        <li>
+          If {coin} drops {drop}%, the LP loses <b className="font-figure text-status-breached">{formatUsd(lpLoss)}</b>, more than just holding would: that gap is impermanent loss.
+        </li>
+        <li>
+          Midbook shorts <b className="font-figure">{num(o.delta, 3)} {coin}</b> perp on Hyperliquid. On that drop the short pays{" "}
+          <b className="font-figure text-status-healthy">{signed(shortPays)}</b>, so the LP stays delta-neutral.
+        </li>
+        <li className="font-medium" data-testid="lp-explainer-net">
+          Net on the drop: {signed(net)}, and you keep the fees ({formatUsd(o.feesUsd)} so far).
+        </li>
+      </ol>
+      <div className="lp-anim relative h-36 overflow-hidden rounded-xl bg-background/60 p-3 text-[11px]" aria-hidden="true">
+        <span className="absolute top-2 left-3 text-muted-foreground">{coin} price</span>
+        <span className="lp-anim-price absolute left-3 h-0.5 w-[calc(100%-1.5rem)] rounded bg-foreground/70" />
+        <div className="absolute inset-x-3 bottom-3 flex items-end gap-2">
+          <div className="flex flex-1 flex-col items-center gap-1">
+            <div className="lp-anim-lp w-full rounded-t bg-status-breached/60" />
+            <span>LP</span>
+          </div>
+          <div className="flex flex-1 flex-col items-center gap-1">
+            <div className="lp-anim-short w-full rounded-t bg-status-healthy/60" />
+            <span>Short</span>
+          </div>
+          <div className="flex flex-1 flex-col items-center gap-1">
+            <div className="h-10 w-full rounded-t bg-accent/60" />
+            <span>Net</span>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -203,7 +294,7 @@ function Stat({ label, value, testId }: { label: string; value: ReactNode; testI
 
 function LpHedge({ p, o }: { p: LpPosition; o: Oriented }) {
   const coin = perpFor(o.volatile)
-  const market = useMarket(coin)
+  const [market] = useMarket(coin)
   const [entry, setEntry] = useState(() => Math.round(rangeMid(o)))
   const [hedgePct, setHedgePct] = useState(100)
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -311,9 +402,26 @@ function Steps({ items, link }: { items: ReactNode[]; link?: { href: string; lab
   )
 }
 
+const RATES_KEY = "midbook.aave.v1"
+function cachedRates(): AaveRates | undefined {
+  try {
+    const c = JSON.parse(localStorage.getItem(RATES_KEY) ?? "null") as { at: number; r: AaveRates } | null
+    return c && Date.now() - c.at < 6 * 3600_000 ? c.r : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Read when the console opens, so the margin card has rates before anyone opens LP.
+export function warmAaveRates() {
+  if (cachedRates()) return
+  fetchAaveRates().then((r) => localStorage.setItem(RATES_KEY, JSON.stringify({ at: Date.now(), r })), () => {})
+}
+
 function MarginLoop() {
-  const market = useMarket("ETH")
-  const [rates, setRates] = useState<AaveRates | null | undefined>(undefined)
+  const [market, retryMarket] = useMarket("ETH")
+  // The last rates read show at once (marked by the fresh read replacing them), so the card is never empty.
+  const [rates, setRates] = useState<AaveRates | null | undefined>(cachedRates)
   const [equity, setEquity] = useState(10_000)
   const [leverage, setLeverage] = useState(2)
   const [perpLev, setPerpLev] = useState(4)
@@ -321,8 +429,11 @@ function MarginLoop() {
   useEffect(() => {
     const ctl = new AbortController()
     fetchAaveRates(ctl.signal).then(
-      (r) => !ctl.signal.aborted && setRates(r),
-      () => !ctl.signal.aborted && setRates(null),
+      (r) => {
+        localStorage.setItem(RATES_KEY, JSON.stringify({ at: Date.now(), r }))
+        if (!ctl.signal.aborted) setRates(r)
+      },
+      () => !ctl.signal.aborted && setRates((x) => x ?? null),
     )
     return () => ctl.abort()
   }, [])
@@ -349,8 +460,16 @@ function MarginLoop() {
           Could not read Aave rates just now.
         </p>
       )}
+      {market === null && (
+        <p role="alert" className="text-sm text-status-breached" data-testid="loop-market-error">
+          Could not read the Hyperliquid ETH price just now.{" "}
+          <button type="button" className="underline" onClick={retryMarket}>
+            Retry
+          </button>
+        </p>
+      )}
       {!r || !form ? (
-        rates !== null && <div className="h-40 animate-pulse rounded-2xl bg-raised/40" aria-busy="true" aria-label="Reading Aave and Hyperliquid" />
+        rates !== null && market !== null && <div className="h-40 animate-pulse rounded-2xl bg-raised/40" aria-busy="true" aria-label="Reading Aave and Hyperliquid" />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="min-w-0 space-y-4 rounded-2xl border border-raised bg-panel/40 p-4">

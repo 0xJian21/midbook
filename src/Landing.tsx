@@ -1,4 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { warmDemoWallet } from "@/lib/historyCache"
+import { loadConsole } from "@/loadConsole"
 import { ArrowRight, Ban, KeyRound, Lock, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
@@ -234,6 +236,12 @@ function Integrations() {
 const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
 
 export default function Landing() {
+  useEffect(() => {
+    warmDemoWallet()
+    // Fetch the console while the visitor reads, so "Open the app" is instant.
+    const id = window.setTimeout(() => void loadConsole(), 1500)
+    return () => window.clearTimeout(id)
+  }, [])
   const active = usePresenter()
   useEffect(() => {
     document.documentElement.classList.add("l-snap")

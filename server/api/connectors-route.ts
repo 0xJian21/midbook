@@ -155,5 +155,5 @@ export function handleConnectors(req: { method?: string }, input: ConnectorsInpu
 // The hcs.config.json topic is read per request, like the audit route's getTopicId.
 export function handleConnectorsHttp(req: IncomingMessage, res: ServerResponse, opts: { env: Env; signerConfigured: () => boolean }) {
   const { env } = opts
-  sendReply(req, res, handleConnectors(req, { env, signerConfigured: opts.signerConfigured(), configTopicId: readConfigTopicId(), offline: env.MIDBOOK_AUDIT_OFFLINE === "1" }))
+  sendReply(req, res, handleConnectors(req, { env, signerConfigured: opts.signerConfigured(), configTopicId: env.HEDERA_TOPIC_ID ? null : readConfigTopicId(), offline: env.MIDBOOK_AUDIT_OFFLINE === "1" }))
 }

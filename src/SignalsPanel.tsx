@@ -5,7 +5,7 @@ import { Sparkline } from "@/Sparkline"
 import { fetchPortfolio } from "@/lib/hyperliquid"
 import { STABLECOINS, underlyingOf } from "@/lib/hedge"
 import { SIGNAL_MIME, type Signal } from "@/lib/signals/drop"
-import { aboutCoins, loadFeed, timeAgo, type Feed } from "@/lib/signals/feed"
+import { aboutCoins, lastFeed, loadFeed, timeAgo, type Feed } from "@/lib/signals/feed"
 import { sourceFromItem } from "@/lib/signals/news"
 import { headlineOdds } from "@/lib/signals/polymarket"
 import { marketAttachment, newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
@@ -58,7 +58,10 @@ const drag = (signal: Signal | null, attachment?: ChatAttachment) => (e: DragEve
 // The right panel (v4, after Kompose): live news, Polymarket markets and trending tokens in one searchable feed.
 // Tick a card to attach it to the next message (several at once), or drag it into the chat.
 export function SignalsPanel({ onClose }: { onClose: () => void }) {
-  const [feed, setFeed] = useState<{ state: "loading" } | { state: "ok"; feed: Feed } | { state: "error" }>({ state: "loading" })
+  const [feed, setFeed] = useState<{ state: "loading" } | { state: "ok"; feed: Feed } | { state: "error" }>(() => {
+    const last = lastFeed()
+    return last ? { state: "ok", feed: last } : { state: "loading" }
+  })
   const [tab, setTab] = useState<Tab>("all")
   const [query, setQuery] = useState("")
   const [shown, setShown] = useState(PAGE)
@@ -71,7 +74,8 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
   const sentinel = useRef<HTMLLIElement>(null)
 
   const load = (force = false) => {
-    setFeed({ state: "loading" })
+    // A feed already on screen stays while the fresh one loads.
+    setFeed((x) => (x.state === "ok" && !force ? x : { state: "loading" }))
     loadFeed(force).then(
       (f) => setFeed(f.news.length + f.markets.length + f.tokens.length ? { state: "ok", feed: f } : { state: "error" }),
       () => setFeed({ state: "error" }),

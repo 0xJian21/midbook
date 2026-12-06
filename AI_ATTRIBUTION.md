@@ -819,3 +819,14 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/landing/HedgeBuilder.tsx` | Claude Code (Opus) for Jian | v5 landing hedge builder: coin and side, several prediction legs, three lines in dollars, one CTA |
 | `src/landing/ProductStrip.tsx`, `src/assets/shots/*.jpg` | Claude Code (Opus) for Jian | v5 product strip: real app screens (Playwright captures of the app with live data, resized) |
 | `docs/screenshots/v5/*.png` | Claude Code (Opus) for Jian | v5 demo polish screenshots at 1440 and 390 (Playwright, local build, live data) |
+| `src/lib/historyCache.ts` | Claude Code (Opus) for Jian | v6 Net PnL cache: one shared request per wallet and range, kept an hour, warmed from the landing for the demo wallet |
+| `src/lib/hedgeImpact.ts`, `src/lib/hedgeImpact.test.ts` | Claude Code (Opus) for Jian | v6 intent in dollars: hold, loss on a 10% drop, what the short pays, net |
+| `src/AppSkeleton.tsx`, `src/loadConsole.ts` | Claude Code (Opus) for Jian | v6: the console shell while /app loads, and the console bundle shared so the landing can prefetch it |
+| `docs/screenshots/v6/*.png` | Claude Code (Opus) for Jian | v6 demo screenshots at 1440 and 390 (Playwright; the chat hedge from a local prod build with live testnet keys) |
+| `docs/DEMO_SCRIPT.md` | Claude Code (Opus) for Jian | v6 demo script: three beats, what to say and what to click, read by Jian in his own voice |
+| `docs/PRIZES.md`, `docs/WALLET_DATA_COMPARE.md`, `docs/prompts/v6-demo.md` | Claude Code (Opus) for Jian | v6 write-ups: prize mapping (requirement text to paste, ethglobal.com refused automated reads), wallet data API comparison (from public docs, not re-checked live), the v6 task prompt |
+| `e2e/demo-wallet.spec.ts` | Claude Code (Opus) for Jian | v7: fresh signed-out Portfolio and LP open on the demo book; the signals panel widens by the drag distance |
+| `FEEDBACK.md`, `docs/ENS_RECORDS.md` | Claude Code (Opus) for Jian | v7: Uniswap developer feedback; the ENS text records to publish on midbook.eth (values, ENS app steps, a cast loop) |
+| `docs/SUBMISSION.md`, `docs/prompts/v7-demo.md`, `docs/screenshots/v7/*.png` | Claude Code (Opus) for Jian | v7: paste-ready submission text, the v7 task prompt, v7 screenshots (Playwright on the live URL, fresh contexts) |
+| `src/Intro.tsx` | Claude Code (Opus) for Jian | v7: /intro, five silent auto-advancing slides from the landing beats for screen recording |
+| `server/vercel.ts`, `scripts/vercel-build.mjs` | Claude Code (Opus) for Jian | Vercel: the prod handler as one /api function; Build Output API v3 for vercel deploy --prebuilt |
