@@ -58,6 +58,35 @@ const inFlight = new Set<string>()
 // forged approval; a script running in this page could still read it and click through.
 const approvalTokens = new Map<string, string>()
 
+// The session keys Settings lists: one per held approval token, with the intent it is scoped to. The token itself
+// never leaves this module.
+export type SessionKey = { id: string; draft: DraftEvent["draft"]; scope: "demo" | "live"; issuedAt: number; expiresAt: number }
+const SESSION_TTL_MS = 10 * 60_000
+let sessionKeys: readonly SessionKey[] = []
+const keyListeners = new Set<() => void>()
+function holdToken(id: string, token: string | undefined, key?: Omit<SessionKey, "issuedAt" | "expiresAt">) {
+  const kept = sessionKeys.filter((k) => k.id !== id)
+  if (token === undefined) approvalTokens.delete(id)
+  else approvalTokens.set(id, token)
+  const old = sessionKeys.find((k) => k.id === id)
+  const base = key ?? old
+  const now = Date.now()
+  sessionKeys = token !== undefined && base ? [{ ...base, issuedAt: now, expiresAt: now + SESSION_TTL_MS }, ...kept] : kept
+  keyListeners.forEach((l) => l())
+}
+export const getSessionKeys = () => sessionKeys
+export const subscribeSessionKeys = (l: () => void) => {
+  keyListeners.add(l)
+  return () => void keyListeners.delete(l)
+}
+// Revoke: the intent is rejected on the server, which ends its token for good, and the token is dropped here.
+export async function revokeSessionKey(id: string): Promise<void> {
+  const k = sessionKeys.find((x) => x.id === id)
+  if (!k) return
+  holdToken(id, undefined)
+  await postDraftEvent({ type: "rejected", draft: { ...k.draft, status: "rejected", decidedAt: Date.now() } }, k.scope)
+}
+
 // True when a drafted intent cannot be approved any more: its token never arrived or was lost.
 export const approvalLost = (draftId: string) => !approvalTokens.has(draftId) && !inFlight.has(`${draftId}:drafted`)
 
@@ -99,16 +128,16 @@ export async function postDraftEvent(e: DraftEvent, scope: "demo" | "live"): Pro
       const renewal = await send(toDraftAuditEvent({ type: "drafted", draft: e.draft }, scope), token)
       const fresh = renewal.ok ? ((await renewal.json()) as { approvalToken?: unknown }).approvalToken : undefined
       if (typeof fresh === "string") {
-        approvalTokens.set(base, fresh)
+        holdToken(base, fresh)
         res = await send(event, fresh)
       }
     }
     const reply: unknown = res.ok ? await res.json() : null
     const item = toItem(reply)
     if (!item) return setState({ ...state, failed: true })
-    if (event.kind === "approved" || event.kind === "rejected") approvalTokens.delete(base)
+    if (event.kind === "approved" || event.kind === "rejected") holdToken(base, undefined)
     const issued = (reply as { approvalToken?: unknown }).approvalToken
-    if (event.kind === "drafted" && typeof issued === "string") approvalTokens.set(base, issued)
+    if (event.kind === "drafted" && typeof issued === "string") holdToken(base, issued, { id: base, draft: e.draft, scope })
     savePostedId(id)
     const items = state.items.some((i) => i.sequenceNumber === item.sequenceNumber) ? state.items : [item, ...state.items]
     setState({ items, failed: false })
