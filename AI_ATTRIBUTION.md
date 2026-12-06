@@ -824,3 +824,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/AppSkeleton.tsx`, `src/loadConsole.ts` | Claude Code (Opus) for Jian | v6: the console shell while /app loads, and the console bundle shared so the landing can prefetch it |
 | `docs/screenshots/v6/*.png` | Claude Code (Opus) for Jian | v6 demo screenshots at 1440 and 390 (Playwright; the chat hedge from a local prod build with live testnet keys) |
 | `docs/DEMO_SCRIPT.md` | Claude Code (Opus) for Jian | v6 demo script: three beats, what to say and what to click, read by Jian in his own voice |
+| `docs/PRIZES.md`, `docs/WALLET_DATA_COMPARE.md`, `docs/prompts/v6-demo.md` | Claude Code (Opus) for Jian | v6 write-ups: prize mapping (requirement text to paste, ethglobal.com refused automated reads), wallet data API comparison (from public docs, not re-checked live), the v6 task prompt |
