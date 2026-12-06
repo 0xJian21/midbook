@@ -818,3 +818,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/TokenIcon.tsx`, `src/assets/tokens/*.svg` | Claude Code (Opus) for Jian | Coin marks: BTC, ETH, SOL from @web3icons/core 4.0.62 (MIT), HYPE uses the Hyperliquid mark |
 | `src/landing/HedgeBuilder.tsx` | Claude Code (Opus) for Jian | v5 landing hedge builder: coin and side, several prediction legs, three lines in dollars, one CTA |
 | `src/landing/ProductStrip.tsx`, `src/assets/shots/*.jpg` | Claude Code (Opus) for Jian | v5 product strip: real app screens (Playwright captures of the app with live data, resized) |
+| `docs/screenshots/v5/*.png` | Claude Code (Opus) for Jian | v5 demo polish screenshots at 1440 and 390 (Playwright, local build, live data) |
