@@ -36,8 +36,8 @@ afterEach(() => vi.unstubAllGlobals())
 const user = (text: string, at = 1) => ({ id: `u${at}`, at, role: "user" as const, text })
 
 describe("titleFor", () => {
-  it("names an address chat by its short address", () => {
-    expect(titleFor(`please check ${A}`)).toBe("Check 0x2222…2222")
+  it("names an address chat without showing the address", () => {
+    expect(titleFor(`please check ${A}`)).toBe("Wallet check")
   })
   it("names the demo chat", () => {
     expect(titleFor("Show me the demo portfolio")).toBe("Demo portfolio")
@@ -60,9 +60,9 @@ describe("sessions", () => {
   it("takes the title from the first user message only", () => {
     let s = createSession(1, "s")
     s = addMessage(s, user(A, 2), 2)
-    expect(s.title).toBe("Check 0x2222…2222")
+    expect(s.title).toBe("Wallet check")
     s = addMessage(s, user("explain", 3), 3)
-    expect(s.title).toBe("Check 0x2222…2222")
+    expect(s.title).toBe("Wallet check")
     expect(s.updatedAt).toBe(3)
     expect(s.messages).toHaveLength(2)
   })

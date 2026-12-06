@@ -9,6 +9,17 @@ export default defineConfig({
   testIgnore: "live/**",
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    // Chat needs an account (v4): every test starts signed in with a watch-only test wallet, like a finished sign-in.
+    // Tests about signing in clear it with test.use({ storageState: { cookies: [], origins: [] } }).
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://127.0.0.1:${port}`,
+          localStorage: [{ name: "midbook.wallet.v1", value: JSON.stringify({ address: "0x00000000000000000000000000000000000000a1", signedAt: 1 }) }],
+        },
+      ],
+    },
   },
   webServer: {
     command: `pnpm dev --host 127.0.0.1 --port ${port} --strictPort`,

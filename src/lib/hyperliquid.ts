@@ -59,11 +59,11 @@ type SpotClearinghouseState = {
 // [meta, ctxs]: ctxs[i] belongs to meta.universe[i]. funding is the current per-hour rate.
 type MetaAndAssetCtxs = [
   { universe: { name: string; szDecimals?: number }[] },
-  { markPx: string; funding: string }[],
+  { markPx: string; funding: string; prevDayPx?: string }[],
 ]
 
-async function info<T>(body: object, signal: AbortSignal): Promise<T> {
-  const res = await fetch(INFO_URL, {
+async function info<T>(body: object, signal: AbortSignal, doFetch: typeof fetch = fetch): Promise<T> {
+  const res = await doFetch(INFO_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -80,11 +80,12 @@ async function info<T>(body: object, signal: AbortSignal): Promise<T> {
 export async function fetchPortfolio(
   user: string,
   signal: AbortSignal,
+  doFetch: typeof fetch = fetch,
 ): Promise<Portfolio> {
   const [perp, spot, [meta, ctxs]] = await Promise.all([
-    info<ClearinghouseState>({ type: "clearinghouseState", user }, signal),
-    info<SpotClearinghouseState>({ type: "spotClearinghouseState", user }, signal),
-    info<MetaAndAssetCtxs>({ type: "metaAndAssetCtxs" }, signal),
+    info<ClearinghouseState>({ type: "clearinghouseState", user }, signal, doFetch),
+    info<SpotClearinghouseState>({ type: "spotClearinghouseState", user }, signal, doFetch),
+    info<MetaAndAssetCtxs>({ type: "metaAndAssetCtxs" }, signal, doFetch),
   ])
   return {
     accountValue: perp.marginSummary.accountValue,
@@ -95,7 +96,12 @@ export async function fetchPortfolio(
     markets: Object.fromEntries(
       meta.universe.map((u, i) => [
         u.name,
-        { markPx: Number(ctxs[i].markPx), funding: Number(ctxs[i].funding), szDecimals: u.szDecimals },
+        {
+          markPx: Number(ctxs[i].markPx),
+          funding: Number(ctxs[i].funding),
+          szDecimals: u.szDecimals,
+          ...(Number(ctxs[i].prevDayPx) > 0 ? { prevDayPx: Number(ctxs[i].prevDayPx) } : {}),
+        },
       ]),
     ),
     fetchedAt: Date.now(),
@@ -103,6 +109,16 @@ export async function fetchPortfolio(
 }
 
 // One coin's current mid from the public allMids endpoint (the Plugins page "Test" for Hyperliquid).
+// One perp market's mark, hourly funding and size precision, from metaAndAssetCtxs. null when HL has no such market.
+export async function fetchMarket(coin: string, signal: AbortSignal, doFetch: typeof fetch = fetch): Promise<Market | null> {
+  const [meta, ctxs] = await info<MetaAndAssetCtxs>({ type: "metaAndAssetCtxs" }, signal, doFetch)
+  const i = meta.universe.findIndex((u) => u.name === coin)
+  const c = ctxs[i]
+  if (i < 0 || !c) return null
+  const markPx = Number(c.markPx)
+  return Number.isFinite(markPx) && markPx > 0 ? { markPx, funding: Number(c.funding), szDecimals: meta.universe[i].szDecimals } : null
+}
+
 export async function fetchMid(coin: string, signal: AbortSignal): Promise<number> {
   const mids = await info<Record<string, string>>({ type: "allMids" }, signal)
   const mid = Number(mids?.[coin])

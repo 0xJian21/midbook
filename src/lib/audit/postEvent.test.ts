@@ -187,6 +187,22 @@ describe("approval token", () => {
     await mod.postDraftEvent({ type: "rejected", draft: { ...draft, status: "rejected", decidedAt: NOW } }, "demo")
     expect(mod.approvalLost(draft.id)).toBe(true)
   })
+
+  it("lists each held token as a session key, never the token, and revoke rejects the intent", async () => {
+    fetchMock.mockResolvedValueOnce(withToken())
+    await mod.postDraftEvent(drafted, "demo")
+    const [key] = mod.getSessionKeys()
+    expect(key).toMatchObject({ id: draft.id, scope: "demo", draft: { market: draft.market, size: draft.size } })
+    expect(key.expiresAt - key.issuedAt).toBe(10 * 60_000)
+    expect(JSON.stringify(mod.getSessionKeys())).not.toContain(TOKEN)
+    fetchMock.mockResolvedValueOnce(okReply(6))
+    await mod.revokeSessionKey(draft.id)
+    expect(mod.getSessionKeys()).toEqual([])
+    expect(mod.approvalLost(draft.id)).toBe(true)
+    const [, init] = fetchMock.mock.calls[1]
+    expect(JSON.parse(init.body)).toMatchObject({ kind: "rejected" })
+    expect(init.headers).toEqual({ "content-type": "application/json" })
+  })
 })
 
 describe("loadPostedIds", () => {

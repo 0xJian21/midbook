@@ -26,6 +26,7 @@ test("demo view is labelled, shows demo groups and never calls the info API", as
   await page.goto("/app/portfolio?demo=1")
 
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
+  await page.getByTestId("tab-positions").click()
   await expect(page.getByTestId("group-HYPE")).toBeVisible()
   await expect(page.getByTestId("drift-badge-ETH")).toHaveText("Drifted")
   await expect(page.getByTestId("liq-badge-SOL")).toHaveText("Near liquidation")
@@ -36,12 +37,11 @@ test("demo view is labelled, shows demo groups and never calls the info API", as
   expect(JSON.parse(bodies[0]).input).toMatchObject({ underlying: "ETH", spotNotionalUsd: 30000 })
 })
 
-test("the idle state links to the demo view", async ({ page }) => {
+test("the idle state shows no badge and no sample data", async ({ page }) => {
   await page.goto("/app/portfolio")
+  await expect(page.getByText("No wallets yet.")).toBeVisible()
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
-  await page.getByRole("link", { name: "Try demo data" }).click()
-  await expect(page).toHaveURL(/demo=1/)
-  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
+  await expect(page.getByRole("link", { name: /demo/i })).toHaveCount(0)
 })
 
 test("live data is labelled Live in the badge and the panel", async ({ page }) => {
@@ -49,17 +49,18 @@ test("live data is labelled Live in the badge and the panel", async ({ page }) =
   await mockExplain(page)
   await page.goto(`/app/portfolio?address=${ADDRESS}`)
   await expect(page.getByTestId("data-source-badge")).toHaveText("Live")
+  await page.getByTestId("tab-positions").click()
   await page.getByTestId("explain-ETH").click()
   await expect(page.getByTestId("explain-data-source")).toHaveText("Live")
 })
 
 test("invalid address and error states show no badge", async ({ page }) => {
-  await page.goto("/app/portfolio?address=0x123")
+  await page.goto("/app/portfolio?tab=positions&address=0x123")
   await expect(page.getByRole("alert")).toContainText("Invalid address")
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
 
   await mockInfo(page, "fail")
-  await page.goto(`/app/portfolio?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
   await expect(page.getByRole("alert")).toContainText("HTTP 500")
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
 })

@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { AgentChip } from "@/AgentChip"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
-import { Blocks, Check, ChartCandlestick, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
+import { Blocks, Check, Droplets, Layers, Menu, Newspaper, PanelLeftClose, PanelLeftOpen, PieChart, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
 import { SignalsPanel } from "@/SignalsPanel"
 import { useSignalDrop } from "@/useSignals"
 import { WalletButton } from "@/WalletButton"
+import { SECTIONS } from "@/SettingsModal"
+import { DropdownMenu } from "radix-ui"
 import Logo from "@/Logo"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
 const NAV = [
   { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
-  { to: "/app/prediction", label: "Hedge in prediction market", icon: ChartCandlestick },
-  { to: "/app/strategies", label: "Strategies", icon: Layers },
-  { to: "/app/plugins", label: "Plugins", icon: Blocks },
+  { to: "/app/lp", label: "LP and margin", icon: Droplets },
+  { to: "/app/settings?s=strategies", label: "Strategies", icon: Layers },
+  { to: "/app/settings?s=plugins", label: "Plugins", icon: Blocks },
 ]
 
 const COLLAPSED_KEY = "midbook.sidebar.collapsed"
@@ -94,7 +97,7 @@ export function ConsoleLayout() {
             data-testid="signals-toggle"
           >
             <Newspaper className="size-4 text-accent" aria-hidden="true" />
-            News · Polymarket
+            Signals
           </button>
         )}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-raised/70 bg-background/85 px-3 backdrop-blur md:hidden">
@@ -172,6 +175,7 @@ function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: ()
           </button>
         )}
       </div>
+      <AgentChip collapsed={collapsed} />
       <Link
         to="/app"
         aria-label={collapsed ? "New chat" : undefined}
@@ -194,15 +198,7 @@ function SidebarContent({ onClose, collapsed = false, onToggle }: { onClose?: ()
         ))}
       </nav>
       <div className="flex flex-col gap-2 border-t border-raised/70 pt-3">
-        <NavLink
-          to="/app/settings"
-          className={item}
-          aria-label={collapsed ? "Settings and account" : undefined}
-          title={collapsed ? "Settings and account" : undefined}
-        >
-          <Settings className="size-4 shrink-0" aria-hidden="true" />
-          {!collapsed && "Settings and account"}
-        </NavLink>
+        <AccountMenu collapsed={collapsed} itemClass={item} />
         <WalletButton collapsed={collapsed} />
       </div>
     </div>
@@ -349,5 +345,43 @@ function IconButton({
     >
       {children}
     </button>
+  )
+}
+
+// The sidebar's bottom account menu: each item opens that section of the Settings modal.
+function AccountMenu({ collapsed, itemClass }: { collapsed: boolean; itemClass: string }) {
+  const navigate = useNavigate()
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        className={`${itemClass} w-full text-left`}
+        aria-label={collapsed ? "Settings and account" : undefined}
+        title={collapsed ? "Settings and account" : undefined}
+        data-testid="account-menu"
+      >
+        <Settings className="size-4 shrink-0" aria-hidden="true" />
+        {!collapsed && "Settings and account"}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          side="top"
+          align="start"
+          sideOffset={6}
+          className="dark z-50 min-w-52 rounded-xl border border-border bg-card p-1 font-brand text-foreground shadow-2xl shadow-black/50"
+        >
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <DropdownMenu.Item
+              key={id}
+              onSelect={() => navigate(`/app/settings?s=${id}`)}
+              data-testid={`account-menu-${id}`}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground outline-none data-[highlighted]:bg-raised data-[highlighted]:text-foreground"
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }

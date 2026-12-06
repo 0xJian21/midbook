@@ -34,26 +34,27 @@ test.beforeEach(async ({ page }) => {
   await mockApis(page)
 })
 
-test("overview: total value, platform and venue filters, positions grouped by platform", async ({ page }) => {
+test("overview: breakdown by category and platform, top holdings, insights; positions grouped by category", async ({ page }) => {
   await page.goto("/app/portfolio?demo=1")
-  const o = page.getByTestId("portfolio-overview")
-  await expect(page.getByTestId("overview-total")).toHaveText("$171,300.00")
-  await expect(o.getByTestId("platform-perps")).toContainText("Perps DEX")
-  await expect(o.getByTestId("platform-spot")).toContainText("Spot DEX")
-  // Types with no connector yet are listed honestly and cannot be picked.
-  await expect(page.getByTestId("filter-lending")).toBeDisabled()
-  await expect(page.getByTestId("filter-prediction")).toHaveAttribute("title", "No connector yet")
-  await page.getByTestId("filter-spot").click()
-  await expect(page.getByTestId("overview-total")).toHaveText("$90,300.00")
-  await expect(o.getByTestId("platform-perps")).toHaveCount(0)
-  await page.getByTestId("filter-all").click()
-  await page.getByTestId("filter-venue-Hyperliquid").click()
-  await expect(page.getByTestId("overview-total")).toHaveText("$171,300.00")
+  await expect(page.getByTestId("breakdown-holdings")).toContainText("$90,300.00")
+  await expect(page.getByTestId("breakdown-perps")).toContainText("$81,000.00")
+  await page.getByTestId("breakdown-platform").click()
+  await expect(page.getByTestId("breakdown-Hyperliquid")).toContainText("$171,300.00")
+  await expect(page.getByTestId("top-holding").first()).toBeVisible()
+  await expect(page.getByTestId("insight-concentration")).toContainText("HYPE is 58%")
+  // No connector status, no "soon" chips.
+  await expect(page.locator("main")).not.toContainText(/No connector yet|soon/)
+
+  await page.getByTestId("tab-positions").click()
+  await expect(page).toHaveURL(/tab=positions/)
+  await expect(page.getByTestId("table-holdings").getByTestId("holding-row").first()).toBeVisible()
+  await expect(page.getByTestId("positions")).toBeVisible()
+  await expect(page.getByTestId("table-predictions")).toContainText("No Polymarket positions in these wallets.")
 })
 
 test("link map: link a hedge pair from the form and by dragging a bubble; links persist", async ({ page }) => {
   await page.goto("/app/portfolio?demo=1")
-  await page.getByTestId("view-map").click()
+  await page.getByTestId("tab-map").click()
   await expect(page.getByTestId("map-node-demo:spot:USOL")).toBeVisible()
   await page.getByTestId("link-spot").selectOption("demo:spot:USOL")
   await page.getByTestId("link-target").selectOption("demo:perp:SOL")
@@ -73,24 +74,34 @@ test("link map: link a hedge pair from the form and by dragging a bubble; links 
   await expect(page.getByTestId("map-link")).toHaveCount(2)
 
   await page.reload()
-  await page.getByTestId("view-map").click()
+  await page.getByTestId("tab-map").click()
   await expect(page.getByTestId("map-link")).toHaveCount(2)
   await page.getByRole("button", { name: "Unlink HYPE" }).click()
   await expect(page.getByTestId("map-link")).toHaveCount(1)
 })
 
-test("a Polymarket market dragged from the right panel lands on the map and links as a preview hedge", async ({ page }) => {
+test("Auto-link pairs offsetting spot and short perps", async ({ page }) => {
+  await page.goto("/app/portfolio?demo=1&tab=map")
+  await page.getByTestId("auto-link").click()
+  await expect(page.getByTestId("map-status")).toContainText(/Linked \d+ hedge pairs?\./)
+  await expect(page.getByTestId("map-link").first()).toBeVisible()
+  // The demo book is fully paired, so nothing is outlined as unhedged.
+  await expect(page.getByTestId("map-status")).toHaveText("Linked 3 hedge pairs. Everything is paired.")
+  await expect(page.locator("[data-open=true]")).toHaveCount(0)
+})
+
+test("a Polymarket market dragged from the right panel lands on the map and links as a hedge", async ({ page }) => {
   await page.goto("/app/portfolio?demo=1")
-  await page.getByTestId("view-map").click()
+  await page.getByTestId("tab-map").click()
   await page.getByTestId("signals-toggle").click()
-  await page.getByTestId("signals-tab-polymarket").click()
+  await page.getByTestId("signals-tab-predictions").click()
   await page.getByTestId("signal-market").dragTo(page.getByTestId("map-canvas"))
   await expect(page.getByTestId("map-market")).toContainText(MARKET.question)
   await page.getByTestId("link-spot").selectOption("demo:spot:USOL")
   await page.getByTestId("link-target").selectOption(`m:${MARKET.question}`)
   await page.getByTestId("link-submit").click()
-  await expect(page.getByTestId("map-link")).toContainText(`“${MARKET.question}” (preview)`)
-  await expect(page.getByTestId("map-link")).toContainText("Polymarket never trades here")
+  await expect(page.getByTestId("map-link")).toContainText(`“${MARKET.question}”`)
+  await expect(page.getByTestId("map-link")).toContainText("you place it on Polymarket")
 })
 
 test("Analyse portfolio: findings and suggested intents; Reject, Accept and Adjust hand the fix to a chat", async ({ page }) => {
@@ -121,20 +132,24 @@ test("cluster: name it, add an ENS name, tick which addresses count", async ({ p
   await page.getByLabel("Wallet address").fill("vitalik.eth")
   await page.getByRole("button", { name: "Add" }).click()
   await expect(page.getByTestId("address-row")).toHaveText("vitalik.eth")
-  await expect(page.getByText("1 of 1 counted")).toBeVisible()
-  await page.getByLabel(`Include ${VITALIK}`).click()
-  await expect(page.getByText("0 of 1 counted")).toBeVisible()
+  await expect(page.getByText("1 wallet · 1 counted")).toBeVisible()
+  await page.getByLabel("Include vitalik.eth").click()
+  await expect(page.getByText("1 wallet · 0 counted")).toBeVisible()
   await page.reload()
   await expect(page.getByTestId("cluster-name")).toHaveValue("Basis book")
   await expect(page.getByTestId("address-row")).toHaveText("vitalik.eth")
 })
 
-test("390px: the overview, map and analysis fit without sideways scroll", async ({ page }) => {
+test("390px: the overview, positions, map and analysis fit without sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/app/portfolio?demo=1")
-  await expect(page.getByTestId("overview-total")).toBeVisible()
-  await page.getByTestId("view-map").click()
-  await expect(page.getByTestId("link-map")).toBeVisible()
+  await expect(page.getByTestId("breakdown")).toBeVisible()
   await page.getByTestId("analyse-run").click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByTestId("tab-positions").click()
+  await expect(page.getByTestId("table-holdings")).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByTestId("tab-map").click()
+  await expect(page.getByTestId("link-map")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })

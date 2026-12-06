@@ -1,19 +1,39 @@
-import { useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { LoaderCircle, LogOut, Wallet } from "lucide-react"
-import { shortAddress } from "@/lib/format"
-import { getWallet, signIn, signOut, subscribeWallet } from "@/lib/wallet"
+import { fetchEnsIdentity } from "@/lib/ens"
+import { getWallet, logIn, signOut, subscribeWallet } from "@/lib/wallet"
+import type { WalletSession } from "@/lib/walletSession"
+
+// What the account is called on screen: its email (Privy), its ENS name, or "Wallet 1". Never the raw address.
+export function useAccountName(wallet: WalletSession | null): string {
+  const [ens, setEns] = useState<{ address: string; name: string | null } | null>(null)
+  useEffect(() => {
+    if (!wallet || wallet.label) return
+    let live = true
+    fetchEnsIdentity(wallet.address).then(
+      (id) => live && setEns({ address: wallet.address, name: id?.name ?? null }),
+      () => live && setEns({ address: wallet.address, name: null }),
+    )
+    return () => {
+      live = false
+    }
+  }, [wallet])
+  if (!wallet) return ""
+  return wallet.label ?? (ens?.address === wallet.address && ens.name ? ens.name : "Wallet 1")
+}
 
 type State = { busy: boolean; error: string | null }
 
 // The sidebar's account row: sign in with a browser wallet (a signed nonce, checked here) or stay in demo mode.
 export function WalletButton({ collapsed = false }: { collapsed?: boolean }) {
   const wallet = useSyncExternalStore(subscribeWallet, getWallet)
+  const name = useAccountName(wallet)
   const [state, setState] = useState<State>({ busy: false, error: null })
 
   async function connect() {
     setState({ busy: true, error: null })
     try {
-      await signIn()
+      await logIn()
       setState({ busy: false, error: null })
     } catch (e) {
       // A refused request in the wallet is the user's choice, said plainly.
@@ -29,10 +49,10 @@ export function WalletButton({ collapsed = false }: { collapsed?: boolean }) {
   if (wallet) {
     return (
       <div className="flex items-center gap-1" data-testid="wallet-session">
-        <span className={`${row} min-w-0 flex-1 text-foreground`} title={`Signed in as ${wallet.address}`}>
+        <span className={`${row} min-w-0 flex-1 text-foreground`} title={`Signed in as ${name}`}>
           <span className="size-2 shrink-0 rounded-full bg-status-healthy" aria-hidden="true" />
-          {!collapsed && <span className="truncate font-figure" data-testid="wallet-address">{shortAddress(wallet.address)}</span>}
-          {collapsed && <span className="sr-only">Signed in as {wallet.address}</span>}
+          {!collapsed && <span className="truncate" data-testid="wallet-address">{name}</span>}
+          {collapsed && <span className="sr-only">Signed in as {name}</span>}
         </span>
         {!collapsed && (
           <button
@@ -55,17 +75,17 @@ export function WalletButton({ collapsed = false }: { collapsed?: boolean }) {
         type="button"
         onClick={() => void connect()}
         disabled={state.busy}
-        aria-label={collapsed ? "Connect wallet" : undefined}
-        title={collapsed ? "Connect wallet" : undefined}
+        aria-label={collapsed ? "Sign in" : undefined}
+        title={collapsed ? "Sign in" : undefined}
         className={`${row} border border-raised bg-raised/30 text-foreground hover:bg-raised disabled:opacity-60`}
         data-testid="wallet-connect"
       >
         {state.busy ? <LoaderCircle className="size-4 animate-spin text-accent" aria-hidden="true" /> : <Wallet className="size-4 text-accent" aria-hidden="true" />}
-        {!collapsed && (state.busy ? "Check your wallet…" : "Connect wallet")}
+        {!collapsed && (state.busy ? "Check your wallet…" : "Sign in")}
       </button>
       {!collapsed && (
         <p role="status" className="px-1 text-xs text-subtle" data-testid="wallet-status">
-          {state.error ?? "Demo mode: chats stay in this browser."}
+          {state.error ?? "Email or wallet. No gas, no keys."}
         </p>
       )}
     </div>

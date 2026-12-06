@@ -48,6 +48,8 @@ export type TrendingMarket = {
   // ISO 8601, or null when Gamma gives none.
   endDate: string | null
   underlying: SignalUnderlying
+  // The market's https picture on Polymarket, if any.
+  image?: string | null
 }
 
 export type TrendingReply =
@@ -74,6 +76,8 @@ export type NewsItem = {
   sourceName: string
   // Plain text, tags stripped, at most 300 characters.
   summary: string
+  // The feed's https picture for the story, or null.
+  image: string | null
 }
 
 export type NewsArticle = {
@@ -106,3 +110,17 @@ export type AttachedSource = {
   excerpt?: string
   publishedAt?: string | null
 }
+
+// --- Trending tokens (CoinGecko, keyless, read-only) ---
+
+export type TrendingToken = {
+  id: string
+  symbol: string
+  name: string
+  image: string | null
+  priceUsd: number | null
+  change24h: number | null
+  // Up to 42 recent prices (the last 7 days, sampled), oldest first, for a sparkline.
+  sparkline: number[]
+}
+export type TokensReply = { ok: true; tokens: TrendingToken[]; fetchedAt: number } | { ok: false; error: "upstream_failed" | "bad_response" | "method_not_allowed" | "forbidden" | "rate_limited" }

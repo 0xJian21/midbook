@@ -53,81 +53,93 @@ test("the sidebar collapses to icons, keeps its links, and remembers it after a 
   await expect(page.getByTestId("sidebar")).toHaveAttribute("data-collapsed", "false")
 })
 
-test("wallet: no wallet says so; a signature that does not match is refused; demo mode stays", async ({ page }) => {
-  await mockApis(page)
-  await page.goto("/app")
-  await expect(page.getByTestId("wallet-status")).toHaveText("Demo mode: chats stay in this browser.")
-  await page.getByTestId("wallet-connect").click()
-  await expect(page.getByTestId("wallet-status")).toContainText("No browser wallet found")
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
 
-  // A fake injected wallet that returns a well-formed signature not made by the account it names.
-  await page.addInitScript((address) => {
-    const sig = "0x" + "11".repeat(32) + "22".repeat(32) + "1b"
-    ;(window as unknown as { ethereum: unknown }).ethereum = {
-      request: async ({ method }: { method: string }) => {
-        if (method === "eth_requestAccounts") return [address]
-        if (method === "personal_sign") return sig
-        throw new Error(`unsupported ${method}`)
+  test("chat needs a sign-in; no wallet says so; a signature that does not match is refused", async ({ page }) => {
+    await mockApis(page)
+    await page.goto("/app")
+    await expect(page.getByTestId("wallet-status")).toHaveText("Email or wallet. No gas, no keys.")
+    await expect(page.getByTestId("sign-in-gate")).toBeVisible()
+    await expect(page.getByLabel("Message Midbook")).toHaveCount(0)
+    await page.getByTestId("wallet-connect").click()
+    await expect(page.getByTestId("wallet-status")).toContainText("No browser wallet found")
+
+    // A fake injected wallet that returns a well-formed signature not made by the account it names.
+    await page.addInitScript((address) => {
+      const sig = "0x" + "11".repeat(32) + "22".repeat(32) + "1b"
+      ;(window as unknown as { ethereum: unknown }).ethereum = {
+        request: async ({ method }: { method: string }) => {
+          if (method === "eth_requestAccounts") return [address]
+          if (method === "personal_sign") return sig
+          throw new Error(`unsupported ${method}`)
+        },
+      }
+    }, WALLET)
+    await page.reload()
+    await page.getByTestId("wallet-connect").click()
+    await expect(page.getByTestId("wallet-status")).not.toHaveText("Email or wallet. No gas, no keys.")
+    await expect(page.getByTestId("wallet-session")).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem("midbook.wallet.v1"))).toBeNull()
+  })
+
+  test("a signed-in wallet has its own chats, named without its address; signing out asks to sign in again", async ({ page }) => {
+    await mockApis(page)
+    const chat = (id: string, title: string) => ({ id, title, createdAt: 1, updatedAt: 1, messages: [] })
+    await page.addInitScript(
+      ({ wallet, demo, mine }) => {
+        if (sessionStorage.getItem("seeded")) return
+        sessionStorage.setItem("seeded", "1")
+        localStorage.setItem("midbook.chats.v1", JSON.stringify([demo]))
+        localStorage.setItem(`midbook.chats.v1:${wallet.toLowerCase()}`, JSON.stringify([mine]))
+        localStorage.setItem("midbook.wallet.v1", JSON.stringify({ address: wallet, signedAt: 1 }))
       },
-    }
-  }, WALLET)
-  await page.reload()
-  await page.getByTestId("wallet-connect").click()
-  await expect(page.getByTestId("wallet-status")).not.toHaveText("Demo mode: chats stay in this browser.")
-  await expect(page.getByTestId("wallet-session")).toHaveCount(0)
-  expect(await page.evaluate(() => localStorage.getItem("midbook.wallet.v1"))).toBeNull()
+      { wallet: WALLET, demo: chat("demo1", "Old chat"), mine: chat("mine1", "My wallet chat") },
+    )
+    await page.goto("/app")
+    await expect(page.getByTestId("wallet-address")).toHaveText("Wallet 1")
+    await expect(page.locator("body")).not.toContainText("0xabab")
+    const history = page.getByTestId("chat-history")
+    await expect(history).toContainText("My wallet chat")
+    await expect(history).not.toContainText("Old chat")
+    await page.getByRole("button", { name: "Sign out" }).click()
+    await expect(page.getByTestId("wallet-connect")).toBeVisible()
+    await expect(page.getByTestId("sign-in-gate")).toBeVisible()
+    await expect(history).not.toContainText("My wallet chat")
+  })
 })
 
-test("a signed-in wallet has its own chats; signing out returns to the demo-mode chats", async ({ page }) => {
-  await mockApis(page)
-  const chat = (id: string, title: string) => ({ id, title, createdAt: 1, updatedAt: 1, messages: [] })
-  await page.addInitScript(
-    ({ wallet, demo, mine }) => {
-      if (sessionStorage.getItem("seeded")) return
-      sessionStorage.setItem("seeded", "1")
-      localStorage.setItem("midbook.chats.v1", JSON.stringify([demo]))
-      localStorage.setItem(`midbook.chats.v1:${wallet.toLowerCase()}`, JSON.stringify([mine]))
-      localStorage.setItem("midbook.wallet.v1", JSON.stringify({ address: wallet, signedAt: 1 }))
-    },
-    { wallet: WALLET, demo: chat("demo1", "Demo-mode chat"), mine: chat("mine1", "My wallet chat") },
-  )
-  await page.goto("/app")
-  await expect(page.getByTestId("wallet-address")).toHaveText("0xabab…abab")
-  const history = page.getByTestId("chat-history")
-  await expect(history).toContainText("My wallet chat")
-  await expect(history).not.toContainText("Demo-mode chat")
-  await page.getByRole("button", { name: "Sign out" }).click()
-  await expect(page.getByTestId("wallet-connect")).toBeVisible()
-  await expect(history).toContainText("Demo-mode chat")
-  await expect(history).not.toContainText("My wallet chat")
-})
-
-test("signals panel: + attaches a story to the chat, and a dragged market asks for the prediction hedge", async ({ page }) => {
+test("signals panel: ticked cards ride along as chips; a dragged market opens the hedge calculator", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockApis(page)
-  await page.goto("/app?demo=1")
-  await expect(page).toHaveURL(/\/app\/c\//)
-  await expect(page.getByTestId("tool-result-policy")).toBeVisible()
-
+  await page.goto("/app")
   await page.getByTestId("signals-toggle").click()
   const panel = page.getByTestId("signals-panel")
   await expect(panel.getByTestId("signal-news")).toContainText(NEWS.title)
   await panel.getByRole("button", { name: `Add to chat: ${NEWS.title}` }).click()
-  await expect(page.getByTestId("signals-status")).toHaveText("Attached to this chat.")
-  await expect(page.getByTestId("source-chip")).toContainText(NEWS.title)
-  await panel.getByRole("button", { name: `Add to chat: ${NEWS.title}` }).click()
-  await expect(page.getByTestId("signals-status")).toHaveText("Already attached to this chat.")
+  await panel.getByRole("button", { name: `Add to chat: ${MARKET.question}` }).click()
+  await expect(page.getByTestId("selected-chips").getByTestId("attachment-chip")).toHaveCount(2)
+  await panel.getByRole("button", { name: `Remove from chat: ${MARKET.question}` }).click()
+  await expect(page.getByTestId("selected-chips").getByTestId("attachment-chip")).toHaveCount(1)
 
-  await panel.getByTestId("signals-tab-polymarket").click()
-  await expect(panel.getByTestId("signal-market")).toContainText("BTC · Yes 34%")
+  // The agent is not set up in tests, so the message gets the rule-based reply; the story is pinned to the chat.
+  await page.getByLabel("Message Midbook").fill("How do approvals work?")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page).toHaveURL(/\/app\/c\//)
+  await expect(page.getByTestId("user-attachments")).toContainText(NEWS.title)
+  await expect(page.getByTestId("source-chip")).toContainText(NEWS.title)
+  await expect(page.getByTestId("selected-chips")).toHaveCount(0)
+
+  await panel.getByTestId("signals-tab-predictions").click()
+  await expect(panel.getByTestId("signal-market")).toContainText("34%")
   await panel.getByTestId("signal-market").dragTo(page.getByTestId("chat-thread"))
   await expect(page.getByTestId("chat-thread")).toContainText('Hedge with a prediction market: "Will BTC hit $120k in December?" (Yes 34%)')
-  await expect(page.getByTestId("chat-open-prediction")).toBeVisible()
+  await expect(page.getByTestId("chat-calculator")).toBeVisible()
 })
 
 test("Permissions tighten the chat's check: a lower order cap puts the demo fix over the caps", async ({ page }) => {
   await mockApis(page)
-  await page.goto("/app/settings")
+  await page.goto("/app/settings?s=permissions")
   const perm = page.getByTestId("permissions")
   await expect(perm).toContainText("Auto within caps")
   await page.getByTestId("perm-order").fill("100")
@@ -162,9 +174,11 @@ test("390px: the signals panel and the Strategies modal fit without sideways scr
   await page.goto("/app")
   await page.getByTestId("signals-toggle-mobile").click()
   await expect(page.getByTestId("signal-news")).toBeVisible()
+  await expect(page.getByTestId("signal-market")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByRole("button", { name: "Close signals" }).click()
   await page.goto("/app/strategies")
+  await expect(page).toHaveURL(/s=strategies/)
   await page.getByTestId("strategy-item-prediction").click()
   await expect(page.getByTestId("strategy-steps")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
