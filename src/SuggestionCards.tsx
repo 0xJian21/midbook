@@ -163,7 +163,7 @@ function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewInte
             data-testid="suggestion-preview-badge"
           >
             <Eye className="size-3.5" aria-hidden="true" />
-            Preview · not executable
+            Suggestion · you place it
           </span>
         </div>
         <p className="font-figure text-[12.5px] leading-5 break-words text-foreground/90">

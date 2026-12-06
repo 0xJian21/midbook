@@ -8,7 +8,7 @@ Read `docs/SPEC.md` (what and security model) and `docs/PLAN.md` (milestones) be
 
 ## Stack
 Vite + React + TypeScript + Tailwind + shadcn/ui + Lucide + Motion + Sonner + Recharts. Playwright for verification. pnpm.
-Routes: `/` landing (the presentation: one section per screen, with a security section), `/app` chat console, `/app/portfolio` (overview, wallet cluster, link map, Analyse portfolio), `/app/lp` (Uniswap LP and spot-margin hedges), `/app/prediction` (Hedge in prediction market), `/app/settings` (Permissions). Plugins and Strategies open as modals over the chat (`/app/plugins`, `/app/strategies`).
+Routes: `/` landing (the presentation: one section per screen, with a security section), `/app` chat console, `/app/portfolio` (overview, wallet cluster, link map, Analyse portfolio), `/app/lp` (Uniswap LP and spot-margin hedges), `/app/prediction` redirects to chat (the prediction hedge lives there), `/app/settings` (Permissions). Plugins and Strategies open as modals over the chat (`/app/plugins`, `/app/strategies`).
 
 ## Commands
 Valid once M0 scaffold lands. Update this list if they change.
