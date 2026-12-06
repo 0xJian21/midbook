@@ -40,8 +40,20 @@ async function mockLive(page: Page) {
   await page.route("https://api.hyperliquid.xyz/info", (r) => r.fulfill({ json: { BTC: "90000", ETH: "3000" } }))
 }
 
+// The connect and ask demos step on timers (900 and 1500 ms a step, about 23 s for both). Each poll moves the page's
+// fake clock 1.5 s on instead of waiting it out, so the test does not depend on how fast the machine is.
+async function playUntil(page: Page, check: () => Promise<boolean>) {
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1500)
+      return check()
+    }, { intervals: [100], timeout: 15_000 })
+    .toBe(true)
+}
+
 async function expectLanding(page: Page) {
   await mockLive(page)
+  await page.clock.install()
   await page.goto("/")
 
   // Hero (after [01]): a "New" pill, one headline, one button, three features; the mascot in the orbit of venue marks.
@@ -86,14 +98,16 @@ async function expectLanding(page: Page) {
   const connect = page.getByTestId("connect-flow")
   await connect.scrollIntoViewIfNeeded()
   await expect(connect.getByTestId("connect-venue")).toHaveCount(5)
-  await expect(connect.getByTestId("connect-venue").last()).toHaveAttribute("data-on", "true", { timeout: 15000 })
+  await playUntil(page, async () => (await connect.getByTestId("connect-venue").last().getAttribute("data-on")) === "true")
   await expect(connect.getByText("Main book")).toBeVisible()
   await expect(connect).not.toContainText("0x")
 
   // Ask: tool cards, the answer, the intent with its permission and session key, Approve, filled, the receipt.
   const ask = page.getByTestId("ask-flow")
   await ask.scrollIntoViewIfNeeded()
-  await expect(ask.getByTestId("ask-receipt")).toHaveCSS("opacity", "1", { timeout: 20000 })
+  // Fast-forward to the receipt's step only: its 500 ms fade runs on real time, inside the last step's hold.
+  await playUntil(page, async () => (await ask.getByTestId("ask-receipt").getAttribute("class"))!.includes("opacity-100"))
+  await expect(ask.getByTestId("ask-receipt")).toHaveCSS("opacity", "1")
   await expect(ask.getByTestId("ask-intent")).toContainText("Sell 0.10 ETH-PERP")
   await expect(ask.getByTestId("ask-intent")).toContainText("Permission: Hedge drift ≤ $500 per order, from Settings")
   await expect(ask.getByTestId("ask-intent")).toContainText("New session key, single use, expires in 10 min")

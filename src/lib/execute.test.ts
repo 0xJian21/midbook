@@ -62,7 +62,7 @@ describe("execute (browser)", () => {
 
   it("labels the demo signer exactly", () => {
     expect(DEMO_SIGNER_LABEL).toBe(
-      "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet.",
+      "Placed on Hyperliquid testnet by Midbook's testnet signer, for this one order. No real funds move.",
     )
   })
 })

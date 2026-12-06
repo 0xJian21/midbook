@@ -20,7 +20,8 @@ import { getWallet, logIn, subscribeWallet } from "@/lib/wallet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
-import { hashscanTopicUrl, type AuditResponse } from "@/lib/audit/client"
+import { HederaReceipt } from "@/HederaReceipt"
+import { SessionLedger } from "@/SessionLedger"
 import { targetLabel } from "@/lib/chatAgent"
 import { decidePlan, sendMessage, stateFix } from "@/lib/chatRun"
 import {
@@ -406,6 +407,7 @@ function Thread({ s }: { s: Session }) {
               )}
             </div>
           ))}
+          {!busy && <SessionLedger s={s} />}
           {/* Scrolled to on a new message; the margin keeps the last message clear of the sticky composer. */}
           <div ref={end} className="scroll-mb-36" />
         </div>
@@ -721,7 +723,7 @@ function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; l
               The server has not recorded this approval yet, so Execute is unavailable.
             </p>
           ))}
-        {m.exec && <AuditLink seq={m.auditSeq} filled={m.exec.ok && m.exec.status !== "error"} />}
+        <HederaReceipt id={d.id} />
       </DraftCard>
     </div>
   )
@@ -768,42 +770,3 @@ function Adjust({ sessionId }: { sessionId: string }) {
   )
 }
 
-// The audit topic of this server, read once per page from GET /api/audit.
-let topicRequest: Promise<string | null> | null = null
-function auditTopic(): Promise<string | null> {
-  topicRequest ??= fetch("/api/audit")
-    .then((r) => (r.ok ? (r.json() as Promise<AuditResponse>) : null))
-    .then((d) => (d?.configured ? d.topicId : null))
-    .catch(() => null)
-  return topicRequest
-}
-
-function AuditLink({ seq, filled }: { seq?: number; filled: boolean }) {
-  const [topic, setTopic] = useState<string | null | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    void auditTopic().then((t) => live && setTopic(t))
-    return () => {
-      live = false
-    }
-  }, [])
-  if (!filled) return null
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="chat-audit">
-      {seq !== undefined ? <span>Recorded on the Hedera testnet audit log as #{seq}.</span> : <span>No audit row came back for this order.</span>}
-      {topic ? (
-        <a
-          href={hashscanTopicUrl(topic)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-accent underline-offset-4 hover:underline"
-          data-testid="chat-audit-link"
-        >
-          View on HashScan
-        </a>
-      ) : (
-        topic === null && <span className="text-muted-foreground">Hedera audit is not configured on this server.</span>
-      )}
-    </p>
-  )
-}

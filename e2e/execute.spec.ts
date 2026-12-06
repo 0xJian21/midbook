@@ -8,7 +8,7 @@ const SIZES = [
 ]
 
 const LABEL =
-  "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet."
+  "Placed on Hyperliquid testnet by Midbook's testnet signer, for this one order. No real funds move."
 
 async function mockExecute(page: Page, reply: { status: number; json: unknown }) {
   const bodies: Record<string, unknown>[] = []

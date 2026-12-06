@@ -6,7 +6,7 @@ import { toDraftAuditEvent } from "./audit/draftEvents"
 import type { Draft } from "./draft"
 
 export const DEMO_SIGNER_LABEL =
-  "Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet."
+  "Placed on Hyperliquid testnet by Midbook's testnet signer, for this one order. No real funds move."
 
 // The exact M6-checked args of an approved intent, plus its approved audit event id.
 export type ExecuteBody = {

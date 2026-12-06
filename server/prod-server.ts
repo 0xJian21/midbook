@@ -5,7 +5,7 @@ import { handleChatHttp } from "./api/chat-route.ts"
 import { handleTokensHttp } from "./api/tokens-route.ts"
 import { handleConfigHttp } from "./api/config-route.ts"
 import { handleConnectorsHttp } from "./api/connectors-route.ts"
-import { handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
+import { handleDefiHttp, handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
 import { handleExplainHttp } from "./api/explain-route.ts"
 import { handleNewsArticleHttp, handleNewsFeedHttp } from "./api/news-route.ts"
@@ -85,6 +85,7 @@ export function createProdServer(opts: {
       if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline, env, now: () => now().getTime() })
       if (pathname === "/api/quote") return await handleQuoteHttp(req, res, ethReadOpts)
       if (pathname === "/api/ens") return await handleEnsHttp(req, res, ethReadOpts)
+      if (pathname === "/api/defi/lp" || pathname === "/api/defi/aave") return await handleDefiHttp(req, res, ethReadOpts)
       if (pathname === "/api/polymarket/trending") return await handleTrendingHttp(req, res, ethReadOpts)
       if (pathname === "/api/news/feed") return await handleNewsFeedHttp(req, res, ethReadOpts)
       if (pathname === "/api/news/article") return await handleNewsArticleHttp(req, res, ethReadOpts)
