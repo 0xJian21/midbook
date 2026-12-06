@@ -28,7 +28,7 @@ The checks below are read-only one-off scripts (attribution coverage, key-shape 
 | 18 | Fresh-clone CI | PASS | Fresh `git clone` of `origin/track6-submission` at `5f463a9` into a temp dir: `pnpm install --frozen-lockfile`, `typecheck`, `lint` (0 errors, 6 warnings), and `build` (one chunk-size warning) all pass; Vitest 75 files, 1419 tests passed; Playwright (`CI=1 PW_PORT=5341`) 138 passed. The later commits on this branch change docs only. Re-run on the final `main` commit and put its hash on the form. |
 | 19 | Production smoke (DEPLOY.md step 9) | PASS | `pnpm start` of that clone with `MIDBOOK_SERVER_PORT=3441`, no secrets in env, and `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS=http://127.0.0.1:3441`. Results in the table below. |
 | 20 | Env templates | PASS | `.env.example` and `deploy/midbook.env.example` list every name the code reads, including `MIDBOOK_POLYMARKET_RATE_LIMIT`, `MIDBOOK_POLYMARKET_RATE_WINDOW_MS`, `MIDBOOK_NEWS_RATE_LIMIT` and `MIDBOOK_NEWS_RATE_WINDOW_MS` (`server/env-template.test.ts` passes). |
-| 21 | Team info | TODO (Jian) | Jian Wei, GitHub 0xJian21, solo builder. |
+| 21 | Team info | TODO (Jian) | Midbook team, GitHub 0xJian21. |
 | 22 | Honesty block | TODO (Jian pastes) | Draft below, updated for v2. |
 
 ### Production smoke results (row 19)
@@ -54,7 +54,7 @@ The checks below are read-only one-off scripts (attribution coverage, key-shape 
 1. Repo: `https://github.com/0xJian21/midbook`, branch `main`, and the final commit hash after the last merge.
 2. Video: the public or unlisted link, checked in a logged-out browser.
 3. Hosted URL: the current quick-tunnel URL, with `/`, `/app?demo=1` and `/app/plugins` checked just before submitting. Say that it runs without secrets (rule-based Explain, no audit posting, no Execute).
-4. Team: Jian Wei, GitHub 0xJian21, solo; contact fields as asked.
+4. Team: Midbook team, GitHub 0xJian21; contact fields as asked.
 5. Tracks: claim only Hedera, Uniswap and ENS (and any other track only if it exists in code). Describe each as in rows 8 to 10. Polymarket and news are read-only connectors, not sponsor claims.
 6. Paste the honesty block below into the description.
 7. Submit before 5:00 PM UTC on Dec 6 (1:00 AM MYT Dec 7 minus one hour of margin).
