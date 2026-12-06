@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useState, useSyncExternalStore, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Blocks, CreditCard, Layers, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -7,8 +7,9 @@ import { PermissionsCard, SessionKeys } from "@/PermissionsCard"
 import { PluginsPanel } from "@/PluginsPanel"
 import { StrategiesPanel } from "@/StrategiesPanel"
 import { useAccountName } from "@/WalletButton"
+import { useAgentEns } from "@/AgentChip"
+import { ensAppUrl } from "@/lib/ens"
 import { clearStored, getSessions, subscribeSessions } from "@/lib/chatStore"
-import { fetchAgentEns, type EnsIdentity } from "@/lib/ens"
 import { formatUsd } from "@/lib/hedge"
 import { DEFAULT_POLICY_CONFIG } from "@/lib/policy/config"
 import { getWallet, logIn, signOut, subscribeWallet } from "@/lib/wallet"
@@ -106,16 +107,9 @@ function Account() {
   const name = useAccountName(wallet)
   const [watchlist] = useState(() => parseWatchlist(localStorage.getItem(watchlistKey())))
   const sessions = useSyncExternalStore(subscribeSessions, getSessions)
-  const [ens, setEns] = useState<EnsIdentity | null | undefined>(undefined)
+  const ens = useAgentEns()
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    void fetchAgentEns().then((a) => live && setEns(a))
-    return () => {
-      live = false
-    }
-  }, [])
 
   return (
     <>
@@ -162,7 +156,21 @@ function Account() {
         <Card title="Agent identity">
           <p className="text-sm" data-testid="settings-ens">
             Midbook · {ens.name}
+            {ens.network === "sepolia" && <span className="text-muted-foreground"> · ENS on Sepolia testnet</span>}
           </p>
+          {Object.keys(ens.records).length > 0 && (
+            <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]" data-testid="settings-ens-records">
+              {Object.entries(ens.records).map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="min-w-0 break-words">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <a href={ensAppUrl(ens)} target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline-offset-4 hover:underline">
+            Open in the ENS app
+          </a>
         </Card>
       )}
 

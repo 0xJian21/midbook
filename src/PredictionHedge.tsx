@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, postDraftEvent, subscribePosted } from "@/lib/audit/postEvent"
+import { HederaReceipt } from "@/HederaReceipt"
 import { targetLabel } from "@/lib/chatAgent"
 import type { Session } from "@/lib/chatStore"
 import { decideAndEmit, ruleLine, type Draft } from "@/lib/draft"
@@ -61,7 +62,7 @@ function startUnderlying(s?: Session): string {
   return groups.map((g) => g.underlying).find(isSignalUnderlying) ?? "BTC"
 }
 
-type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
+export type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
 
 // The "Perp + prediction-market hedge" template (Track 5). The HL perp leg becomes a normal intent (M6
 // verdict, single-use approval token, ExecutePanel → testnet only); the Polymarket leg is preview only.
@@ -327,7 +328,7 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
               </Field>
               {Number(stake) > MAX_STAKE_USD && (
                 <p className="text-sm text-muted-foreground" data-testid="ph-stake-clamped">
-                  Clamped to {formatUsd(MAX_STAKE_USD)}, the M6 per-order cap.
+                  Clamped to {formatUsd(MAX_STAKE_USD)}, the per-order cap.
                 </p>
               )}
             </>
@@ -413,7 +414,7 @@ function driftWords(drift: number | null, form: HedgeForm, hm: HedgeMarket): str
   return `${word} (${pct(drift, 0)} drift)`
 }
 
-function PerpLegCard({
+export function PerpLegCard({
   form,
   scope,
   plan,
@@ -452,7 +453,7 @@ function PerpLegCard({
         <p className="text-sm text-muted-foreground">
           {form.side === "long"
             ? LONG_NOT_EXECUTABLE
-            : "States a sell that opens the short, checked against the M6 caps. You approve it with a single-use approval, then execute one IOC order on testnet."}
+            : "States a sell that opens the short, checked against your caps. You approve it with a single-use approval, then execute one IOC order on testnet."}
         </p>
         <Button className="h-9 rounded-full px-5" disabled={!draftable} onClick={onState} data-testid="ph-state-perp">
           State the perp intent
@@ -509,11 +510,7 @@ function PerpLegCard({
               The server has not recorded this approval yet, so Execute is unavailable.
             </p>
           ))}
-        {plan?.auditSeq !== undefined && (
-          <p className="text-sm" data-testid="ph-audit">
-            Recorded on the Hedera testnet audit log as #{plan.auditSeq}.
-          </p>
-        )}
+        <HederaReceipt id={d.id} />
         <p className="text-sm text-muted-foreground">
           {denied ? "Nothing is sent to the exchange." : d.status === "drafted" ? "Approving records your decision only. Nothing is sent to the exchange." : ""}
         </p>

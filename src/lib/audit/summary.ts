@@ -22,5 +22,7 @@ export function summary(e: AuditEvent): string {
       return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)} (${reasonLabel(e.reason)})`
     case "executed":
       return `${e.underlying} ${e.side} ${formatUsd(e.notionalUsd)}, order ${e.orderId} ${e.fill}`
+    case "session_ledger":
+      return `Decision trail ${e.trailHash.slice(0, 10)}…: ${e.news} news, ${e.markets} markets, ${e.tools} tool reads`
   }
 }
