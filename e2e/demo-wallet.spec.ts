@@ -72,3 +72,13 @@ test("the signals panel widens by about the drag distance", async ({ page }) => 
   expect(after - before).toBeGreaterThan(230)
   expect(after - before).toBeLessThan(270)
 })
+
+test("/intro shows the first slide, advances on its own, and a click skips ahead", async ({ page }) => {
+  await page.goto("/intro")
+  const intro = page.getByTestId("intro")
+  await expect(intro).toHaveAttribute("data-slide", "0")
+  await expect(intro).toContainText("Your hedge drifts every day.")
+  await expect(intro).toHaveAttribute("data-slide", "1", { timeout: 7000 })
+  await intro.click()
+  await expect(intro).toHaveAttribute("data-slide", "2")
+})

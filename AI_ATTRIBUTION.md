@@ -828,3 +828,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `e2e/demo-wallet.spec.ts` | Claude Code (Opus) for Jian | v7: fresh signed-out Portfolio and LP open on the demo book; the signals panel widens by the drag distance |
 | `FEEDBACK.md`, `docs/ENS_RECORDS.md` | Claude Code (Opus) for Jian | v7: Uniswap developer feedback; the ENS text records to publish on midbook.eth (values, ENS app steps, a cast loop) |
 | `docs/SUBMISSION.md`, `docs/prompts/v7-demo.md`, `docs/screenshots/v7/*.png` | Claude Code (Opus) for Jian | v7: paste-ready submission text, the v7 task prompt, v7 screenshots (Playwright on the live URL, fresh contexts) |
+| `src/Intro.tsx` | Claude Code (Opus) for Jian | v7: /intro, five silent auto-advancing slides from the landing beats for screen recording |
