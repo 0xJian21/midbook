@@ -8,11 +8,12 @@ test.beforeEach(async ({ page }) => {
     spotClearinghouseState: spot,
     metaAndAssetCtxs: meta,
   })
-  await page.goto(`/app/portfolio?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
   await expect(page.getByRole("heading", { name: "Hedge groups" })).toBeVisible()
 })
 
 test("shows when the data was fetched", async ({ page }) => {
+  await page.getByTestId("tab-overview").click()
   await expect(page.getByTestId("last-updated")).toHaveText(/^\d\d:\d\d:\d\d$/)
 })
 

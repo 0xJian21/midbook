@@ -21,7 +21,7 @@ async function add(page: Page, address: string) {
   await page.getByRole("button", { name: "Add" }).click()
 }
 
-test("a watchlist row shows the ENS name and avatar; an address with no name keeps the short address", async ({ page }) => {
+test("a watchlist row shows the ENS name and avatar; an address with no name gets a wallet number, never the address", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
   await mockEns(page, { [ONE]: { name: "alice.eth", avatar: "https://img.example/alice.png" }, [TWO]: null })
   await page.goto("/app/portfolio")
@@ -29,11 +29,10 @@ test("a watchlist row shows the ENS name and avatar; an address with no name kee
   await add(page, TWO)
   const rows = page.getByTestId("address-row")
   await expect(rows.nth(0)).toHaveText("alice.eth")
-  await expect(rows.nth(0)).toHaveAttribute("title", ONE)
   await expect(page.getByTestId("ens-avatar")).toHaveCount(1)
-  await expect(rows.nth(1)).toHaveText(short(TWO))
-  await expect(rows.nth(1)).toHaveAttribute("title", TWO)
-  await expect(page.getByRole("checkbox", { name: `Include ${ONE}` })).toBeVisible()
+  await expect(rows.nth(1)).toHaveText("Wallet 2")
+  await expect(page.getByRole("checkbox", { name: "Include alice.eth" })).toBeVisible()
+  await expect(page.locator("main")).not.toContainText(short(TWO))
 })
 
 test("a failed avatar image is dropped and the name stays", async ({ page }) => {
@@ -46,12 +45,12 @@ test("a failed avatar image is dropped and the name stays", async ({ page }) => 
   await expect(page.getByTestId("ens-avatar")).toHaveCount(0)
 })
 
-test("a failed ENS lookup shows the short address", async ({ page }) => {
+test("a failed ENS lookup shows a wallet number", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
   await mockEns(page, {})
   await page.goto("/app/portfolio")
   await add(page, ONE)
-  await expect(page.getByTestId("address-row")).toHaveText(short(ONE))
+  await expect(page.getByTestId("address-row")).toHaveText("Wallet 1")
   await expect(page.getByTestId("ens-avatar")).toHaveCount(0)
 })
 

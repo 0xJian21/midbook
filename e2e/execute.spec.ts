@@ -25,7 +25,7 @@ async function mockExecute(page: Page, reply: { status: number; json: unknown })
 }
 
 async function approveSol(page: Page) {
-  await page.goto("/app/portfolio?demo=1")
+  await page.goto("/app/portfolio?demo=1&tab=positions")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("exec-btn-SOL")).toHaveCount(0)
   await page.getByTestId("draft-approve-SOL").click()
@@ -89,6 +89,7 @@ for (const s of SIZES) {
     expect(String(bodies[0].eventId)).toMatch(/^SOL-\d+:approved$/)
     expect(exchange).toHaveLength(0)
 
+    await page.getByTestId("tab-activity").click()
     const row = page.getByRole("region", { name: "Audit log" }).getByTestId("audit-event-200")
     await expect(row).toHaveText(/Executed on testnet\s*SOL sell \$300\.00, order 123 filled\s*#200/)
     await row.scrollIntoViewIfNeeded()
@@ -107,7 +108,9 @@ test("a refusal is shown in words and nothing else happens", async ({ page }) =>
     "Refused: this server has no recorded approval for this intent. Approve a fresh intent and try again.",
   )
   expect(bodies).toHaveLength(1)
+  await page.getByTestId("tab-activity").click()
   await expect(page.getByRole("region", { name: "Audit log" })).not.toContainText("Executed on testnet")
+  await page.getByTestId("tab-positions").click()
   for (const s of SIZES) {
     await page.setViewportSize({ width: s.width, height: s.height })
     await noHorizontalOverflow(page)
@@ -117,7 +120,7 @@ test("a refusal is shown in words and nothing else happens", async ({ page }) =>
 test("a denied or rejected intent never shows Execute", async ({ page }) => {
   await mockAuditPosting(page)
   await mockExecute(page, { status: 500, json: {} })
-  await page.goto("/app/portfolio?demo=1")
+  await page.goto("/app/portfolio?demo=1&tab=positions")
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-status-ETH")).toHaveText("Intent stated")
   await expect(page.getByTestId("exec-btn-ETH")).toHaveCount(0)
@@ -130,7 +133,7 @@ test("a denied or rejected intent never shows Execute", async ({ page }) => {
 
 test("the testnet order size states a small intent that M6 still checks", async ({ page }) => {
   await mockAuditPosting(page)
-  await page.goto("/app/portfolio?demo=1")
+  await page.goto("/app/portfolio?demo=1&tab=positions")
   await expect(page.getByText("Testnet order size (USD)")).toBeVisible()
   await page.getByTestId("intent-notional").fill("15")
   await page.getByTestId("draft-btn-SOL").click()

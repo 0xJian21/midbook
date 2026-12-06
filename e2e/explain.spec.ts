@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     spotClearinghouseState: spot,
     metaAndAssetCtxs: meta,
   })
-  await page.goto(`/app/portfolio?address=${ADDRESS}`)
+  await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
   await expect(page.getByRole("heading", { name: "Hedge groups" })).toBeVisible()
 })
 
