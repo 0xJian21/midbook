@@ -108,7 +108,7 @@ describe("suggestHedges", () => {
       payoutUsd: 454.55,
       pays: { direction: "above", threshold: 4000 },
     })
-    expect(s.intent!.why).toMatch(/^Preview only: \$100 on YES at 22¢ buys 454\.55 shares that pay \$454\.55 if ETH ends up above \$4,000/)
+    expect(s.intent!.why).toMatch(/^Suggestion: \$100 on YES at 22¢ buys 454\.55 shares that pay \$454\.55 if ETH ends up above \$4,000/)
     expect(s.intent!.why).toMatch(/does not place Polymarket orders/)
   })
 

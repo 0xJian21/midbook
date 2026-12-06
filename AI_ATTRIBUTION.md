@@ -812,3 +812,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `src/BrandMark.tsx` (real marks) | Claude Code (Opus) for Jian | v4 polish: the real Hyperliquid and Uniswap marks (@web3icons/core 4.0.62, MIT) and Polymarket's own mask icon replace the letter tiles. |
 | `src/SuggestionCards.tsx` (mark) | Claude Code (Opus) for Jian | v4 polish: hedge-idea cards show the Polymarket mark instead of a POLY letter tile. |
 | `docs/screenshots/v4/polish/*.png` | Claude Code (Opus) for Jian | v4 polish screenshots: before (deployed main) and after at 1440 and 390, on live data. |
+| `server/api/connectors-route.ts` (label), `src/lib/signals/suggest.ts` (why) | Claude Code (Opus) for Jian | v4 polish: the Polymarket capability and the suggestion's why say Suggestion instead of Preview. |
