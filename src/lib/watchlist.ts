@@ -56,3 +56,16 @@ export function parseWatchlist(raw: string | null): WatchEntry[] {
   }
   return list
 }
+
+// A public Hyperliquid basis trader (spot HYPE and UBTC long, perps short), read-only. Someone who is not signed
+// in and has no list yet sees it first, so Portfolio opens on real data. Removing it leaves the list empty.
+export const DEMO_WALLET = "0x6e25e5d971bda9799f7a5242f4720b5b3f939200"
+export const DEMO_LABEL = "Demo wallet"
+
+export function initialList(): WatchEntry[] {
+  const raw = localStorage.getItem(watchlistKey())
+  if (raw === null && !readWalletSession()) return [{ address: DEMO_WALLET, included: true, label: DEMO_LABEL }]
+  return parseWatchlist(raw)
+}
+
+export const isDemoList = (list: WatchEntry[]) => list.length === 1 && list[0].address.toLowerCase() === DEMO_WALLET

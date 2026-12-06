@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { warmDemoWallet } from "@/lib/historyCache"
 import { ArrowRight, Ban, KeyRound, Lock, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
@@ -234,6 +235,7 @@ function Integrations() {
 const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
 
 export default function Landing() {
+  useEffect(warmDemoWallet, [])
   const active = usePresenter()
   useEffect(() => {
     document.documentElement.classList.add("l-snap")
