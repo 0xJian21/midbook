@@ -13,8 +13,28 @@ export async function mockAudit(page: Page, response: unknown | "fail" | "abort"
 // real server would; posted bodies are collected so tests can count and inspect them. Like the real
 // server, a drafted allow intent gets an approval token in its reply and an approved event without
 // that token in the x-midbook-approval header is refused with 403 (and not collected).
+const sortKeys = (x: unknown): unknown =>
+  Array.isArray(x)
+    ? x.map(sortKeys)
+    : typeof x === "object" && x !== null
+      ? Object.fromEntries(
+          Object.entries(x)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([k, v]) => [k, sortKeys(v)]),
+        )
+      : x
+
+// Also mocks the testnet mirror node: each posted message is served back at its sequence number, byte for byte as
+// the server would have posted it, unless a test tampers with it.
 export async function mockAuditPosting(page: Page) {
   const posts: Record<string, unknown>[] = []
+  const onChain = new Map<number, string>()
+  await page.route("https://testnet.mirrornode.hedera.com/**", (route) => {
+    const seq = Number(route.request().url().split("/").at(-1))
+    const text = onChain.get(seq)
+    if (text === undefined) return route.fulfill({ status: 404, json: { _status: { messages: [{ message: "Not found" }] } } })
+    return route.fulfill({ json: { message: Buffer.from(text).toString("base64"), consensus_timestamp: "1796333310.423143295", sequence_number: seq } })
+  })
   const tokens = new Map<string, string>()
   const approvalHeaders: (string | undefined)[] = []
   await page.route("**/api/audit", (route) => {
@@ -32,6 +52,7 @@ export async function mockAuditPosting(page: Page) {
       }
     }
     posts.push(event)
+    onChain.set(100 + posts.length, JSON.stringify(sortKeys({ v: 1, ts: "2026-12-05T10:00:00.000Z", ...event })))
     const approvalToken = event.kind === "drafted" ? `tok-${posts.length}-${"a".repeat(40)}` : undefined
     if (approvalToken) tokens.set(base, approvalToken)
     return route.fulfill({
@@ -46,7 +67,7 @@ export async function mockAuditPosting(page: Page) {
       },
     })
   })
-  return Object.assign(posts, { approvalHeaders })
+  return Object.assign(posts, { approvalHeaders, onChain })
 }
 
 const ADDRESS ="0x2222222222222222222222222222222222222222"
