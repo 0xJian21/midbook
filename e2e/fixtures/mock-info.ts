@@ -18,6 +18,8 @@ export async function mockInfo(
   perUser: Record<string, ByType | "fail"> = {},
 ) {
   const calls: string[] = []
+  // The portfolio also reads Polymarket positions per address: none here, and nothing reaches Polymarket.
+  await page.route("https://data-api.polymarket.com/**", (route) => route.fulfill({ json: { data: [] } }))
   await page.route(INFO, (route) => {
     const body = route.request().postDataJSON() as { type: string; user?: string; startTime?: number; endTime?: number }
     calls.push(body.type)

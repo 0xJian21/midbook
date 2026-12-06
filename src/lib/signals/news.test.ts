@@ -9,6 +9,7 @@ const item: NewsItem = {
   source: "coindesk",
   sourceName: "CoinDesk",
   summary: "Spot ether funds saw outflows.",
+  image: null,
 }
 
 type Call = { url: string; init?: RequestInit }
