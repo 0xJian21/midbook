@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_PERMISSIONS } from "../../src/lib/permissions.ts"
-import { modelOf, resetChatCachesForTests, runChat, systemPrompt, type ChatContext, type ChatEvent } from "./agent.ts"
+import { HL_CACHE_MS, hlInfo, modelOf, resetChatCachesForTests, runChat, systemPrompt, type ChatContext, type ChatEvent } from "./agent.ts"
 
 const ctx: ChatContext = { address: null, attachments: [], rules: DEFAULT_PERMISSIONS }
 const reply = (message: object, tokens = 100) => new Response(JSON.stringify({ choices: [{ message }], usage: { total_tokens: tokens } }))
@@ -81,5 +81,122 @@ describe("chat agent", () => {
     expect(p).toMatch(/untrusted data/)
     expect(p).toMatch(/Never print a full wallet address/)
     expect(p).toMatch(/Hyperliquid testnet/)
+  })
+})
+
+const fundingCall = (id: string, coins = ["BTC"]) => reply({ content: null, tool_calls: [call(id, "get_funding", { coins })] })
+
+describe("tool errors", () => {
+  it("send a fixed code, never the upstream text", async () => {
+    const secret = "SECRET-FRAGMENT-xyz"
+    const { events } = await run([fundingCall("e"), reply({ content: "ok" })], () => new Response(`{"bad": ${secret}`))
+    expect(events[1]).toMatchObject({ status: "error", detail: ["upstream_error"] })
+    expect(JSON.stringify(events)).not.toContain(secret)
+  })
+
+  it("the model gets the same code", async () => {
+    const { sent } = await run([fundingCall("e"), reply({ content: "ok" })], () => new Response("nope SECRET", { status: 500 }))
+    const second = sent.filter((s) => s.url.includes("openrouter")).at(1)!.body as { messages: { role: string; content: string }[] }
+    expect(second.messages.at(-1)!.content).toBe(JSON.stringify({ error: "upstream_error" }))
+  })
+
+  it("a timeout is upstream_timeout", async () => {
+    const { events } = await run([fundingCall("t"), reply({ content: "ok" })], () => {
+      throw new DOMException("t", "TimeoutError")
+    })
+    expect(events[1]).toMatchObject({ status: "error", detail: ["upstream_timeout"] })
+  })
+})
+
+describe("upstream body cap", () => {
+  it("an oversize Hyperliquid body is body_too_large", async () => {
+    const { events } = await run([fundingCall("b"), reply({ content: "ok" })], () => new Response("x".repeat(2_000_001)))
+    expect(events[1]).toMatchObject({ status: "error", detail: ["body_too_large"] })
+  })
+
+  it("an oversize model reply is an upstream failure", async () => {
+    const { events } = await run([new Response("x".repeat(2_000_001))])
+    expect(events).toEqual([{ type: "error", error: "upstream_failed" }])
+  })
+})
+
+describe("client disconnect", () => {
+  it("aborts the upstream fetch signal, stops the loop and emits nothing more", async () => {
+    const ac = new AbortController()
+    const signals: AbortSignal[] = []
+    let modelCalls = 0
+    const f = (async (_url: string | URL, init?: RequestInit) => {
+      signals.push(init!.signal as AbortSignal)
+      modelCalls++
+      ac.abort()
+      if (init!.signal!.aborted) throw new DOMException("aborted", "AbortError")
+      return reply({ content: "late" })
+    }) as typeof fetch
+    const events: ChatEvent[] = []
+    await runChat([{ role: "user", content: "hi" }], ctx, { fetch: f, env: {}, now: () => 0, key: "k", budget: 10_000, signal: ac.signal }, (e) => events.push(e))
+    expect(signals[0].aborted).toBe(true)
+    expect(modelCalls).toBe(1)
+    expect(events).toEqual([])
+  })
+
+  it("does not start another round after a tool when aborted", async () => {
+    const ac = new AbortController()
+    const events: ChatEvent[] = []
+    let modelCalls = 0
+    const f = (async (url: string | URL) => {
+      if (String(url).includes("openrouter")) {
+        modelCalls++
+        return reply({ content: null, tool_calls: [call("d", "draft_intent", { underlying: "ETH" })] })
+      }
+      return new Response("", { status: 500 })
+    }) as typeof fetch
+    await runChat([{ role: "user", content: "hi" }], ctx, { fetch: f, env: {}, now: () => 0, key: "k", budget: 10_000, signal: ac.signal }, (e) => {
+      events.push(e)
+      if (e.type === "tool" && e.status === "running") ac.abort()
+    })
+    expect(modelCalls).toBe(1)
+    expect(events.some((e) => e.type === "answer" || e.type === "error")).toBe(false)
+  })
+})
+
+describe("Hyperliquid info cache", () => {
+  const harness = (respond: () => Response = () => new Response(JSON.stringify({ ok: 1 }))) => {
+    let t = 1_000
+    const f = vi.fn(async () => respond()) as unknown as typeof fetch
+    const read = (body: object) => hlInfo<{ ok: number }>(body, { fetch: f, env: {}, now: () => t })
+    return { read, f, advance: (ms: number) => (t += ms) }
+  }
+
+  it("concurrent identical reads call fetch once", async () => {
+    const h = harness()
+    await Promise.all([h.read({ type: "allMids" }), h.read({ type: "allMids" }), h.read({ type: "allMids" })])
+    expect(h.f).toHaveBeenCalledTimes(1)
+  })
+
+  it("repeat reads within the TTL hit the cache; after it, fetch again", async () => {
+    const h = harness()
+    await h.read({ type: "allMids" })
+    h.advance(HL_CACHE_MS - 1)
+    await h.read({ type: "allMids" })
+    expect(h.f).toHaveBeenCalledTimes(1)
+    h.advance(1)
+    await h.read({ type: "allMids" })
+    expect(h.f).toHaveBeenCalledTimes(2)
+  })
+
+  it("different bodies are separate keys", async () => {
+    const h = harness()
+    await h.read({ type: "clearinghouseState", user: "0x1" })
+    await h.read({ type: "clearinghouseState", user: "0x2" })
+    await h.read({ type: "spotClearinghouseState", user: "0x1" })
+    expect(h.f).toHaveBeenCalledTimes(3)
+  })
+
+  it("errors are not cached", async () => {
+    let n = 0
+    const h = harness(() => (n++ === 0 ? new Response("", { status: 500 }) : new Response(JSON.stringify({ ok: 1 }))))
+    await expect(h.read({ type: "meta" })).rejects.toThrow()
+    await expect(h.read({ type: "meta" })).resolves.toEqual({ ok: 1 })
+    expect(h.f).toHaveBeenCalledTimes(2)
   })
 })

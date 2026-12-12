@@ -14,6 +14,8 @@ import { DEFAULT_MODEL } from "../explain.ts"
 import { FEEDS, fetchFeed, isNewsSource } from "../news/news.ts"
 import { fetchTrending } from "../polymarket/gamma.ts"
 import { getQuote } from "../quote/quote.ts"
+import { inflight } from "../inflight.ts"
+import { readCapped } from "../read-capped.ts"
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 export const MAX_ROUNDS = 6
@@ -109,7 +111,8 @@ function attachmentsMessage(list: Attachment[]): string | null {
 
 // ---- Tools ----
 
-export type ToolDeps = { fetch: typeof fetch; env: ChatEnv; now: () => number }
+// `signal` aborts every upstream fetch of the turn (the client went away).
+export type ToolDeps = { fetch: typeof fetch; env: ChatEnv; now: () => number; signal?: AbortSignal }
 type ToolOutput = { result: string; detail: string[]; forModel: unknown; data?: unknown; event?: ChatEvent }
 
 const TITLES: Record<ToolName, string> = {
@@ -126,23 +129,75 @@ const TITLES: Record<ToolName, string> = {
 const ticker = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9]{1,12}$/.test(v) ? v.toUpperCase() : null)
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 0 : 2 })}`
 
-async function hlInfo<T>(body: object, deps: ToolDeps): Promise<T> {
-  const res = await deps.fetch(HL_INFO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) })
-  if (!res.ok) throw new Error(`Hyperliquid answered HTTP ${res.status}`)
-  return (await res.json()) as T
+// What a failed tool tells the browser and the model. Never the upstream's own text.
+export type ToolErrorCode = "upstream_error" | "upstream_timeout" | "body_too_large"
+class ToolError extends Error {
+  code: ToolErrorCode
+  constructor(code: ToolErrorCode) {
+    super(code)
+    this.code = code
+  }
+}
+export function toolErrorCode(e: unknown): ToolErrorCode {
+  if (e instanceof ToolError) return e.code
+  if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return "upstream_timeout"
+  return "upstream_error"
+}
+
+// The tool fetches that have their own timeouts also stop when the client goes away.
+const abortable = (deps: ToolDeps): typeof fetch =>
+  deps.signal ? ((url, init) => deps.fetch(url, { ...init, signal: init?.signal ? AbortSignal.any([deps.signal!, init.signal]) : deps.signal })) : deps.fetch
+
+const MAX_UPSTREAM_BYTES = 2_000_000
+
+async function readJson(res: Response): Promise<unknown> {
+  const { text, truncated } = await readCapped(res, MAX_UPSTREAM_BYTES)
+  if (truncated) throw new ToolError("body_too_large")
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new ToolError("upstream_error")
+  }
+}
+
+// Read-only Hyperliquid info calls are shared: a short TTL cache keyed by the exact request body, and concurrent
+// identical reads share one request. Only parsed successes are cached; errors never are.
+export const HL_CACHE_MS = 5_000
+const HL_CACHE_MAX = 200
+const hlCache = new Map<string, { at: number; value: unknown }>()
+const hlPending = new Map<string, Promise<unknown>>()
+
+export async function hlInfo<T>(body: object, deps: ToolDeps): Promise<T> {
+  const key = JSON.stringify(body)
+  const hit = hlCache.get(key)
+  if (hit && deps.now() - hit.at < HL_CACHE_MS) return hit.value as T
+  return inflight(hlPending, key, async () => {
+    const signal = deps.signal ? AbortSignal.any([deps.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000)
+    const res = await deps.fetch(HL_INFO, { method: "POST", headers: { "Content-Type": "application/json" }, body: key, signal })
+    if (!res.ok) throw new ToolError("upstream_error")
+    const value = await readJson(res)
+    const at = deps.now()
+    hlCache.delete(key)
+    for (const [k, v] of hlCache) if (at - v.at >= HL_CACHE_MS) hlCache.delete(k)
+    while (hlCache.size >= HL_CACHE_MAX) hlCache.delete(hlCache.keys().next().value!)
+    hlCache.set(key, { at, value })
+    return value
+  }) as Promise<T>
 }
 
 let newsCache: { at: number; items: NewsItem[] } | null = null
 let marketCache: { at: number; markets: TrendingMarket[] } | null = null
 const CACHE_MS = 120_000
 export const resetChatCachesForTests = () => {
+  hlCache.clear()
+  hlPending.clear()
   newsCache = null
   marketCache = null
 }
 
 async function allNews(deps: ToolDeps): Promise<NewsItem[]> {
   if (newsCache && deps.now() - newsCache.at < CACHE_MS) return newsCache.items
-  const lists = await Promise.all(Object.keys(FEEDS).filter(isNewsSource).map((s) => fetchFeed(s, deps.fetch)))
+  const lists = await Promise.all(Object.keys(FEEDS).filter(isNewsSource).map((s) => fetchFeed(s, abortable(deps))))
   const items = lists.flatMap((r) => (r.ok ? r.value : [])).sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
   if (items.length) newsCache = { at: deps.now(), items }
   return items
@@ -150,7 +205,7 @@ async function allNews(deps: ToolDeps): Promise<NewsItem[]> {
 
 async function allMarkets(deps: ToolDeps): Promise<TrendingMarket[]> {
   if (marketCache && deps.now() - marketCache.at < CACHE_MS) return marketCache.markets
-  const r = await fetchTrending(deps.fetch)
+  const r = await fetchTrending(abortable(deps))
   if (!r.ok) throw new Error("Polymarket did not answer")
   marketCache = { at: deps.now(), markets: r.markets }
   return r.markets
@@ -171,7 +226,7 @@ export async function runTool(name: ToolName, args: Record<string, unknown>, ctx
       if (!ctx.address || !ADDRESS_RE.test(ctx.address)) {
         return { result: "No wallet connected", detail: [], forModel: { error: "No wallet is connected. Ask the user to connect one in the sidebar." } }
       }
-      const p: Portfolio = await fetchPortfolio(ctx.address, AbortSignal.timeout(10_000), deps.fetch)
+      const p: Portfolio = await fetchPortfolio(ctx.address, deps.signal ? AbortSignal.any([deps.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000), deps.fetch)
       const a = analyse(p, deps.now(), undefined, ctx.rules)
       return {
         result: a.steps[0].result,
@@ -217,13 +272,13 @@ export async function runTool(name: ToolName, args: Record<string, unknown>, ctx
       const u = ticker(args.underlying)
       const amount = Number(args.amount)
       if (!u || !(amount > 0)) return { result: "Need a coin and an amount", detail: [], forModel: { error: "invalid arguments" } }
-      const r = await getQuote(u, String(amount), { fetch: deps.fetch, rpcUrl: deps.env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
+      const r = await getQuote(u, String(amount), { fetch: abortable(deps), rpcUrl: deps.env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
       if (!r.ok) return { result: r.error === "no_pool" ? `No Uniswap pool for ${u}` : "Uniswap quote failed", detail: [], forModel: { error: r.error } }
       return { result: `${r.quote.amountIn} ${u} → ${Number(r.quote.amountOutUsdc).toFixed(2)} USDC`, detail: [`${r.quote.pool} on ${r.quote.chain}`], forModel: r.quote }
     }
     case "resolve_ens": {
       const n = typeof args.name === "string" ? args.name.trim().toLowerCase() : ""
-      const r = await resolveAddress(n, { fetch: deps.fetch, rpcUrl: deps.env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
+      const r = await resolveAddress(n, { fetch: abortable(deps), rpcUrl: deps.env.MIDBOOK_ETH_RPC_URL || DEFAULT_ETH_RPC_URL })
       if (!r.ok) return { result: "ENS lookup failed", detail: [], forModel: { error: "lookup failed" } }
       return { result: r.address ? `${n} resolves` : `${n} has no address`, detail: [], forModel: { name: n, resolves: r.address !== null } }
     }
@@ -268,10 +323,10 @@ async function callModel(messages: ModelMessage[], model: string, key: string, d
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Midbook" },
     body: JSON.stringify({ model, messages, tools: TOOLS, temperature: 0.2, max_tokens: MAX_TOKENS }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: deps.signal ? AbortSignal.any([deps.signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`model HTTP ${res.status}`)
-  const data = (await res.json()) as { choices?: { message?: { content?: unknown; tool_calls?: unknown } }[]; usage?: { total_tokens?: unknown } }
+  const data = (await readJson(res)) as { choices?: { message?: { content?: unknown; tool_calls?: unknown } }[]; usage?: { total_tokens?: unknown } }
   const msg = data.choices?.[0]?.message
   if (!msg) throw new Error("model reply without a message")
   const calls = Array.isArray(msg.tool_calls) ? (msg.tool_calls as ToolCall[]).filter((c) => c && typeof c.id === "string" && typeof c.function?.name === "string") : []
@@ -291,7 +346,10 @@ export async function runChat(turns: ChatTurn[], ctx: ChatContext, deps: ToolDep
     ...turns.map((t) => ({ role: t.role, content: t.content })),
   ]
   let spent = 0
+  // Nothing is emitted once the client is gone.
+  const gone = () => deps.signal?.aborted === true
   for (let round = 0; round < MAX_ROUNDS; round++) {
+    if (gone()) return spent
     if (spent >= deps.budget) {
       emit({ type: "error", error: "token_cap" })
       return spent
@@ -300,16 +358,18 @@ export async function runChat(turns: ChatTurn[], ctx: ChatContext, deps: ToolDep
     try {
       reply = await callModel(messages, model, deps.key, deps)
     } catch {
-      emit({ type: "error", error: "upstream_failed" })
+      if (!gone()) emit({ type: "error", error: "upstream_failed" })
       return spent
     }
     spent += reply.tokens
+    if (gone()) return spent
     if (reply.calls.length === 0) {
       emit({ type: "answer", text: reply.content.trim(), model })
       return spent
     }
     messages.push({ role: "assistant", content: reply.content || null, tool_calls: reply.calls })
     for (const call of reply.calls.slice(0, 4)) {
+      if (gone()) return spent
       const name = call.function.name
       if (!isToolName(name)) {
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: "unknown tool" }) })
@@ -329,12 +389,14 @@ export async function runChat(turns: ChatTurn[], ctx: ChatContext, deps: ToolDep
         if (out.event) emit(out.event)
         messages.push({ role: "tool", tool_call_id: call.id, content: clip(JSON.stringify(out.forModel), 6000) })
       } catch (e) {
-        const why = e instanceof Error ? e.message : "failed"
-        emit({ type: "tool", id: call.id, name, title: TITLES[name], status: "error", result: "Could not read it", detail: [clip(why, 120)] })
-        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: clip(why, 120) }) })
+        if (gone()) return spent
+        const code = toolErrorCode(e)
+        emit({ type: "tool", id: call.id, name, title: TITLES[name], status: "error", result: "Could not read it", detail: [code] })
+        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: code }) })
       }
     }
   }
+  if (gone()) return spent
   emit({ type: "answer", text: "I read what I could; ask me to narrow it down.", model })
   return spent
 }
