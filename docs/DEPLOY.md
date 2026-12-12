@@ -100,7 +100,7 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/x402/summary" # 402
    curl -s -o /dev/null -w '%{http_code}\n' -X POST "$D/api/explain" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'                    # 400 (origin accepted, body invalid)
    curl -s -o /dev/null -w '%{http_code}\n' -X POST "$D/api/explain" -H 'Content-Type: application/json' -H 'Origin: https://evil.example' -d '{}' # 403
-   curl -s -w ' %{http_code}\n' -X POST "$D/api/execute" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'  # 503 not_configured while HL_TESTNET_AGENT_KEY is unset
+   curl -s -w ' %{http_code}\n' -X POST "$D/api/execute" -H 'Content-Type: application/json' -H "Origin: $D" -d '{}'  # 503 not_configured on Vercel whatever HL_TESTNET_AGENT_KEY is; on the VPS, 503 not_configured while it is unset
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/quote?underlying=ETH&amount=3" -H "Origin: $D"            # 200 (live Uniswap quote; 502 rpc_failed if the RPC is down)
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/ens?address=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" -H "Origin: $D"  # 200 (name vitalik.eth)
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/quote?underlying=ETH&amount=3" -H 'Origin: https://evil.example' # 403
