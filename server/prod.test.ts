@@ -567,6 +567,17 @@ describe("/api/execute", () => {
     expect(hl).not.toHaveBeenCalled()
   })
 
+  it("answers not_configured on Vercel even with a key and a ledger path, because the day cap would be per instance", async () => {
+    await startExecute({ VERCEL: "1", HL_TESTNET_AGENT_KEY: key, MIDBOOK_LEDGER_PATH: path.join(ledgerDir, "vercel.json") })
+    expect((await approve()).status).toBe(200)
+    const r = await execute()
+    expect(r.status).toBe(503)
+    expect(json(r)).toEqual({ ok: false, error: "not_configured" })
+    expect(hl).not.toHaveBeenCalled()
+    const hlConnector = (json(await call("GET", "/api/connectors")).connectors as { id: string; capabilities: { kind: string; status: string }[] }[]).find((c) => c.id === "hyperliquid")
+    expect(hlConnector?.capabilities.find((c) => c.kind === "execute")?.status).toBe("not_configured")
+  })
+
   it("never executes when MIDBOOK_AUDIT_OFFLINE=1", async () => {
     await startExecute({ MIDBOOK_AUDIT_OFFLINE: "1", HL_TESTNET_AGENT_KEY: key })
     const r = await execute()

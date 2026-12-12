@@ -51,7 +51,9 @@ function isApiPath(pathname: string): boolean {
 // plugins. X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop
 // (see clientIp). /api/execute checks approvals against the same AuditService that /api/audit posts
 // through; the testnet signer reads HL_TESTNET_AGENT_KEY from `env` at call time, and without it
-// execute answers not_configured.
+// execute answers not_configured. On Vercel (VERCEL=1) execute always answers not_configured: each
+// function instance has its own /tmp ledger, so the day cap would be per instance (SA-11). Live
+// execution runs on one durable `pnpm start` process.
 type ProdOpts = {
   distDir: string
   env: Env
@@ -81,13 +83,14 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
     })
   const execute: ExecuteDeps = {
     audit,
-    // MIDBOOK_LEDGER_PATH: where the day cap is kept (Vercel's only writable place is /tmp).
+    // MIDBOOK_LEDGER_PATH: where the day cap is kept.
     ledger: opts.ledger ?? createLedger(env.MIDBOOK_LEDGER_PATH || path.resolve(".midbook", "m7-daily.json")),
     signer: demoSigner(env),
     fetch: fetchFn,
     now: () => now().getTime(),
   }
-  const executeOpts = { offline, env, now: () => now().getTime(), configured: () => demoSignerConfigured(env) }
+  const executionConfigured = () => env.VERCEL !== "1" && demoSignerConfigured(env)
+  const executeOpts = { offline, env, now: () => now().getTime(), configured: executionConfigured }
   const ethReadOpts = { env, fetch: fetchFn, offline, now: () => now().getTime() }
   const serveStatic = createStaticHandler(distDir)
 
@@ -116,7 +119,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
       if (pathname === "/api/news/article") return await handleNewsArticleHttp(req, res, ethReadOpts)
       if (pathname === "/api/mcp") return await handleMcpHttp(req, res, { env })
       if (pathname === "/api/x402/summary") return handleX402Http(req, res)
-      if (pathname === "/api/connectors") return handleConnectorsHttp(req, res, { env, signerConfigured: () => demoSignerConfigured(env) })
+      if (pathname === "/api/connectors") return handleConnectorsHttp(req, res, { env, signerConfigured: executionConfigured })
       if (isApiPath(pathname)) {
         res.writeHead(404, { "Content-Type": "application/json" })
         return res.end(JSON.stringify({ error: "Not found." }))
