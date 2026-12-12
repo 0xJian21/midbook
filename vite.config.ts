@@ -19,6 +19,8 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url))
 export default defineConfig({
   plugins: [react(), tailwindcss(), explainPlugin(), auditPlugin(), quotePlugin(), ensPlugin(), mcpPlugin(), polymarketPlugin(), newsPlugin(), connectorsPlugin(), chatPlugin()],
   test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.ts'] },
+  // The eager entry chunk is about 845 kB; the console, wallet and LinkMap are already lazy. 900 keeps the warning for real growth.
+  build: { chunkSizeWarningLimit: 900 },
   resolve: {
     alias: {
       '@': path.resolve(rootDir, './src'),

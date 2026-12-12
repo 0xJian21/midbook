@@ -1,9 +1,9 @@
 // Pure hedge-fix drafts. A draft is a proposal plus the M6 policy verdict on it.
 // Nothing here executes, reads the clock or does I/O; only the intent id is random. Approving only records a decision.
-import { size as formatSize, pct } from "./format"
-import { driftPct, formatUsd, type HedgeGroup } from "./hedge"
-import { DEFAULT_POLICY_CONFIG, type PolicyConfig } from "./policy/config"
-import { INITIAL_POLICY_STATE, evaluateOrder, type Decision, type PolicyState } from "./policy/policy"
+import { size as formatSize, pct } from "./format.ts"
+import { driftPct, formatUsd, type HedgeGroup } from "./hedge.ts"
+import { DEFAULT_POLICY_CONFIG, type PolicyConfig } from "./policy/config.ts"
+import { INITIAL_POLICY_STATE, evaluateOrder, type Decision, type PolicyState } from "./policy/policy.ts"
 
 export type DraftStatus = "drafted" | "approved" | "rejected"
 

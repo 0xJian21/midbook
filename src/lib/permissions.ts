@@ -1,8 +1,8 @@
 // The user's own hedge rules (Settings → Permissions), kept in this browser. They can only tighten the server's
 // M6 policy: caps are clamped to the server caps and coins to the server's market list. The server still
 // enforces its own caps on execute, so a bad stored value can never widen what is allowed.
-import { DEFAULT_POLICY_CONFIG, type PolicyConfig } from "./policy/config"
-import { DRIFT_ALERT_PCT } from "./hedge"
+import { DEFAULT_POLICY_CONFIG, type PolicyConfig } from "./policy/config.ts"
+import { DRIFT_ALERT_PCT } from "./hedge.ts"
 
 export const PERMISSIONS_KEY = "midbook.permissions.v1"
 
