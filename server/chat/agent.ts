@@ -171,9 +171,9 @@ export async function hlInfo<T>(body: object, deps: ToolDeps): Promise<T> {
   const key = JSON.stringify(body)
   const hit = hlCache.get(key)
   if (hit && deps.now() - hit.at < HL_CACHE_MS) return hit.value as T
-  return inflight(hlPending, key, async () => {
-    const signal = deps.signal ? AbortSignal.any([deps.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000)
-    const res = await deps.fetch(HL_INFO, { method: "POST", headers: { "Content-Type": "application/json" }, body: key, signal })
+  // The shared request never sees a caller's signal: one client leaving must not fail the others.
+  const shared = inflight(hlPending, key, async () => {
+    const res = await deps.fetch(HL_INFO, { method: "POST", headers: { "Content-Type": "application/json" }, body: key, signal: AbortSignal.timeout(10_000) })
     if (!res.ok) throw new ToolError("upstream_error")
     const value = await readJson(res)
     const at = deps.now()
@@ -183,6 +183,13 @@ export async function hlInfo<T>(body: object, deps: ToolDeps): Promise<T> {
     hlCache.set(key, { at, value })
     return value
   }) as Promise<T>
+  const own = deps.signal
+  if (!own) return shared
+  if (own.aborted) throw new ToolError("upstream_timeout")
+  return Promise.race([
+    shared,
+    new Promise<never>((_, reject) => own.addEventListener("abort", () => reject(new ToolError("upstream_timeout")), { once: true })),
+  ])
 }
 
 let newsCache: { at: number; items: NewsItem[] } | null = null

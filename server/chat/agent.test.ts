@@ -173,6 +173,29 @@ describe("Hyperliquid info cache", () => {
     expect(h.f).toHaveBeenCalledTimes(1)
   })
 
+  it("one caller aborting does not cancel the shared read for another", async () => {
+    let t = 1_000
+    const seen: (AbortSignal | undefined)[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const f = vi.fn(async (_u: unknown, init?: RequestInit) => {
+      seen.push(init?.signal ?? undefined)
+      await gate
+      return new Response(JSON.stringify({ ok: 1 }))
+    }) as unknown as typeof fetch
+    const ac = new AbortController()
+    const first = hlInfo<{ ok: number }>({ type: "allMids" }, { fetch: f, env: {}, now: () => t, signal: ac.signal })
+    const second = hlInfo<{ ok: number }>({ type: "allMids" }, { fetch: f, env: {}, now: () => t })
+    const firstResult = expect(first).rejects.toThrow()
+    ac.abort()
+    await firstResult
+    release()
+    await expect(second).resolves.toEqual({ ok: 1 })
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(seen[0]).toBeDefined()
+    expect(seen[0]!.aborted).toBe(false)
+  })
+
   it("repeat reads within the TTL hit the cache; after it, fetch again", async () => {
     const h = harness()
     await h.read({ type: "allMids" })
