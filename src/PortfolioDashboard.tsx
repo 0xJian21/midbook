@@ -282,6 +282,7 @@ export function PortfolioDashboard({
               onToggle={() => setCollapsed((c) => (c.includes(g.venue) ? c.filter((v) => v !== g.venue) : [...c, g.venue]))}
               coverage={coverage}
               showWallet={wallets > 1}
+              complete={view.complete}
               names={names}
               openId={open?.id ?? null}
               onRow={toggle}
@@ -296,7 +297,7 @@ export function PortfolioDashboard({
       {!wide && openRow && openRow.kind !== "prediction" && (
         <DetailSheet row={openRow} coverage={coverage.get(openRow.coin)} history={history} range={range} onClose={close} />
       )}
-      <PnlBreakdown rows={rows} by={by} onBy={setBy} />
+      <PnlBreakdown rows={rows} by={by} onBy={setBy} complete={view.complete} />
     </div>
   )
 }
@@ -312,6 +313,7 @@ function VenueCard({
   onToggle,
   coverage,
   showWallet,
+  complete,
   names,
   openId,
   onRow,
@@ -325,6 +327,8 @@ function VenueCard({
   onToggle: () => void
   coverage: Map<string, Coverage>
   showWallet: boolean
+  // False while a ticked wallet is missing: the subtotals would be partial sums.
+  complete: boolean
   names: Record<string, string>
   openId: string | null
   onRow: (id: string, trigger: HTMLElement) => void
@@ -348,9 +352,9 @@ function VenueCard({
             <span className="h-full bg-accent" style={{ width: `${share}%` }} />
           </span>
           <span className="ml-auto flex flex-wrap items-center gap-x-4 font-figure text-sm">
-            <span>{money(group.notionalUsd)}</span>
-            <span className={toneOf(group.pnlUsd)}>{signedMoney(group.pnlUsd)} uPnL</span>
-            {hl && <span className={toneOf(group.carryPerDayUsd)}>{group.carryPerDayUsd === null ? dash : `${signedUsd(group.carryPerDayUsd)}/day`}</span>}
+            <span>{money(complete ? group.notionalUsd : null)}</span>
+            <span className={toneOf(complete ? group.pnlUsd : null)}>{signedMoney(complete ? group.pnlUsd : null)} uPnL</span>
+            {hl && <span className={toneOf(complete ? group.carryPerDayUsd : null)}>{complete && group.carryPerDayUsd !== null ? `${signedUsd(group.carryPerDayUsd)}/day` : dash}</span>}
             <ChevronDown className={`size-4 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
           </span>
         </button>
@@ -467,7 +471,7 @@ function Diverging({ value, max, label }: { value: number; max: number; label: s
   )
 }
 
-function PnlBreakdown({ rows, by, onBy }: { rows: PortfolioRow[]; by: "asset" | "venue"; onBy: (b: "asset" | "venue") => void }) {
+function PnlBreakdown({ rows, by, onBy, complete }: { rows: PortfolioRow[]; by: "asset" | "venue"; onBy: (b: "asset" | "venue") => void; complete: boolean }) {
   const bars: BreakdownBar[] = breakdownOf(rows, by)
   const pnl = bars.reduce((s, b) => s + b.pnlUsd, 0)
   const carry = bars.reduce((s, b) => s + b.carryPerDayUsd, 0)
@@ -492,7 +496,8 @@ function PnlBreakdown({ rows, by, onBy }: { rows: PortfolioRow[]; by: "asset" | 
       ) : (
         <>
           <p className="text-sm">
-            Net carry at current rates: <span className={`font-figure ${toneOf(carry)}`}>{signedUsd(carry)}/day</span> · Unrealized PnL: <span className={`font-figure ${toneOf(pnl)}`}>{signedUsd(pnl)}</span>
+            Net carry at current rates: <span className={`font-figure ${toneOf(complete ? carry : null)}`}>{complete ? `${signedUsd(carry)}/day` : dash}</span> · Unrealized PnL:{" "}
+            <span className={`font-figure ${toneOf(complete ? pnl : null)}`}>{complete ? signedUsd(pnl) : dash}</span>
           </p>
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
             <span />

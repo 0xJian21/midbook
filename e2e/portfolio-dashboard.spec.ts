@@ -216,6 +216,7 @@ test("a failed wallet turns the header to dashes while the loaded wallet's rows 
   await expect(page.getByTestId("pf-row-" + ONE + ":perp:ETH")).toBeVisible()
   for (const t of ["pf-net-worth", "pf-net-delta", "pf-upnl", "pf-carry", "pf-margin"])
     await expect(page.getByTestId(t).locator("p").first()).toHaveText("—")
+  await expect(page.getByTestId("pf-breakdown")).toContainText("Net carry at current rates: — · Unrealized PnL: —")
   // Two failed requests are expected: the info API answers 500 for the failed wallet.
   errors = errors.filter((e) => !e.includes("500"))
 })
