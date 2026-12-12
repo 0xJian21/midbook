@@ -29,6 +29,7 @@ import { createSdkClient } from "./hcs/sdk-client.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
 import { demoSigner, demoSignerConfigured } from "./hl/signer.ts"
 import { handleMcpHttp, handleX402Http } from "./mcp/http.ts"
+import { SECURITY_HEADERS } from "./security-headers.ts"
 import { createStaticHandler } from "./static.ts"
 
 type Env = Record<string, string | undefined>
@@ -92,6 +93,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
   const serveStatic = createStaticHandler(distDir)
 
   return async (req, res) => {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v)
     try {
       const pathname = (req.url ?? "").split(/[?#]/)[0]
       if (pathname === "/api/explain") {
