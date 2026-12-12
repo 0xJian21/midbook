@@ -500,7 +500,6 @@ function MapView({ items, list, demo, names }: MapProps) {
               onPaneClick={() => sourceId && cancelPairing()}
               nodesDraggable={false}
               nodesFocusable={false}
-              elementsSelectable={false}
               fitView
               fitViewOptions={{ padding: 0.15 }}
               colorMode="dark"
