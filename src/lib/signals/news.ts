@@ -67,7 +67,7 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "obj
 const isText = (x: unknown): x is string => typeof x === "string"
 const isSource = (x: unknown): x is NewsSourceId => isText(x) && (NEWS_SOURCES as readonly string[]).includes(x)
 
-function isItem(x: unknown): x is NewsItem {
+export function isItem(x: unknown): x is NewsItem {
   return (
     isRecord(x) &&
     isText(x.title) &&

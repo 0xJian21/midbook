@@ -1,8 +1,8 @@
 // The signals feed (v4): news from the four outlets, live Polymarket markets and trending tokens, loaded together and
 // shared by the right panel and the empty chat. Cached for two minutes per page. Every string is untrusted data.
-import { fetchFeed } from "./news"
-import { fetchTrending } from "./polymarket"
-import { fetchTrendingTokens } from "./tokens"
+import { fetchFeed, isItem } from "./news"
+import { fetchTrending, parseMarket } from "./polymarket"
+import { fetchTrendingTokens, parseToken } from "./tokens"
 import { NEWS_SOURCES, SIGNAL_UNDERLYINGS, mentions, type NewsItem, type TrendingMarket, type TrendingToken } from "./types"
 
 export type Feed = { news: NewsItem[]; markets: TrendingMarket[]; tokens: TrendingToken[]; failed: ("news" | "markets" | "tokens")[] }
@@ -43,15 +43,24 @@ export function loadFeed(force = false): Promise<Feed> {
   return feed
 }
 
-// The last feed read in this tab (10 minutes at most), shown at once while a fresh read runs.
+// The last feed read in this tab (10 minutes at most), shown at once while a fresh read runs. Parsed again like a
+// fresh reply, so a link or image that does not pass the same checks never renders from storage.
 const LAST_KEY = "midbook.feed.v1"
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
 export function lastFeed(): Feed | null {
   if (typeof sessionStorage === "undefined") return null
+  let x: { at?: unknown; f?: Partial<Record<keyof Feed, unknown>> } | null
   try {
-    const x = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as { at: number; f: Feed } | null
-    return x && Date.now() - x.at < 600_000 ? x.f : null
+    x = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null")
   } catch {
     return null
+  }
+  if (!x?.f || typeof x.at !== "number" || !(Date.now() - x.at < 600_000)) return null
+  return {
+    news: list(x.f.news).filter(isItem),
+    markets: list(x.f.markets).map(parseMarket).filter((m): m is TrendingMarket => m !== null),
+    tokens: list(x.f.tokens).map(parseToken).filter((t): t is TrendingToken => t !== null),
+    failed: list(x.f.failed).filter((s): s is Feed["failed"][number] => s === "news" || s === "markets" || s === "tokens"),
   }
 }
 
