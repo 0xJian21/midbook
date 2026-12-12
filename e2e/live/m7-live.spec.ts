@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 // M7 LIVE PROOF. Places ONE real ~$15 marketable IOC on Hyperliquid TESTNET through the real app flow
-// (state intent, approve, Execute, Confirm) and waits for the Hedera testnet audit row.
+// (state intent, approve, Execute, Confirm) and waits for the audit row.
 // Run only by the operator, with Jian's OK: `pnpm test:live:m7`. Never in `pnpm test` or CI.
 // Afterwards close the position: `pnpm hl:close --coin SOL`. Prints no key, signature or address.
 const COIN = process.env.M7_LIVE_COIN === "ETH" ? "ETH" : "SOL"

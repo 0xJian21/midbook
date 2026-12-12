@@ -63,8 +63,8 @@ async function expectLanding(page: Page) {
   await expect(hero.getByRole("img", { name: "The Midbook mascot" })).toBeVisible()
   await expect(page.getByTestId("hero-new")).toContainText("New")
   const chips = hero.getByTestId("orbit-chip")
-  await expect(chips).toHaveCount(5)
-  for (const name of ["Hyperliquid", "Uniswap", "Hedera", "Polymarket", "ENS"]) await expect(chips.filter({ hasText: name })).toHaveCount(1)
+  await expect(chips).toHaveCount(4)
+  for (const name of ["Hyperliquid", "Uniswap", "Polymarket", "ENS"]) await expect(chips.filter({ hasText: name })).toHaveCount(1)
   await expect(hero.locator("img:not([src^='data:']):not([src^='/'])")).toHaveCount(0)
   const cta = hero.getByRole("link", { name: "Try Midbook" })
   await expect(cta).toBeVisible()
@@ -77,7 +77,7 @@ async function expectLanding(page: Page) {
   await expect(page.getByTestId("header-try")).toHaveAttribute("href", "/app")
   await expect(page.locator("header a")).toHaveCount(2)
   const strip = page.getByTestId("integrations")
-  await expect(strip.getByRole("listitem")).toHaveCount(5)
+  await expect(strip.getByRole("listitem")).toHaveCount(4)
   for (const name of ["Telegram", "x402", "MCP"]) await expect(strip.getByText(name)).toHaveCount(0)
 
   const titles: Record<string, string> = {
@@ -95,28 +95,28 @@ async function expectLanding(page: Page) {
   }
 
   // A strip of real app screens under the hero.
-  await expect(page.getByTestId("product-strip").getByRole("img")).toHaveCount(6)
+  await expect(page.getByTestId("product-strip").getByRole("img")).toHaveCount(5)
 
   // Connect plays the app's flow: Sign in, the login modal, then your wallets appear, then venues turn Active.
   const connect = page.getByTestId("connect-flow")
   await connect.scrollIntoViewIfNeeded()
-  await expect(connect.getByTestId("connect-venue")).toHaveCount(5)
+  await expect(connect.getByTestId("connect-venue")).toHaveCount(4)
   await expect(connect.getByTestId("connect-book")).toHaveAttribute("data-open", "false")
   await playUntil(page, async () => (await connect.getByTestId("connect-venue").last().getAttribute("data-on")) === "true")
   await expect(connect.getByTestId("connect-book")).toHaveAttribute("data-open", "true")
   await expect(connect.getByText("Main book")).toBeVisible()
   await expect(connect).not.toContainText("0x")
 
-  // Ask: tool cards, the answer, the intent with its permission and session key, Approve, filled, the receipt.
+  // Ask: tool cards, the answer, the intent with its permission and session key, Approve, filled, the audit record.
   const ask = page.getByTestId("ask-flow")
   await ask.scrollIntoViewIfNeeded()
-  // Fast-forward to the receipt's step only: its 500 ms fade runs on real time, inside the last step's hold.
-  await playUntil(page, async () => (await ask.getByTestId("ask-receipt").getAttribute("class"))!.includes("opacity-100"))
-  await expect(ask.getByTestId("ask-receipt")).toHaveCSS("opacity", "1")
+  // Fast-forward to the audit record's step only: its 500 ms fade runs on real time, inside the last step's hold.
+  await playUntil(page, async () => (await ask.getByTestId("ask-audit").getAttribute("class"))!.includes("opacity-100"))
+  await expect(ask.getByTestId("ask-audit")).toHaveCSS("opacity", "1")
   await expect(ask.getByTestId("ask-intent")).toContainText("Sell 0.10 ETH-PERP")
   await expect(ask.getByTestId("ask-intent")).toContainText("Permission: Hedge drift ≤ $500 per order, from Settings")
   await expect(ask.getByTestId("ask-intent")).toContainText("New session key, single use, expires in 10 min")
-  await expect(ask.getByTestId("ask-receipt")).toContainText("Receipt on Hedera")
+  await expect(ask.getByTestId("ask-audit")).toContainText("Recorded in the audit log")
 
   // News: live stories with their pictures, attached as chips.
   const news = page.getByTestId("news-live")
@@ -162,7 +162,7 @@ async function expectLanding(page: Page) {
   const footer = page.getByTestId("footer")
   await expect(footer.getByText("An agent for your whole on-chain portfolio")).toBeVisible()
   await expect(footer.getByRole("navigation", { name: "Footer" }).getByRole("link")).toHaveCount(3)
-  await expect(footer.getByTestId("built-on").getByRole("listitem")).toHaveCount(5)
+  await expect(footer.getByTestId("built-on").getByRole("listitem")).toHaveCount(4)
   await expect(footer.getByText(/not audited/)).toBeVisible()
 
   // No preview or example labels, and no claims that would not be true today.

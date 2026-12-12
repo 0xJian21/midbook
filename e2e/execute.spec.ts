@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mockAuditPosting } from "./fixtures/mock-audit"
 
-// /api/execute and /api/audit are mocked: nothing here reaches Hyperliquid or Hedera.
+// /api/execute and /api/audit are mocked: nothing here reaches or Hyperliquid.
 const SIZES = [
   { name: "1440", width: 1440, height: 900 },
   { name: "390", width: 390, height: 844 },
@@ -41,7 +41,6 @@ async function noHorizontalOverflow(page: Page) {
 
 const executedRow = {
   sequenceNumber: 200,
-  consensusTimestamp: null,
   envelope: {
     v: 1,
     ts: "2026-12-05T10:01:00.000Z",

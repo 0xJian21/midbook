@@ -3,7 +3,7 @@ import { DEMO_PORTFOLIO } from "../src/lib/demo"
 import { mockAuditPosting } from "./fixtures/mock-audit"
 
 // The model-backed chat. POST /api/chat is mocked with the NDJSON events the server streams; nothing
-// reaches OpenRouter, Hyperliquid, Polymarket or Hedera.
+// reaches OpenRouter, Hyperliquid or Polymarket.
 const ndjson = (events: object[]) => (route: Route) =>
   route.fulfill({ status: 200, headers: { "content-type": "application/x-ndjson" }, body: events.map((e) => JSON.stringify(e)).join("\n") + "\n" })
 

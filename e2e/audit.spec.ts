@@ -3,9 +3,7 @@ import { ADDRESS, clearinghouse, meta, spot } from "./fixtures/hedge"
 import { mockAudit, liveAudit, unconfiguredAudit } from "./fixtures/mock-audit"
 import { mockInfo } from "./fixtures/mock-info"
 
-const TOPIC_URL = "https://hashscan.io/testnet/topic/0.0.7654321"
-
-test("live topic: badges, topic link and per-message links", async ({ page }) => {
+test("live trail: badges and events, no external links", async ({ page }) => {
   await mockAudit(page, liveAudit)
   await page.goto("/app/portfolio?tab=activity")
   const panel = page.getByRole("region", { name: "Audit log" })
@@ -13,43 +11,27 @@ test("live topic: badges, topic link and per-message links", async ({ page }) =>
   await expect(panel.getByText("Live", { exact: true })).toBeVisible()
   await expect(panel.getByText("Demo data")).toHaveCount(0)
 
-  const topic = panel.getByRole("link", { name: "Topic 0.0.7654321 on HashScan" })
-  await expect(topic).toHaveAttribute("href", TOPIC_URL)
-  await expect(topic).toHaveAttribute("target", "_blank")
-  await expect(topic).toHaveAttribute("rel", "noopener noreferrer")
-
   const newest = panel.getByTestId("audit-event-12")
   await expect(newest).toContainText("Drift alert")
   await expect(newest).toContainText("ETH drift -3.50%")
-  // Per-message HashScan pages 404, so every link is the topic page; the entry is identified by text.
-  await expect(newest.getByRole("link")).toHaveAttribute("href", TOPIC_URL)
   await expect(newest).toContainText("#12")
-  // The consensus timestamp is only a tooltip on the sequence number, never visible text.
-  await expect(newest.getByText("#12")).toHaveAttribute("title", "1764928800.000000001")
-  await expect(panel.getByTestId("audit-event-11").getByRole("link")).toHaveAttribute("href", TOPIC_URL)
-  await expect(panel.getByTestId("audit-event-11").getByText("#11")).toHaveAttribute("title", "1764928700.000000001")
   const denied = panel.getByTestId("audit-event-10")
   await expect(denied.getByText("Denied", { exact: true })).toBeVisible()
   await expect(denied).toContainText("ETH sell $9,000.00 (over the $500 per-order cap)")
   await expect(panel.getByTestId("audit-event-9")).toContainText("Open hedge denied: over the $500 per-order cap")
   const text = await panel.innerText()
-  expect(text).not.toMatch(/open_hedge|over_cap|over_order_cap|within_caps|Draft event|consensus|\d{10}\.\d{9}/)
-  const hrefs = await panel.getByRole("link").evaluateAll((els) => els.map((a) => a.getAttribute("href")))
-  expect(hrefs.length).toBeGreaterThan(0)
-  for (const href of hrefs) {
-    expect(href).toBe(TOPIC_URL)
-    expect(href).not.toContain("/message/")
-  }
+  expect(text).not.toMatch(/open_hedge|over_cap|over_order_cap|within_caps|Draft event/)
+  await expect(panel.getByRole("link")).toHaveCount(0)
   const rows = panel.getByTestId(/^audit-event-/)
   await expect(rows.first()).toHaveAttribute("data-testid", "audit-event-12")
 })
 
-test("unconfigured: demo data and no HashScan message links", async ({ page }) => {
+test("offline: demo data and no links", async ({ page }) => {
   await mockAudit(page, unconfiguredAudit)
   await page.goto("/app/portfolio?tab=activity")
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByText("Demo data", { exact: true })).toBeVisible()
-  await expect(panel.getByText("No Hedera topic configured: showing demo events")).toBeVisible()
+  await expect(panel.getByText("The server keeps no audit log here: showing demo events")).toBeVisible()
   await expect(panel.getByText("Live", { exact: true })).toHaveCount(0)
   await expect(panel.getByTestId(/^audit-event-/).first()).toBeVisible()
   await expect(panel.getByRole("link")).toHaveCount(0)
@@ -96,19 +78,9 @@ test("the panel is read-only: no post button and no POST request", async ({ page
   expect(methods.filter((m) => m !== "GET")).toEqual([])
 })
 
-test("page load makes no request to Hedera, HashScan or Hashgraph hosts", async ({ page }) => {
-  const hosts: string[] = []
-  page.on("request", (r) => hosts.push(new URL(r.url()).hostname))
-  await mockAudit(page, liveAudit)
-  await page.goto("/app/portfolio?tab=activity")
-  await expect(page.getByTestId("audit-event-12")).toBeVisible()
-  expect(hosts.filter((h) => /hedera|hashscan|hashgraph/i.test(h))).toEqual([])
-})
-
 test("old on-chain event codes (draft_event, drafted, approved, rejected) render as human labels", async ({ page }) => {
   const stored = (seq: number, kind: string, decision: string, reason: string) => ({
     sequenceNumber: seq,
-    consensusTimestamp: `17649287${seq}.000000001`,
     envelope: {
       v: 1,
       ts: "2026-12-05T09:58:00.000Z",
@@ -128,8 +100,6 @@ test("old on-chain event codes (draft_event, drafted, approved, rejected) render
   })
   await mockAudit(page, {
     configured: true,
-    network: "testnet",
-    topicId: "0.0.7654321",
     events: [
       stored(24, "rejected", "allow", "within_caps"),
       stored(23, "approved", "allow", "within_caps"),

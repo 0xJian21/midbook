@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// Everything is mocked: no request reaches Hyperliquid, an Ethereum RPC or Hedera.
+// Everything is mocked: no request reaches Hyperliquid, or an Ethereum RPC.
 const cap = (kind: string, label: string, status: string) => ({ kind, label, status })
 const connector = (id: string, name: string, status: string, capabilities: ReturnType<typeof cap>[]) => ({
   id,
@@ -16,7 +16,6 @@ const CONNECTORS = {
     connector("hyperliquid", "Hyperliquid", "live", [cap("read", "Read", "live"), cap("execute", "Execute testnet", "testnet")]),
     connector("uniswap", "Uniswap v3", "read_only", [cap("quote", "Quote", "read_only")]),
     connector("ens", "ENS", "read_only", [cap("resolve", "Resolve", "read_only")]),
-    connector("hedera", "Hedera HCS", "live", [cap("read", "Read log", "live"), cap("audit", "Post audit", "not_configured")]),
     connector("mcp", "MCP server", "read_only", [cap("tools", "Read tools", "read_only")]),
     connector("x402", "x402 paywall", "read_only", [cap("paywall", "402 challenge", "read_only")]),
     connector("telegram", "Telegram bot", "configured", [cap("alerts", "Alerts", "configured")]),
@@ -70,7 +69,7 @@ test("a plugin opens its connect flow: tabs across the top, a live check, the st
   await page.getByTestId("plugin-item-hyperliquid").click()
   const card = page.getByTestId("plugin-card-hyperliquid")
   await expect(card.getByTestId("plugin-tab-hyperliquid")).toHaveAttribute("aria-selected", "true")
-  await expect(card.getByRole("tab")).toHaveCount(6)
+  await expect(card.getByRole("tab")).toHaveCount(5)
   await expect(card.getByTestId("plugin-live-hyperliquid")).toHaveText("Live now: ETH mid $3,412.50")
   await expect(card.getByTestId("plugin-steps").getByRole("listitem")).toHaveCount(4)
   await expect(card.getByTestId("plugin-steps")).toContainText("Step 1")
@@ -97,9 +96,9 @@ test("a plugin opens its connect flow: tabs across the top, a live check, the st
 
 test("a live check that fails says so plainly", async ({ page }) => {
   await mockConnectors(page)
-  await page.route("**/api/audit", (route) => route.fulfill(json(502, { ok: false, error: "mirror_unavailable" })))
-  await page.goto("/app/settings?s=plugins&c=hedera")
-  await expect(page.getByTestId("plugin-live-hedera")).toContainText("Not reachable: Audit read failed (mirror_unavailable)")
+  await page.route("**/api/ens?*", (route) => route.fulfill(json(502, { ok: false, error: "rpc_failed" })))
+  await page.goto("/app/settings?s=plugins&c=ens")
+  await expect(page.getByTestId("plugin-live-ens")).toContainText("Not reachable: No name returned (RPC failed or no reverse record)")
 })
 
 test("a failed plugin list shows an error with Retry, never a fake list", async ({ page }) => {

@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 
-// M7 live proof ONLY: places one real order on Hyperliquid TESTNET and posts to the Hedera testnet
-// topic. The operator runs it by hand (`pnpm test:live:m7`); it is not part of `pnpm test` or CI.
-// The dev server gets .env through node --env-file, so HL_TESTNET_* and HEDERA_* stay server-side.
+// M7 live proof ONLY: places one real order on Hyperliquid TESTNET and records it in the audit
+// log. The operator runs it by hand (`pnpm test:live:m7`); it is not part of `pnpm test` or CI.
+// The dev server gets .env through node --env-file, so HL_TESTNET_* stays server-side.
 export default defineConfig({
   testDir: "./e2e/live",
   timeout: 180_000,
