@@ -1,7 +1,10 @@
 // GET /api/freeze -> { ok, frozen, updatedAt }; POST /api/freeze { frozen: boolean } toggles the M6 freeze that
 // /api/execute enforces. Same guards as /api/execute: explain origin allowlist and a per-IP rate limit (refused
 // requests never read the body), then same-origin JSON capped at 4 KB, strict body, fixed error codes.
-// Anyone who passes those guards can toggle: unfreezing has no stronger proof (see docs/SECURITY_AUDIT.md SA-22).
+// Freezing needs nothing more. Unfreezing also needs the operator token (MIDBOOK_FREEZE_ADMIN_TOKEN, sent as
+// X-Midbook-Freeze-Token) because Origin and Host can be forged by a non-browser client (docs/SECURITY_AUDIT.md SA-22).
+// With the token unset, unfreezing over HTTP is disabled; the operator unfreezes on the host.
+import { createHash, timingSafeEqual } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { RateWindows } from "../explain-guard.ts"
 import type { FreezeStore } from "../execute/freeze.ts"
@@ -20,8 +23,21 @@ export const resetFreezeGuardForTests = () => {
   writeWindows.clear()
 }
 
+const digest = (v: string) => createHash("sha256").update(v).digest()
+
+// Equal-length digests, so the comparison time does not depend on where or whether the strings differ.
+function tokenMatches(sent: string | string[] | undefined, expected: string): boolean {
+  if (typeof sent !== "string" || sent === "") return false
+  return timingSafeEqual(digest(sent), digest(expected))
+}
+
 // Transport-free request logic, so it is testable without a server.
-export async function handleFreeze(req: AuditRequest, store: FreezeStore, now: () => number = Date.now): Promise<Reply> {
+export async function handleFreeze(
+  req: AuditRequest,
+  store: FreezeStore,
+  now: () => number = Date.now,
+  adminToken = "",
+): Promise<Reply> {
   if (req.method === "GET") return { status: 200, json: { ok: true, ...store.get() } }
   if (req.method !== "POST") return fail(405, "method_not_allowed")
   const g = await guardedJson(req, false, "invalid_request")
@@ -30,8 +46,13 @@ export async function handleFreeze(req: AuditRequest, store: FreezeStore, now: (
   if (typeof b !== "object" || b === null || Array.isArray(b) || Object.keys(b).join() !== "frozen" || typeof (b as { frozen: unknown }).frozen !== "boolean") {
     return fail(400, "invalid_request")
   }
+  const frozen = (b as { frozen: boolean }).frozen
+  if (!frozen) {
+    if (adminToken === "") return fail(403, "unfreeze_disabled")
+    if (!tokenMatches(req.headers?.["x-midbook-freeze-token"], adminToken)) return fail(403, "unauthorized")
+  }
   try {
-    return { status: 200, json: { ok: true, ...store.set((b as { frozen: boolean }).frozen, now()) } }
+    return { status: 200, json: { ok: true, ...store.set(frozen, now()) } }
   } catch {
     return fail(500, "freeze_unavailable")
   }
@@ -52,5 +73,5 @@ export async function handleFreezeHttp(
     sameOriginGet: read,
   })
   if (refused) return sendReply(req, res, refused)
-  sendReply(req, res, await adaptNode(req, (r) => handleFreeze(r, store, opts.now)))
+  sendReply(req, res, await adaptNode(req, (r) => handleFreeze(r, store, opts.now, opts.env.MIDBOOK_FREEZE_ADMIN_TOKEN?.trim())))
 }

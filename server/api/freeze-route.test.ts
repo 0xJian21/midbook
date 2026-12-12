@@ -44,6 +44,52 @@ describe("handleFreeze", () => {
     expect(s.set).not.toHaveBeenCalled()
   })
 
+  describe("unfreeze admin token", () => {
+    const TOKEN = "s3cret-operator-token"
+    const unfreeze = (token?: string | string[]) =>
+      post('{"frozen":false}', { headers: { ...ok, ...(token === undefined ? {} : { "x-midbook-freeze-token": token }) } })
+
+    it("refuses unfreeze with unfreeze_disabled when no token is configured", async () => {
+      const s = store()
+      expect(await handleFreeze(unfreeze(TOKEN), s)).toEqual({ status: 403, json: { ok: false, error: "unfreeze_disabled" } })
+      expect(s.set).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ["missing", undefined],
+      ["empty", ""],
+      ["an array", [TOKEN, TOKEN]],
+      ["wrong", "wrong-token-value!!!!"],
+      ["a different length", "x"],
+      ["a prefix of the token", TOKEN.slice(0, -1)],
+      ["the token plus more", `${TOKEN}-more`],
+    ])("refuses unfreeze with unauthorized when the header is %s", async (_, sent) => {
+      const s = store()
+      const r = await handleFreeze(unfreeze(sent), s, undefined, TOKEN)
+      expect(r).toEqual({ status: 403, json: { ok: false, error: "unauthorized" } })
+      expect(JSON.stringify(r)).not.toContain(TOKEN)
+      expect(s.set).not.toHaveBeenCalled()
+    })
+
+    it("unfreezes with the right token", async () => {
+      const s = store()
+      expect(await handleFreeze(unfreeze(TOKEN), s, () => 7, TOKEN)).toMatchObject({ status: 200, json: { ok: true, frozen: false } })
+      expect(s.set).toHaveBeenCalledWith(false, 7)
+    })
+
+    it("freezing needs no token, whether or not one is configured", async () => {
+      for (const adminToken of ["", TOKEN]) {
+        const s = store()
+        expect(await handleFreeze(post('{"frozen":true}'), s, undefined, adminToken)).toMatchObject({ status: 200, json: { frozen: true } })
+        expect(s.set).toHaveBeenCalledWith(true, expect.any(Number))
+      }
+    })
+
+    it("still validates the body before the token", async () => {
+      expect(await handleFreeze(post('{"frozen":"no"}'), store(), undefined, TOKEN)).toMatchObject({ status: 400 })
+    })
+  })
+
   it("answers freeze_unavailable when the write fails", async () => {
     const s = store()
     s.set.mockImplementation(() => {
@@ -55,8 +101,8 @@ describe("handleFreeze", () => {
 
 describe("handleFreezeHttp guard", () => {
   beforeEach(resetFreezeGuardForTests)
-  async function call(method: string, headers: Record<string, string>, env: Record<string, string> = {}, s = store(), ip = "10.0.0.1") {
-    const req = Object.assign(Readable.from([Buffer.from('{"frozen":true}')]), { method, headers, socket: { remoteAddress: ip } }) as unknown as IncomingMessage
+  async function call(method: string, headers: Record<string, string>, env: Record<string, string> = {}, s = store(), ip = "10.0.0.1", body = '{"frozen":true}') {
+    const req = Object.assign(Readable.from([Buffer.from(body)]), { method, headers, socket: { remoteAddress: ip } }) as unknown as IncomingMessage
     const out = { status: 0, headers: {} as Record<string, string>, body: "" }
     const res = {
       setHeader: (k: string, v: string) => void (out.headers[k.toLowerCase()] = v),
@@ -68,6 +114,21 @@ describe("handleFreezeHttp guard", () => {
     await handleFreezeHttp(s, req, res, { env, now: () => 1000 })
     return { out, s }
   }
+
+  it("reads the token from env, trimmed: whitespace-only means unfreeze_disabled; the right header unfreezes", async () => {
+    const body = '{"frozen":false}'
+    const blank = await call("POST", ok, { MIDBOOK_FREEZE_ADMIN_TOKEN: "   " }, store(), "10.0.0.3", body)
+    expect(blank.out.status).toBe(403)
+    expect(JSON.parse(blank.out.body)).toEqual({ ok: false, error: "unfreeze_disabled" })
+    expect(blank.s.set).not.toHaveBeenCalled()
+    const env = { MIDBOOK_FREEZE_ADMIN_TOKEN: "  tok-123  " }
+    const wrong = await call("POST", { ...ok, "x-midbook-freeze-token": "nope" }, env, store(), "10.0.0.4", body)
+    expect(JSON.parse(wrong.out.body)).toEqual({ ok: false, error: "unauthorized" })
+    expect(wrong.s.set).not.toHaveBeenCalled()
+    const right = await call("POST", { ...ok, "x-midbook-freeze-token": "tok-123" }, env, store(), "10.0.0.5", body)
+    expect(right.out.status).toBe(200)
+    expect(right.out.body).not.toContain("tok-123")
+  })
 
   it("403s a disallowed origin on POST before reading the body or touching state", async () => {
     const { out, s } = await call("POST", { ...ok, origin: "http://evil.example" })

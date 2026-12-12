@@ -28,6 +28,8 @@ export type AuditRequest = {
     "content-length"?: string
     // The approval token, sent only with kind "approved". Never part of the HCS message.
     "x-midbook-approval"?: string | string[]
+    // The operator token, sent only to unfreeze via /api/freeze.
+    "x-midbook-freeze-token"?: string | string[]
   }
   // Called only after the origin, offline, content-type and declared-length checks. Resolves to the
   // raw body text, or null when the body is over MAX_BODY_BYTES.

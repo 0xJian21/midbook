@@ -551,7 +551,8 @@ describe("/api/execute", () => {
   })
 
   it("a frozen server refuses /api/execute with 423 before Hyperliquid, and unfreezing restores it", async () => {
-    await startExecute({ HL_TESTNET_AGENT_KEY: key })
+    const adminToken = "operator-token-for-test"
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_FREEZE_ADMIN_TOKEN: adminToken })
     await approve()
     expect(json(await call("GET", "/api/freeze", { headers: { "sec-fetch-site": "same-origin" } }))).toEqual({ ok: true, frozen: false, updatedAt: null })
     const f = await postTo("/api/freeze", '{"frozen":true}')
@@ -561,7 +562,14 @@ describe("/api/execute", () => {
     expect(r.status).toBe(423)
     expect(json(r)).toEqual({ ok: false, error: "frozen" })
     expect(hl).not.toHaveBeenCalled()
-    expect((await postTo("/api/freeze", '{"frozen":false}')).status).toBe(200)
+    // Without the operator token the server stays frozen.
+    const refused = await postTo("/api/freeze", '{"frozen":false}')
+    expect(refused.status).toBe(403)
+    expect(json(refused)).toEqual({ ok: false, error: "unauthorized" })
+    expect((await execute()).status).toBe(423)
+    const unfrozen = await postTo("/api/freeze", '{"frozen":false}', { "x-midbook-freeze-token": adminToken })
+    expect(unfrozen.status).toBe(200)
+    expect(unfrozen.body).not.toContain(adminToken)
     expect(json(await execute())).toMatchObject({ ok: true, status: "filled" })
     expect(exchangeCalls()).toHaveLength(1)
   })
