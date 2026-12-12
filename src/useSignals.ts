@@ -4,9 +4,6 @@ import { sourceForUrl } from "@/lib/signals/news"
 import { addSelected, MAX_SELECTED, takeDragging } from "@/lib/signals/selection"
 import { parseSignal, SIGNAL_MIME } from "@/lib/signals/drop"
 
-// The chat the user is looking at, if any.
-export const chatIdOf = (pathname: string) => pathname.match(/^\/app\/c\/([^/]+)/)?.[1] ?? null
-
 // A link dropped from another tab: only https on the news allowlist, resolved to its story like "Paste a URL".
 function droppedUrl(e: DragEvent): string | null {
   const raw = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain")).split("\n")[0]?.trim() ?? ""

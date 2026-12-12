@@ -80,7 +80,7 @@ test("chat opens the template: chart, stats, preview-only Polymarket leg, perp l
   // The demo's focus group is SOL; the entry is the (mocked) live Hyperliquid mark.
   await expect(t.getByTestId("ph-underlying")).toHaveValue("SOL")
   await expect(t.getByTestId("ph-entry")).toContainText("Entry $100.00 (the live Hyperliquid mark)")
-  // The chat trends step (Track 4) also calls the endpoint; the template asks for its one underlying.
+  // The chat trends step also calls the endpoint; the template asks for its one underlying.
   expect(trendingCalls.some((u) => u.endsWith("underlyings=SOL"))).toBe(true)
   // The $120 rally market comes first for a short; YES pays on the rise; stake 5% of $100.
   await expect(t.getByTestId("ph-market")).toHaveValue("1")

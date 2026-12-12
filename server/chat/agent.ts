@@ -1,4 +1,4 @@
-// The chat agent (v4 Track 2): one user turn, answered by an OpenRouter model that can call a fixed set of read-only
+// The chat agent: one user turn, answered by an OpenRouter model that can call a fixed set of read-only
 // tools. Everything a tool returns is untrusted data (feeds, markets, chain reads) and is handed to the model as data.
 // Nothing here signs, orders or moves funds: draft_intent and hedge_calculator only tell the browser to show a card,
 // and the browser states the intent through the M6 policy and the single-use approval as before.

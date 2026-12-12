@@ -1,4 +1,4 @@
-// Trending tokens from CoinGecko's public, keyless API (v4 Track 2): the trending list, then one markets call for
+// Trending tokens from CoinGecko's public, keyless API: the trending list, then one markets call for
 // prices, 24h change and a 7-day sparkline. Read-only GETs; every field is rebuilt and capped. Untrusted data.
 import type { TrendingToken } from "../../src/lib/signals/types.ts"
 import { readCapped } from "../read-capped.ts"

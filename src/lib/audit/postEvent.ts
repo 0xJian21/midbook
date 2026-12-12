@@ -152,7 +152,7 @@ export async function postDraftEvent(e: DraftEvent, scope: "demo" | "live"): Pro
   }
 }
 
-// Anchors one session's decision trail (Track 6): posts its hash and counts, and keeps the receipt. Returns the row.
+// Anchors one session's decision trail: posts its hash and counts, and keeps the receipt. Returns the row.
 export async function postLedger(e: Extract<AuditEvent, { type: "session_ledger" }>): Promise<AuditListItem | null> {
   try {
     const res = await fetch("/api/audit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(e) })

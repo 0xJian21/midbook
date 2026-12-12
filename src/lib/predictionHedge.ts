@@ -1,4 +1,4 @@
-// Pure logic of the "Perp + prediction-market hedge" template (Track 5): the form in, the two legs out.
+// Pure logic of the "Perp + prediction-market hedge" template: the form in, the two legs out.
 // The Hyperliquid perp leg becomes a normal M6-checked intent (the same Draft the chat states, so it goes
 // through the same audit post, approval token and /api/execute). The Polymarket leg is a preview intent only:
 // Midbook never places Polymarket orders. No I/O, no clock; only the intent id is random.
@@ -189,7 +189,7 @@ export function polymarketIntent(form: HedgeForm, hm: HedgeMarket): PolymarketPr
   }
 }
 
-const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
+export const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
 
 // The plain-words reading of the combined position, a few short sentences.
 export function explainHedge(form: HedgeForm, hm: HedgeMarket, payoff: Payoff): string[] {

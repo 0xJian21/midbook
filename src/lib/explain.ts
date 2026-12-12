@@ -66,7 +66,7 @@ export type ExplainInput = {
   thresholds: { driftPct: number; liqDistancePct: number }
   netPnl: NetPnl
   account: Account
-  // Optional news sources the user attached (Track 3). Untrusted third-party text: delimited as data in the prompt,
+  // Optional news sources the user attached. Untrusted third-party text: delimited as data in the prompt,
   // cited by title only, and never a source of figures.
   sources?: AttachedSource[]
 }

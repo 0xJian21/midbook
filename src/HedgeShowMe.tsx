@@ -11,6 +11,7 @@ export function HedgeShowMe({ underlying, side }: { underlying: string; side: "l
   const [step, setStep] = useState(0)
   useEffect(() => {
     if (!open) return
+    // oxlint-disable-next-line react/set-state-in-effect -- restart the walkthrough on open or replay
     setStep(0)
     const ts = [setTimeout(() => setStep(1), 500), setTimeout(() => setStep(2), 1500), setTimeout(() => setStep(3), 2600)]
     return () => ts.forEach(clearTimeout)

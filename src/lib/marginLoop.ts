@@ -1,4 +1,4 @@
-// The spot-margin loop (v4 Track 5): supply your USDC, borrow more on Aave v3, buy ETH spot with all of it and keep it
+// The spot-margin loop: supply your USDC, borrow more on Aave v3, buy ETH spot with all of it and keep it
 // supplied, then short the same ETH on Hyperliquid. Delta-neutral; it earns funding plus the ETH supply rate and pays
 // the USDC borrow rate. Both legs can be liquidated: the spot leg if ETH falls, the short if ETH rises.
 export type AaveRates = { wethSupplyApr: number; wethLtv: number; wethLiquidationThreshold: number; usdcBorrowApr: number }
@@ -62,4 +62,20 @@ export function loop(i: LoopInput) {
     warn: healthFactor < WARN_HF || downside < WARN_DISTANCE || upside < WARN_DISTANCE,
     overLtv: i.leverage > maxLeverage,
   }
+}
+
+export const RATES_KEY = "midbook.aave.v1"
+export function cachedRates(): AaveRates | undefined {
+  try {
+    const c = JSON.parse(localStorage.getItem(RATES_KEY) ?? "null") as { at: number; r: AaveRates } | null
+    return c && Date.now() - c.at < 6 * 3600_000 ? c.r : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Read when the console opens, so the margin card has rates before anyone opens LP.
+export function warmAaveRates() {
+  if (cachedRates()) return
+  fetchAaveRates().then((r) => localStorage.setItem(RATES_KEY, JSON.stringify({ at: Date.now(), r })), () => {})
 }

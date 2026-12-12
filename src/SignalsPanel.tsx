@@ -81,6 +81,7 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
       () => setFeed({ state: "error" }),
     )
   }
+  // oxlint-disable-next-line react/set-state-in-effect -- the initial feed load
   useEffect(() => load(), [])
 
   const entries = useMemo(() => {
@@ -97,6 +98,7 @@ export function SignalsPanel({ onClose }: { onClose: () => void }) {
     })
   }, [feed, tab, query, holdings])
 
+  // oxlint-disable-next-line react/set-state-in-effect -- back to the first page when the filters change
   useEffect(() => setShown(PAGE), [tab, query, holdings])
   useEffect(() => {
     const el = sentinel.current

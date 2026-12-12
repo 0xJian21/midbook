@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// Track C (v3): Portfolio v2 on the demo portfolio. Every /api route and the Hyperliquid info API are mocked or
+// Portfolio v2 on the demo portfolio. Every /api route and the Hyperliquid info API are mocked or
 // refused: nothing reaches a chain, Hedera, Polymarket or a news site, and nothing executes.
 const json = (status: number, body: unknown) => ({ status, contentType: "application/json", body: JSON.stringify(body) })
 const MARKET = {

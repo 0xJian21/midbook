@@ -10,7 +10,7 @@ import { DropdownMenu } from "radix-ui"
 import Logo from "@/Logo"
 import { warmDemoWallet } from "@/lib/historyCache"
 import { loadFeed } from "@/lib/signals/feed"
-import { warmAaveRates } from "@/LpPage"
+import { warmAaveRates } from "@/lib/marginLoop"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
 const NAV = [

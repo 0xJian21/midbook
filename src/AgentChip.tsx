@@ -1,30 +1,12 @@
-import { useEffect, useState } from "react"
 import { Popover } from "radix-ui"
 import { ExternalLink } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
-import { ensAppUrl, fetchAgentEns, type AgentEns } from "@/lib/ens"
-
-// undefined while asking. Kept for the visit, so a later mount shows the chip at once.
-let known: AgentEns | null | undefined
-export function useAgentEns() {
-  const [a, setA] = useState<AgentEns | null | undefined>(known)
-  useEffect(() => {
-    if (known !== undefined) return
-    let live = true
-    void fetchAgentEns().then((x) => {
-      known = x
-      if (live) setA(x)
-    })
-    return () => {
-      live = false
-    }
-  }, [])
-  return a
-}
+import { ensAppUrl } from "@/lib/ens"
+import { useAgentEns } from "@/lib/useAgentEns"
 
 const RECORD_LABEL = { description: "Description", url: "URL", "hedera-topic": "Hedera topic", permissions: "Permissions" } as const
 
-// The agent's ENS identity (v4 Track 7) in the console header: its name, and its text records on click.
+// The agent's ENS identity in the console header: its name, and its text records on click.
 export function AgentChip({ collapsed = false }: { collapsed?: boolean }) {
   const a = useAgentEns()
   // Its space is kept while asking, so the sidebar does not shift when the name arrives.

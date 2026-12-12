@@ -395,7 +395,7 @@ export default function Landing() {
           <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:justify-between">
             <div className="space-y-3">
               <Logo />
-              <p className="text-[#e8eef6]">Born at ETHGlobal Agentic Markets 2026</p>
+              <p className="text-[#e8eef6]">An agent for your whole on-chain portfolio</p>
             </div>
             <nav aria-label="Footer" className="flex gap-7 text-[#e8eef6]">
               <a href="#ask" className={`hover:text-white ${linkFocus}`}>

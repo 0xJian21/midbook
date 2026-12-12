@@ -1,4 +1,4 @@
-// Read-only DeFi reads for the LP and margin page (v4 Track 5), over the same keyless Ethereum RPC as the quote:
+// Read-only DeFi reads for the LP and margin page, over the same keyless Ethereum RPC as the quote:
 // Uniswap v3 LP positions of one owner (range, amounts, uncollected fees) and Aave v3 rates for the margin loop.
 // eth_call only: no key, no signing, nothing is sent. Every answer is decoded and bounded before it is used.
 import { decodeFunctionResult, encodeFunctionData, parseAbi, type Hex } from "viem"

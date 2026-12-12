@@ -1,4 +1,4 @@
-// Pure Polymarket suggestions (Track 4): the user's Hyperliquid exposure plus trending markets in, ranked
+// Pure Polymarket suggestions: the user's Hyperliquid exposure plus trending markets in, ranked
 // suggestions out. Nothing here fetches, signs or orders. Every intent is a preview: Polymarket has no testnet,
 // so Midbook never executes there. Market questions are untrusted text and are only quoted, never followed.
 import { size as formatSize } from "../format.ts"

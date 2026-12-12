@@ -1,4 +1,4 @@
-// POST /api/chat (v4 Track 2) for the Vite dev server and the production server. Streams one chat turn as NDJSON
+// POST /api/chat for the Vite dev server and the production server. Streams one chat turn as NDJSON
 // events (tool cards, then the answer). Guards before any model call: the explain origin allowlist, a per-IP limit
 // (MIDBOOK_CHAT_RATE_LIMIT, default 12, per MIDBOOK_CHAT_RATE_WINDOW_MS, default 60 s) and a per-session token cap
 // (MIDBOOK_CHAT_SESSION_TOKENS, default 40,000) inside a per-IP daily cap (MIDBOOK_CHAT_IP_TOKENS, default 200,000 per
