@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { ADDRESS, emptyClearinghouse, emptySpot } from "./fixtures/portfolio"
+import { ADDRESS, emptyClearinghouse } from "./fixtures/portfolio"
 import { mockInfo } from "./fixtures/mock-info"
 
 // The interactive spot <-> perp bubble map on the demo book (and a 24-position wallet). Every /api route and the
@@ -175,7 +175,7 @@ test("preset 50 halves the proposed short against 100 on an unhedged spot", asyn
   await expect(page.getByTestId("hp-stage")).toBeDisabled()
 })
 
-test("a cross-asset drop shows the proxy hedge warning, and a long perp is flagged", async ({ page }) => {
+test("a cross-asset drop shows the proxy hedge warning and no basis", async ({ page }) => {
   await setup(page)
   await openMap(page)
   await dragTo(page, SPOT, await centre(page, ETH_PERP))
