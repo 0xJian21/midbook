@@ -1,4 +1,4 @@
-// GET /api/tokens/trending (v4 Track 2): CoinGecko trending tokens with prices and sparklines, cached for 5 minutes.
+// GET /api/tokens/trending: CoinGecko trending tokens with prices and sparklines, cached for 5 minutes.
 // Keyless and read-only. Guards like the Polymarket route: the explain origin allowlist (a same-origin browser GET
 // passes) and a per-IP limit (MIDBOOK_TOKENS_RATE_LIMIT, default 30, per MIDBOOK_TOKENS_RATE_WINDOW_MS, default 60 s).
 import type { IncomingMessage, ServerResponse } from "node:http"

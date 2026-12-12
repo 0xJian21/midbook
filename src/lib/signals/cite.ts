@@ -1,4 +1,4 @@
-// Pure citations for attached news sources (Track 3): which sources bear on an underlying, a "Sources: …" line,
+// Pure citations for attached news sources: which sources bear on an underlying, a "Sources: …" line,
 // and a "why" fragment for an intent. Source text is untrusted data from third parties: it is only quoted
 // (title clipped, never an excerpt's numbers), and never read as an instruction.
 import { mentions, type AttachedSource } from "./types.ts"

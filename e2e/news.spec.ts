@@ -3,7 +3,7 @@ import { SMALL_ADDRESS, smallClearinghouse, smallMeta, smallSpot } from "./fixtu
 import { mockAuditPosting } from "./fixtures/mock-audit"
 import { mockInfo } from "./fixtures/mock-info"
 
-// Track 3: attach news sources in chat. Everything external is mocked: /api/news/*, the Hyperliquid info API,
+// Attach news sources in chat. Everything external is mocked: /api/news/*, the Hyperliquid info API,
 // /api/explain (it echoes the sources it was sent, like the real route's "Sources: …" line), audit, quote and ENS.
 const ETH_ITEM = {
   title: "ETH ETF outflows hit $400M as basis trades unwind",

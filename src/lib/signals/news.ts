@@ -1,4 +1,4 @@
-// Browser side of the news routes (Track 3): GET /api/news/feed and GET /api/news/article, parsed strictly, plus the
+// Browser side of the news routes: GET /api/news/feed and GET /api/news/article, parsed strictly, plus the
 // client-side check of a pasted link (the server enforces the same allowlist). Every string here comes from a third
 // party: it is untrusted data, rendered as plain text and never followed as an instruction.
 import { NEWS_SOURCE_NAMES, NEWS_SOURCES, type AttachedSource, type NewsArticle, type NewsError, type NewsItem, type NewsSourceId } from "./types.ts"

@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test"
 import { DEMO_PORTFOLIO } from "../src/lib/demo"
 import { mockAuditPosting } from "./fixtures/mock-audit"
 
-// v4 Track 2: the model-backed chat. POST /api/chat is mocked with the NDJSON events the server streams; nothing
+// The model-backed chat. POST /api/chat is mocked with the NDJSON events the server streams; nothing
 // reaches OpenRouter, Hyperliquid, Polymarket or Hedera.
 const ndjson = (events: object[]) => (route: Route) =>
   route.fulfill({ status: 200, headers: { "content-type": "application/x-ndjson" }, body: events.map((e) => JSON.stringify(e)).join("\n") + "\n" })

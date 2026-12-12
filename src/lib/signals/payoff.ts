@@ -1,4 +1,4 @@
-// Pure payoff of a Hyperliquid perp leg plus a binary prediction-market leg (Track 5), at expiry, over a range of
+// Pure payoff of a Hyperliquid perp leg plus a binary prediction-market leg, at expiry, over a range of
 // terminal prices. For the strategy chart: points to plot and a few summary numbers. No I/O, no clock.
 // The prediction leg is preview only (Polymarket is never executed); the model treats it as settling on the terminal
 // price, so a "reach"/"dip to" touch market is approximated by where the price ends.

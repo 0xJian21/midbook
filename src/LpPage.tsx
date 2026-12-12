@@ -11,7 +11,7 @@ import { fetchAaveRates, loop, type AaveRates } from "@/lib/marginLoop"
 import { perpIntent, type HedgeForm } from "@/lib/predictionHedge"
 import { initialList } from "@/lib/watchlist"
 
-// /app/lp (v4 Track 5): hedge a Uniswap v3 LP and a spot-margin loop with a Hyperliquid short. Everything shown is
+// /app/lp: hedge a Uniswap v3 LP and a spot-margin loop with a Hyperliquid short. Everything shown is
 // read live (Uniswap and Aave on Ethereum, Hyperliquid). Only the perp leg can become an intent; the LP and the
 // borrow are steps you do yourself.
 const pct = (x: number, d = 2) => `${x >= 0 ? "" : "−"}${Math.abs(x).toFixed(d)}%`

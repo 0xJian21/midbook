@@ -27,7 +27,7 @@ const QUOTE_TTL_MS = 15_000
 const ENS_TTL_MS = 5 * 60_000
 const MAX_CACHED = 1000
 const quoteCache = new Map<string, { at: number; reply: QuoteResult }>()
-// v4 Track 5: LP positions per owner and the Aave rates. MIDBOOK_DEFI_RATE_LIMIT (default 20) per window.
+// LP positions per owner and the Aave rates. MIDBOOK_DEFI_RATE_LIMIT (default 20) per window.
 const defiWindows: RateWindows = new Map()
 const DEFI_TTL_MS = 60_000
 const lpCache = new Map<string, { at: number; positions: LpPosition[] }>()

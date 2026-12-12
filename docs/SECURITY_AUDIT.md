@@ -1,6 +1,6 @@
-# Midbook security audit (Track 1, PR A)
+# Midbook security audit
 
-Date: December 2026 (post-hackathon hardening sprint). Branch `security-audit-hardening`, based on `71f8e77`.
+Date: December 2026 (hardening sprint). Branch `security-audit-hardening`, based on `71f8e77`.
 
 ## Scope
 

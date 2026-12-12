@@ -24,7 +24,7 @@ export function useAgentEns() {
 
 const RECORD_LABEL = { description: "Description", url: "URL", "hedera-topic": "Hedera topic", permissions: "Permissions" } as const
 
-// The agent's ENS identity (v4 Track 7) in the console header: its name, and its text records on click.
+// The agent's ENS identity in the console header: its name, and its text records on click.
 export function AgentChip({ collapsed = false }: { collapsed?: boolean }) {
   const a = useAgentEns()
   // Its space is kept while asking, so the sidebar does not shift when the name arrives.

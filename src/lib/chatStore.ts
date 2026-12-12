@@ -63,7 +63,7 @@ export type PlanMessage = Base & {
   // The news sources the "why" cited when the intent was decided. A drafted intent cites the session's current ones.
   cited?: AttachedSource[]
 }
-// Polymarket trends matched to the read (Track 4): one tool step plus preview-only suggestions.
+// Polymarket trends matched to the read: one tool step plus preview-only suggestions.
 export type TrendsMessage = Base & {
   role: "agent"
   kind: "trends"
@@ -107,7 +107,7 @@ export type Session = {
   updatedAt: number
   target?: ChatTarget
   snapshot?: Snapshot
-  // News sources the user pinned to this chat (Track 3). Untrusted third-party text.
+  // News sources the user pinned to this chat. Untrusted third-party text.
   sources?: AttachedSource[]
   messages: ChatMessage[]
 }

@@ -1,4 +1,4 @@
-// Portfolio v2 (Track C): positions as platform-typed items, filters, hedge links and the rule-based analysis.
+// Portfolio v2: positions as platform-typed items, filters, hedge links and the rule-based analysis.
 // Pure. Only Hyperliquid is a live connector today, so only "Perps DEX" and "Spot DEX" can hold items; the other
 // platform types are listed honestly with no connector yet.
 import { isDriftAlert, driftPct, STABLECOINS, underlyingOf, annualizedFundingPct, groupLegs, type HedgeGroup, type Market } from "./hedge"

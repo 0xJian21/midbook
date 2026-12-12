@@ -64,7 +64,7 @@ function startUnderlying(s?: Session): string {
 
 export type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
 
-// The "Perp + prediction-market hedge" template (Track 5). The HL perp leg becomes a normal intent (M6
+// The "Perp + prediction-market hedge" template. The HL perp leg becomes a normal intent (M6
 // verdict, single-use approval token, ExecutePanel → testnet only); the Polymarket leg is preview only.
 // initial: the chat agent's starting values when the calculator opens inside a chat (v4).
 export type HedgeStart = { underlying: string; side: PerpSide; notionalUsd: number; marketId: string | null }

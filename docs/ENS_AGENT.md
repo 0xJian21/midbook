@@ -1,4 +1,4 @@
-# The agent's ENS name on Sepolia (v4 Track 7)
+# The agent's ENS name on Sepolia
 
 Midbook reads the agent's identity from ENS, keyless: the name, then four text records. Nothing in the repo holds
 a key or sends a transaction. Registering the name is a one-time step the operator does in the ENS app with a

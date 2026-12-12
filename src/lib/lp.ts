@@ -1,4 +1,4 @@
-// Uniswap v3 LP positions for the LP and margin page (v4 Track 5): read through GET /api/defi/lp, then oriented to
+// Uniswap v3 LP positions for the LP and margin page: read through GET /api/defi/lp, then oriented to
 // "a volatile token priced in a stablecoin" so the page can show the range in dollars, the LP's delta and IL vs HODL.
 export type Token = { address: string; symbol: string; decimals: number }
 export type LpPosition = {

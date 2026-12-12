@@ -1,4 +1,4 @@
-// The spot-margin loop (v4 Track 5): supply your USDC, borrow more on Aave v3, buy ETH spot with all of it and keep it
+// The spot-margin loop: supply your USDC, borrow more on Aave v3, buy ETH spot with all of it and keep it
 // supplied, then short the same ETH on Hyperliquid. Delta-neutral; it earns funding plus the ETH supply rate and pays
 // the USDC borrow rate. Both legs can be liquidated: the spot leg if ETH falls, the short if ETH rises.
 export type AaveRates = { wethSupplyApr: number; wethLtv: number; wethLiquidationThreshold: number; usdcBorrowApr: number }

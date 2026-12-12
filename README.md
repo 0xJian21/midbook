@@ -6,7 +6,7 @@ You connect wallets and venues. Midbook reads them, explains in plain words what
 
 Venues are connectors. Hyperliquid is the first one, and the only one that executes (on **testnet**). Beside it: a Uniswap price check, ENS names, Hedera HCS, MCP and x402 for other agents, a Telegram bot, a read-only Polymarket preview, and news RSS feeds. The first strategy Midbook watches is the Hyperliquid basis trade (spot long + perp short): it tracks drift, funding and liquidation distance, and states the fix when a hedge drifts.
 
-Built from scratch for the ETHGlobal "Agentic Markets" hackathon (Dec 4 to Dec 7, 2026) by one builder, Jian Wei ([0xJian21](https://github.com/0xJian21)).
+Built by Jian Wei ([0xJian21](https://github.com/0xJian21)).
 
 **What runs today, in one line:** reads are live and keyless; an approved intent becomes one IOC order on Hyperliquid **testnet**, signed by a labelled demo signer (option B, the server's testnet API wallet); mainnet is blocked in code; Polymarket is suggestions only; a per-move key approved by your own wallet (option C) is designed but not built.
 
@@ -36,9 +36,7 @@ Then open:
 
 In the chat, try: "explain", "fix it", "What's trending on Polymarket?", "hedge with a prediction market", "How do approvals work?". The paperclip in the composer attaches a news story that the agent then cites.
 
-**Hosted demo:** the link is in the submission form. It runs from the builder's Mac behind a Cloudflare quick tunnel, so the URL changes on restart and is not in this file. It has no server secrets: Explain is rule-based, the audit log can be read but new events are not posted, and Execute is not offered.
-
-**Video:** linked from the submission form. The timed script is [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+The hosted instance has no server secrets: Explain is rule-based, the audit log can be read but new events are not posted, and Execute is not offered.
 
 ## What is real, demo, testnet or preview
 
@@ -47,7 +45,7 @@ In the chat, try: "explain", "fix it", "What's trending on Polymarket?", "hedge 
 | Positions, hedge groups, drift, funding, liquidation distance, snapshot, watchlist | Chat tool cards, Portfolio, Telegram `/status` | **Real**: the public Hyperliquid info API, no keys. `/app?demo=1` swaps in invented figures, labelled "Demo data". |
 | Explain (what's off, why it matters, safe to ignore) | Chat, Portfolio, Telegram `/explain` | **Real**. Rule-based by default. Uses an LLM through OpenRouter if `OPENROUTER_API_KEY` is set, and accepts its reply only if it cites the group's own numbers. |
 | Intents, M6 caps and allowlist, approve and reject | Chat intent card, prediction page, Telegram buttons | **Real**. Approving records a decision only. An intent over a cap gets no Approve button. |
-| Execute | Chat, prediction page (perp leg) | **Hyperliquid testnet only.** One IOC order after Approve and a second Confirm, signed by the labelled demo signer (option B). It ran live on Dec 4 (testnet order 66472463345, audit seq 15 to 17). Mainnet is blocked in code. |
+| Execute | Chat, prediction page (perp leg) | **Hyperliquid testnet only.** One IOC order after Approve and a second Confirm, signed by the labelled demo signer (option B). Mainnet is blocked in code. |
 | Audit log | Chat ("View on HashScan"), Portfolio, HashScan | **Hedera testnet.** Topic [0.0.11719294](https://hashscan.io/testnet/topic/0.0.11719294). |
 | News sources | Chat paperclip, source chips, intent "why" | **Real and read-only**: public RSS from CoinDesk, The Block, Decrypt and Cointelegraph, no key. Story text is treated as data and only quoted. |
 | Polymarket trends and suggestions | Chat "Signals" card, the News · Polymarket panel, the prediction page and Link map | **Preview.** Live markets from the public Gamma API (no key), turned into suggestions marked "Preview · not executable". Polymarket is mainnet-only, so Midbook never places an order there. |
@@ -57,9 +55,9 @@ In the chat, try: "explain", "fix it", "What's trending on Polymarket?", "hedge 
 
 **Not built:** option C (a per-move key approved by your own wallet), a wallet signature per trade (the wallet only signs in), any Polymarket order, x402 settlement, mainnet trading, a close-position action in the console (closing is the CLI `pnpm hl:close`), stating an intent from Telegram, and adding a connector from the UI (the "Add connector" card lists what is planned). See [docs/OPTION_C.md](docs/OPTION_C.md).
 
-## Sponsor integrations
+## Integrations
 
-| Sponsor | What Midbook does with it | Code | Tests |
+| Integration | What Midbook does with it | Code | Tests |
 | --- | --- | --- | --- |
 | Hedera | Consensus Service audit topic on testnet. Intents, denials, approvals, rejections and testnet executions are posted as closed-field messages. The console reads them back from the public mirror node, with HashScan links. Only one topic create and audit messages are sent. No HBAR is transferred. | `server/hcs/` (`service.ts`, `mirror.ts`, `sdk-client.ts`), `server/api/audit-route.ts`, `src/lib/audit/`, `src/AuditLog.tsx`, `hcs.config.json` | `server/hcs/*.test.ts`, `server/api/audit-route.test.ts`, `e2e/audit.spec.ts`, `e2e/audit-events.spec.ts` |
 | Uniswap | A read-only v3 QuoterV2 price check for the ETH spot leg (WETH/USDC 0.05%) on the intent card and the Plugins Test. One keyless `eth_call`, no swap. | `server/quote/quote.ts`, `server/api/eth-read-route.ts`, `src/lib/quote.ts` | `server/quote/*.test.ts`, `e2e/quote.spec.ts`, `e2e/prod-eth-read.spec.ts` |
@@ -88,8 +86,6 @@ Hyperliquid perp short. Nothing swaps.
 | Orient the pair, compute the LP's delta (the ETH it is long), range and IL vs HODL | [`src/lib/lp.ts:49-122`](src/lib/lp.ts) (`orient`, `ilVsHodl`) |
 | Explain the hedge in dollars and state the perp short as a testnet intent | [`src/LpPage.tsx:166-214`](src/LpPage.tsx) (explainer), [`src/LpPage.tsx:289-414`](src/LpPage.tsx) (hedge) |
 | v3 QuoterV2 spot check on ETH intents | [`server/quote/quote.ts`](server/quote/quote.ts) |
-
-Developer feedback on building this: [FEEDBACK.md](FEEDBACK.md).
 
 ## ENS
 
@@ -131,7 +127,7 @@ pnpm test:unit    # Vitest
 pnpm test         # Vitest, then Playwright (PW_PORT=<port> to run beside another dev server)
 ```
 
-CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, typecheck, lint, build and test on every PR and on pushes to main. Last fresh-clone run (Dec 5, 2026, branch `track6-submission`): lint 0 errors, Vitest 1419 tests in 75 files, Playwright 138, all passing; see [docs/SUBMISSION_AUDIT.md](docs/SUBMISSION_AUDIT.md). Live checks are opt-in and never part of `pnpm test`: `pnpm quote:smoke`, `pnpm ens:smoke`, `pnpm mcp:smoke` and `pnpm test:live:m7`. The last one places one real ~$15 testnet order, operator only.
+CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, typecheck, lint, build and test on every PR and on pushes to main. Live checks are opt-in and never part of `pnpm test`: `pnpm quote:smoke`, `pnpm ens:smoke`, `pnpm mcp:smoke` and `pnpm test:live:m7`. The last one places one real ~$15 testnet order, operator only.
 
 ## Run it
 
@@ -186,13 +182,9 @@ The Plugins page lists each connector with the status this server can actually s
 `pnpm hcs:create-topic` creates the topic once (it skips if a topic id is set). `pnpm hcs:post` posts one audit event. The topic id is in `hcs.config.json`. Only topic create and audit messages are ever sent; no HBAR is transferred. Telegram approvals and rejections post to the same HCS audit path as `/api/audit` (the bot calls the same `AuditService`); without Hedera config the bot logs `Audit not configured` and keeps running.
 
 ## More
-- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): the timed demo script.
-- [docs/SPEC.md](docs/SPEC.md) and [docs/PLAN.md](docs/PLAN.md): what Midbook is, the security model, and the milestones.
+- [docs/SPEC.md](docs/SPEC.md): what Midbook is and the security model.
 - [docs/KEYS.md](docs/KEYS.md) and [docs/OPTION_C.md](docs/OPTION_C.md): keys and secrets today, and the option C design.
 - [docs/DEPLOY.md](docs/DEPLOY.md): how to deploy the production server and the bot.
-- [docs/HANDOVER.md](docs/HANDOVER.md): current state, what is left, and how to run and deploy.
-- [docs/SUBMISSION_AUDIT.md](docs/SUBMISSION_AUDIT.md): the submission checklist and what is live, demo or testnet, in one honesty block.
-- [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md): which files were AI-written, the merged PRs, and the prompts used.
 
 ## Starter kits and libraries
 - Vite, React, TypeScript
