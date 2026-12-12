@@ -16,11 +16,13 @@ import {
   type OrderOutcome,
   type TypedDataSigner,
 } from "../hl/exchange.ts"
+import type { FreezeStore } from "./freeze.ts"
 import { LedgerUnreadable, MAX_ORDER_USD, type Ledger } from "./ledger.ts"
 
 export type ExecuteDeps = {
   audit: AuditService
   ledger: Ledger
+  freeze: FreezeStore
   signer: TypedDataSigner
   fetch: typeof globalThis.fetch
   now: () => number
@@ -55,6 +57,9 @@ function approvalFor(body: unknown): { intentId: string; expected: AuditEvent } 
 }
 
 async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
+  // 0. The emergency freeze comes first: before any approval or ledger lookup, and before the signer or Hyperliquid.
+  // It touches nothing, so a frozen refusal consumes nothing and the same approved intent can run after an unfreeze.
+  if (deps.freeze.get().frozen) throw new Refusal("frozen")
   const { intentId, expected } = approvalFor(body)
   if (expected.type !== "draft_event") throw new Refusal("invalid_request")
 
