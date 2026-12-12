@@ -26,10 +26,12 @@ import {
   type WatchEntry,
 } from "@/lib/watchlist"
 import { AnalysePanel } from "@/AnalysePanel"
+import { PortfolioDashboard, PortfolioSummary } from "@/PortfolioDashboard"
 import { Breakdown, HoldingsTable, Insights, Movers, NewsColumn, PredictionsTable, TopHoldings } from "@/PortfolioSections"
 import { movers } from "@/lib/breakdown"
 import { loadPermissions } from "@/lib/permissions"
 import { analysePortfolio, itemsOf } from "@/lib/portfolioModel"
+import { readLinks, rowsOf, summaryOf } from "@/lib/portfolioRows"
 import { fetchPredictionPositions, type PredictionPosition } from "@/lib/predictions"
 
 const LinkMap = lazy(() => import("@/LinkMap"))
@@ -287,6 +289,12 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const items = useMemo(() => itemsOf(loaded), [loaded])
   const predictionList = demo ? [] : selected.flatMap((s) => predictions[key(s.address)]?.list ?? [])
   const predictionsFailed = !demo && selected.some((s) => predictions[key(s.address)]?.failed)
+  // Per-wallet rows for the summary and the positions dashboard; the hedge links are the ones saved from the link map.
+  const rows = rowsOf(loaded, predictionList, readLinks(demo))
+  const summary = summaryOf(rows, view, history, now)
+  // Nothing has answered yet and a ticked wallet is still loading: skeletons instead of dashes.
+  const pending = !demo && loaded.length === 0 && selected.some((s) => !portfolios[key(s.address)])
+  const showDashboard = !(view.complete && isEmpty)
   const nameOf = (address: string, i: number) => watchlist[i]?.label ?? names[key(address)]?.name ?? `Wallet ${i + 1}`
   const findings = useMemo(() => analysePortfolio(items, loaded, loadPermissions().driftPct).findings, [items, loaded])
   const coins = [...new Set(items.map((i) => i.coin))]
@@ -296,6 +304,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const overview = (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-5">
+        {showDashboard && <PortfolioSummary summary={summary} pending={pending} />}
         <PortfolioView
           part="overview"
           p={view}
@@ -324,6 +333,19 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   )
   const positionsTab = (
     <div className="space-y-5">
+      {showDashboard && (
+        <>
+          <PortfolioSummary summary={summary} pending={pending} />
+          <PortfolioDashboard
+            rows={rows}
+            view={view}
+            history={history}
+            range={range}
+            predictionsFailed={predictionsFailed}
+            names={Object.fromEntries(watchlist.map((w, i) => [key(w.address), nameOf(w.address, i)]))}
+          />
+        </>
+      )}
       <HoldingsTable items={items} />
       <PortfolioView
         part="positions"
