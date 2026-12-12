@@ -152,6 +152,8 @@ function Field({ label, hint, children }: { label: string; hint: string; childre
 export function FreezeCard() {
   const { view, set, busy } = useFreeze()
   const frozen = view === null || view.frozen
+  // Only offer Unfreeze when the server said it is frozen. When its state is unknown the safe action is Freeze.
+  const unfreeze = view !== null && view.known && view.frozen
   const state = view === null ? "Checking the server…" : !view.known ? "Unknown: the server could not be reached. Treated as frozen." : view.frozen ? "Frozen. The server refuses every order." : "Not frozen."
   return (
     <section className="space-y-3 rounded-2xl border border-raised bg-panel/60 p-5" aria-labelledby="freeze-title" data-testid="freeze">
@@ -169,8 +171,8 @@ export function FreezeCard() {
           {state}
         </span>
         {view !== null && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void set(!view.frozen)} data-testid="freeze-toggle">
-            {view.frozen ? "Unfreeze" : "Freeze"}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void set(!unfreeze)} data-testid="freeze-toggle">
+            {unfreeze ? "Unfreeze" : "Freeze"}
           </Button>
         )}
       </div>

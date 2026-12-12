@@ -44,3 +44,16 @@ test("an unreachable or failing server reads as frozen and unknown", async ({ pa
   await page.reload()
   await expect(page.getByTestId("freeze-state")).toHaveText("Unknown: the server could not be reached. Treated as frozen.")
 })
+
+test("when the server state is unknown the button freezes, never unfreezes", async ({ page }) => {
+  const posts: unknown[] = []
+  await page.route("**/api/freeze", (route) => {
+    if (route.request().method() === "POST") posts.push(route.request().postDataJSON())
+    return route.abort()
+  })
+  await page.goto("/app/settings?s=permissions")
+  await expect(page.getByTestId("freeze-toggle")).toHaveText("Freeze")
+  await page.getByTestId("freeze-toggle").click()
+  await expect(page.getByTestId("freeze-state")).toHaveText("Unknown: the server could not be reached. Treated as frozen.")
+  expect(posts).toEqual([{ frozen: true }])
+})
