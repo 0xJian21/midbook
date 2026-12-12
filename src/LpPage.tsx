@@ -7,7 +7,7 @@ import { postDraftEvent } from "@/lib/audit/postEvent"
 import { formatUsd, type Market } from "@/lib/hedge"
 import { fetchMarket } from "@/lib/hyperliquid"
 import { fetchLpPositions, ilVsHodl, orient, perpFor, rangeMid, type LpPosition, type Oriented } from "@/lib/lp"
-import { fetchAaveRates, loop, type AaveRates } from "@/lib/marginLoop"
+import { cachedRates, fetchAaveRates, loop, RATES_KEY, type AaveRates } from "@/lib/marginLoop"
 import { perpIntent, type HedgeForm } from "@/lib/predictionHedge"
 import { initialList } from "@/lib/watchlist"
 
@@ -69,7 +69,7 @@ function useAutoPick(named: { address: string }[], skip: boolean): string | null
 
 export function LpPage() {
   const [params, setParams] = useSearchParams()
-  const wallets = useMemo(initialList, [])
+  const wallets = useMemo(() => initialList(), [])
   const param = params.get("address")
   const named = wallets.map((w, i) => ({ address: w.address, name: w.label ?? `Wallet ${i + 1}` }))
   if (param && !named.some((w) => w.address.toLowerCase() === param.toLowerCase())) named.push({ address: param, name: `Wallet ${named.length + 1}` })
@@ -402,22 +402,6 @@ function Steps({ items, link }: { items: ReactNode[]; link?: { href: string; lab
   )
 }
 
-const RATES_KEY = "midbook.aave.v1"
-function cachedRates(): AaveRates | undefined {
-  try {
-    const c = JSON.parse(localStorage.getItem(RATES_KEY) ?? "null") as { at: number; r: AaveRates } | null
-    return c && Date.now() - c.at < 6 * 3600_000 ? c.r : undefined
-  } catch {
-    return undefined
-  }
-}
-
-// Read when the console opens, so the margin card has rates before anyone opens LP.
-export function warmAaveRates() {
-  if (cachedRates()) return
-  fetchAaveRates().then((r) => localStorage.setItem(RATES_KEY, JSON.stringify({ at: Date.now(), r })), () => {})
-}
-
 function MarginLoop() {
   const [market, retryMarket] = useMarket("ETH")
   // The last rates read show at once (marked by the fresh read replacing them), so the card is never empty.
@@ -442,6 +426,7 @@ function MarginLoop() {
   const form: HedgeForm | null =
     ready && r ? { underlying: "ETH", side: "short", notionalUsd: r.spotUsd, entry: market.markPx, szDecimals: market.szDecimals, outcome: "", stakeUsd: 0 } : null
   const state = () => {
+    // oxlint-disable-next-line react/purity -- runs on click, not during render
     const draft = form && perpIntent(form, Date.now())
     if (!draft) return
     setPlan({ draft })

@@ -110,6 +110,7 @@ export function HedgeGroups({
   }
 
   function decideDraft(draft: Draft, to: "approved" | "rejected") {
+    // oxlint-disable-next-line react/purity -- runs on click, not during render
     commit({ ...drafts, [draft.underlying]: decideAndEmit(draft, to, Date.now(), onDraftEvent) })
   }
 

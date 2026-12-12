@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ExternalLink, Lock } from "lucide-react"
 import { ExecutePanel } from "@/ExecutePanel"
-import { MarketView, signedUsd } from "@/MarketView"
+import { MarketView } from "@/MarketView"
 import { PayoffChart } from "@/PayoffChart"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,7 @@ import {
   perpIntent,
   perpLegOf,
   polymarketIntent,
+  signedUsd,
   type HedgeForm,
   type HedgeMarket,
   type PerpSide,
@@ -146,6 +147,7 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
 
   // A user click only: states the intent and posts its drafted event (which returns the approval token).
   function statePerpIntent() {
+    // oxlint-disable-next-line react/purity -- runs on click, not during render
     const draft = perpIntent(form, Date.now())
     if (!draft) return
     setPlan({ draft })
