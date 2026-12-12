@@ -14,7 +14,7 @@ import { getSelected, subscribeSelected, takeSelected, toggleSelected } from "@/
 import { loadFeed, type Feed } from "@/lib/signals/feed"
 import { tokenPrice } from "@/lib/signals/tokens"
 import { Sparkline } from "@/Sparkline"
-import { useSignInReady } from "@/WalletButton"
+import { useSignInReady } from "@/lib/useAccount"
 import { newsAttachment, tokenAttachment } from "@/lib/signals/attachments"
 import type { ChatAttachment } from "@/lib/chatClient"
 import { getWallet, logIn, subscribeWallet } from "@/lib/wallet"

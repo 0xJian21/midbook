@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
-import { useAgentEns } from "@/AgentChip"
+import { useCallback, useState, useSyncExternalStore } from "react"
 import { CircleCheck, CircleX, ExternalLink, LoaderCircle, ShieldCheck } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
 import { hashscanTopicUrl } from "@/lib/audit/client"
-import { auditTopic, getReceipts, subscribeReceipts, verifyReceipt, type ReceiptKind, type Verdict } from "@/lib/audit/receipt"
+import { getReceipts, subscribeReceipts, verifyReceipt, type ReceiptKind, type Verdict } from "@/lib/audit/receipt"
+import { useAgentEns } from "@/lib/useAgentEns"
+import { useAuditTopic } from "@/lib/useAuditTopic"
 
 const LABEL: Record<ReceiptKind, string> = {
   drafted: "Intent",
@@ -17,18 +18,6 @@ const WHY: Record<Exclude<Verdict, { ok: true }>["reason"], string> = {
   mismatch: "Does not match the record on Hedera",
   not_found: "Not on the mirror node yet, try again in a few seconds",
   unreachable: "Could not reach the Hedera mirror node",
-}
-
-export function useAuditTopic() {
-  const [topic, setTopic] = useState<string | null | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    void auditTopic().then((t) => live && setTopic(t))
-    return () => {
-      live = false
-    }
-  }, [])
-  return topic
 }
 
 // "Receipt on Hedera" for one intent (or one session's ledger): each recorded step with the SHA-256 of its message,

@@ -1,10 +1,8 @@
-import { formatPrice, formatUsd } from "@/lib/hedge"
-import type { HedgeMarket, PerpSide } from "@/lib/predictionHedge"
+import { formatPrice } from "@/lib/hedge"
+import { signedUsd, type HedgeMarket, type PerpSide } from "@/lib/predictionHedge"
 import { SIGNAL_UNDERLYINGS } from "@/lib/signals/types"
 
 // The "Hedge in prediction market" market view: used by the app page and by the landing's hedge section.
-
-export const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
 
 // BTC first on the market view.
 const COINS = ["BTC", ...SIGNAL_UNDERLYINGS.filter((u) => u !== "BTC")]

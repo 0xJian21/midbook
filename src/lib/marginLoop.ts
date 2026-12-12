@@ -63,3 +63,19 @@ export function loop(i: LoopInput) {
     overLtv: i.leverage > maxLeverage,
   }
 }
+
+export const RATES_KEY = "midbook.aave.v1"
+export function cachedRates(): AaveRates | undefined {
+  try {
+    const c = JSON.parse(localStorage.getItem(RATES_KEY) ?? "null") as { at: number; r: AaveRates } | null
+    return c && Date.now() - c.at < 6 * 3600_000 ? c.r : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Read when the console opens, so the margin card has rates before anyone opens LP.
+export function warmAaveRates() {
+  if (cachedRates()) return
+  fetchAaveRates().then((r) => localStorage.setItem(RATES_KEY, JSON.stringify({ at: Date.now(), r })), () => {})
+}

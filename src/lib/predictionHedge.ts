@@ -189,7 +189,7 @@ export function polymarketIntent(form: HedgeForm, hm: HedgeMarket): PolymarketPr
   }
 }
 
-const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
+export const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
 
 // The plain-words reading of the combined position, a few short sentences.
 export function explainHedge(form: HedgeForm, hm: HedgeMarket, payoff: Payoff): string[] {

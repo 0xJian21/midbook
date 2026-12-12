@@ -1,7 +1,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { formatUsd } from "@/lib/hedge"
 import { niceTicks } from "@/lib/predictionHedge"
-import type { PayoffPoint } from "@/lib/signals/payoff"
+import { profitZones, type PayoffPoint } from "@/lib/signals/payoff"
 
 // Brand data-viz rules (design/brand-kit/sheets/dataviz-sheet.png): the legs are neutral greys (never
 // green/red), the combined series is the accent, colour means risk only (a faint red wash under $0).
@@ -36,26 +36,6 @@ function TooltipBox({ active, payload }: { active?: boolean; payload?: { payload
       </p>
     </div>
   )
-}
-
-// Perp, prediction and combined P&L at expiry across terminal prices. The data carries both limits at the
-// threshold, so the prediction and combined lines step vertically there.
-// The price ranges where the combined P&L is above zero, from the plotted points (edges at the zero crossings).
-export function profitZones(points: PayoffPoint[]): [number, number][] {
-  const zones: [number, number][] = []
-  let start: number | null = null
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i]
-    const prev = points[i - 1]
-    const cross = (a: PayoffPoint, b: PayoffPoint) => (a.price === b.price ? a.price : a.price + ((b.price - a.price) * (0 - a.combined)) / (b.combined - a.combined))
-    if (p.combined > 0 && start === null) start = prev && prev.combined <= 0 ? cross(prev, p) : p.price
-    if (p.combined <= 0 && start !== null) {
-      zones.push([start, cross(prev, p)])
-      start = null
-    }
-  }
-  if (start !== null) zones.push([start, points.at(-1)!.price])
-  return zones.filter(([a, b]) => b > a)
 }
 
 // glow: the "Show me" explainer lights the profit band up.
