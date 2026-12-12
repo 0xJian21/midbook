@@ -46,7 +46,7 @@ describe("execute (browser)", () => {
   it("keeps a valid audit row and drops an invalid one", () => {
     const event = { type: "executed", intentId: "SOL-1", underlying: "SOL", market: "SOL", side: "sell", notionalUsd: 15, orderId: 123, fill: "filled", scope: "testnet" }
     const base = { ok: true, status: "resting", orderId: 123 }
-    const good = readReply(200, { ...base, audit: { sequenceNumber: 9, consensusTimestamp: null, envelope: { v: 1, ts: "2026-12-05T10:00:00.000Z", event } } })
+    const good = readReply(200, { ...base, audit: { sequenceNumber: 9, envelope: { v: 1, ts: "2026-12-05T10:00:00.000Z", event } } })
     expect(good).toMatchObject({ audit: { sequenceNumber: 9, envelope: { event } } })
     const bad = readReply(200, { ...base, audit: { sequenceNumber: 9, envelope: { ts: "x", event: { ...event, address: "0x1" } } } })
     expect(bad).not.toHaveProperty("audit")

@@ -10,7 +10,6 @@ export const MAX_MESSAGE_BYTES = 1024
 export const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 // Short, free-text-free strings only (enums and identifiers).
 export const SHORT_RE = /^[a-z0-9_.: -]{1,80}$/i
-const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
 export type AuditEvent =
   | {
@@ -276,24 +275,4 @@ export function serializeAuditEvent(event: AuditEvent, now: Date): string {
   const text = JSON.stringify(sortKeys({ v: AUDIT_SCHEMA_VERSION, ts: now.toISOString(), ...valid }))
   assertMessageSize(text)
   return text
-}
-
-// Untrusted text in, envelope or null out. Never throws.
-export function parseAuditMessage(text: string): AuditEnvelope | null {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    return null
-  }
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null
-  const { v, ts, ...rest } = raw as Record<string, unknown>
-  if (v !== AUDIT_SCHEMA_VERSION) return null
-  if (typeof ts !== "string" || !TS_RE.test(ts) || Number.isNaN(Date.parse(ts))) return null
-  try {
-    return { v, ts, event: validateEvent(rest) }
-  } catch (e) {
-    if (e instanceof AuditError) return null
-    throw e
-  }
 }

@@ -107,13 +107,12 @@ export function readReply(status: number, body: unknown): ExecuteReply {
 }
 
 function readAudit(x: unknown): AuditListItem | undefined {
-  const a = x as { sequenceNumber?: unknown; consensusTimestamp?: unknown; envelope?: { ts?: unknown; event?: unknown } } | null
+  const a = x as { sequenceNumber?: unknown; envelope?: { ts?: unknown; event?: unknown } } | null
   const ts = a?.envelope?.ts
   if (typeof a !== "object" || a === null || !Number.isSafeInteger(a.sequenceNumber) || typeof ts !== "string") return undefined
   try {
     return {
       sequenceNumber: a.sequenceNumber as number,
-      consensusTimestamp: typeof a.consensusTimestamp === "string" ? a.consensusTimestamp : null,
       envelope: { v: 1, ts, event: validateEvent(a.envelope?.event) },
     }
   } catch {

@@ -36,7 +36,7 @@ describe("the agent ledger", () => {
     expect(t.permission.maxOrderUsd).toBe(DEFAULT_PERMISSIONS.maxOrderUsd)
   })
 
-  it("puts only the hash and counts on Hedera, and the hash ignores key order", async () => {
+  it("records only the hash and counts, and the hash ignores key order", async () => {
     const t = trailOf(session, DEFAULT_PERMISSIONS)
     const e = await ledgerEvent(t)
     expect(e).toMatchObject({ type: "session_ledger", sessionId: "s1", news: 1, markets: 1, tools: 1 })

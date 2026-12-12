@@ -46,7 +46,7 @@ function strategies(): Strategy[] {
         { phase: "check", label: "Intent", detail: "Size, drift before and after, the why" },
         { phase: "approve", label: "You approve", detail: "A single-use approval for this one move", approval: true },
         { phase: "execute", label: "Execute", detail: "One IOC order on Hyperliquid testnet" },
-        { phase: "execute", label: "Audit", detail: "Intent, approval and fill on Hedera testnet" },
+        { phase: "execute", label: "Audit", detail: "Intent, approval and fill in the audit log" },
       ],
       use: { label: "Run in chat", run: "Check my hedges and hedge the one that drifted." },
     },

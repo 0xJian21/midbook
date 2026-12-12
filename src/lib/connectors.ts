@@ -1,6 +1,5 @@
 // Client side of the Plugins page: the GET /api/connectors shape (the server builds it from env presence
 // only) and each connector's "Test", a real call through an existing endpoint.
-import type { AuditResponse } from "./audit/client.ts"
 import { fetchEnsIdentity } from "./ens.ts"
 import { formatUsd } from "./hedge.ts"
 import { fetchMid } from "./hyperliquid.ts"
@@ -11,7 +10,7 @@ import { SIGNAL_UNDERLYINGS } from "./signals/types.ts"
 import { fetchFeed } from "./signals/news.ts"
 
 export type ConnectorStatus = "live" | "read_only" | "testnet" | "configured" | "not_configured" | "coming_soon"
-export type CapabilityKind = "read" | "quote" | "resolve" | "audit" | "execute" | "tools" | "paywall" | "alerts" | "explain"
+export type CapabilityKind = "read" | "quote" | "resolve" | "execute" | "tools" | "paywall" | "alerts" | "explain"
 export type Capability = { kind: CapabilityKind; label: string; status: ConnectorStatus }
 export type Connector = {
   id: string
@@ -84,14 +83,6 @@ const TESTS: Record<string, (doFetch: typeof fetch, signal: AbortSignal) => Prom
   async ens(doFetch) {
     const id = await fetchEnsIdentity(ENS_TEST_ADDRESS, doFetch)
     return id ? { ok: true, text: `0xd8dA…6045 → ${id.name}` } : { ok: false, text: "No name returned (RPC failed or no reverse record)" }
-  },
-  async hedera(doFetch) {
-    const res = await doFetch("/api/audit")
-    const j = (await res.json()) as Partial<AuditResponse> & { error?: string }
-    if (!res.ok) return { ok: false, text: `Audit read failed (${j.error ?? `HTTP ${res.status}`})` }
-    if (!j.configured || !j.topicId) return { ok: false, text: "No audit topic on this server" }
-    const latest = j.events?.reduce((m, e) => Math.max(m, e.sequenceNumber), 0) ?? 0
-    return { ok: true, text: latest ? `Topic ${j.topicId}, latest seq ${latest}` : `Topic ${j.topicId}, no events yet` }
   },
   async mcp(doFetch) {
     const res = await doFetch("/api/mcp", {

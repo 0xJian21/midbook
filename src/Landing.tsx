@@ -204,7 +204,6 @@ const TRUST = [
 const INTEGRATIONS = [
   { id: "hyperliquid", name: "Hyperliquid", href: "https://app.hyperliquid.xyz" },
   { id: "uniswap", name: "Uniswap", href: "https://app.uniswap.org" },
-  { id: "hedera", name: "Hedera", href: "https://hedera.com" },
   { id: "ens", name: "ENS", href: "https://ens.domains" },
   { id: "polymarket", name: "Polymarket", href: "https://polymarket.com" },
 ]

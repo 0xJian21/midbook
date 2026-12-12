@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react"
 import { ChevronDown, ScrollText } from "lucide-react"
-import { HederaReceipt } from "@/HederaReceipt"
-import { useAuditTopic } from "@/lib/useAuditTopic"
 import { postLedger } from "@/lib/audit/postEvent"
 import type { Session } from "@/lib/chatStore"
 import { ledgerEvent, trailHash, trailOf, type Trail } from "@/lib/ledger"
@@ -23,14 +21,13 @@ function saveAnchored(id: string, a: Anchored) {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Anchored>
     localStorage.setItem(KEY, JSON.stringify({ ...all, [id]: a }))
   } catch {
-    // Storage full or blocked: the receipt still shows for this page.
+    // Storage full or blocked: the record still shows for this page.
   }
 }
 
-// The agent ledger at the foot of a chat: the session's decision trail, anchored on Hedera as one message, so
-// anyone can audit why the agent acted.
+// The agent ledger at the foot of a chat: the session's decision trail, recorded in the audit log as one event (a
+// hash and counts), so the agent's reasons can be checked later.
 export function SessionLedger({ s }: { s: Session }) {
-  const topic = useAuditTopic()
   const trail = trailOf(s, loadPermissions())
   const [hash, setHash] = useState<string | null>(null)
   const [anchored, setAnchored] = useState(() => loadAnchored(s.id))
@@ -45,8 +42,8 @@ export function SessionLedger({ s }: { s: Session }) {
     }
   }, [key])
   const size = trail.news.length + trail.markets.length + trail.tools.length + trail.intents.length
-  // Only a chat that stated an intent gets the ledger: plain questions and reads have nothing to put on Hedera.
-  if (!topic || size === 0 || trail.intents.length === 0) return null
+  // Only a chat that stated an intent gets the ledger: plain questions and reads have nothing to record.
+  if (size === 0 || trail.intents.length === 0) return null
   const current = anchored?.hash === hash
 
   async function anchor() {
@@ -78,18 +75,17 @@ export function SessionLedger({ s }: { s: Session }) {
           className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-[#04131a] outline-none hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-ring disabled:bg-raised disabled:text-muted-foreground"
           data-testid="session-ledger-anchor"
         >
-          {state === "posting" ? "Anchoring…" : current ? "Anchored" : anchored ? "Anchor again" : "Anchor on Hedera"}
+          {state === "posting" ? "Recording…" : current ? "Recorded" : anchored ? "Record again" : "Record in audit log"}
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        The whole decision trail is hashed and the hash goes on Hedera, so anyone can check why the agent acted. The trail itself stays in this
-        browser.
+        The whole decision trail is hashed and the hash and counts go in the audit log, so you can check later that the trail is unchanged. The trail
+        itself stays in this browser.
       </p>
-      {state === "failed" && <p className="text-xs text-status-breached">Could not record it on Hedera just now. Try again.</p>}
-      <HederaReceipt id={s.id} testId="ledger-receipt" />
+      {state === "failed" && <p className="text-xs text-status-breached">Could not record it just now. Try again.</p>}
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" data-testid="session-ledger-toggle">
         <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-        {open ? "Hide" : "Show"} the trail{anchored ? " as anchored" : ""}
+        {open ? "Hide" : "Show"} the trail{anchored ? " as recorded" : ""}
       </button>
       {open && (
         <div className="grid gap-3 text-xs sm:grid-cols-2" data-testid="session-ledger-trail">
