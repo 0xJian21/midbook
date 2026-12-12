@@ -33,13 +33,13 @@ describe("source guards", () => {
     expect(read("vite.config.ts")).not.toMatch(/telegram|define\s*:/i)
   })
 
-  it("the bot has no exchange URL, no /exchange path and no signing or Hedera import", () => {
+  it("the bot has no exchange URL, no /exchange path and no signing import", () => {
     for (const p of bot) {
       const text = read(p)
       expect(text, p).not.toMatch(/api\.hyperliquid/)
       expect(text, p).not.toMatch(/\/exchange/)
       expect(text, p).not.toMatch(/\bexchange\b.*(fetch|post|url)/i)
-      expect(text, p).not.toMatch(/from\s+["'][^"']*(hedera|ethers|viem|wallet|sign|secp|noble|crypto)[^"']*["']/i)
+      expect(text, p).not.toMatch(/from\s+["'][^"']*(ethers|viem|wallet|sign|secp|noble|crypto)[^"']*["']/i)
     }
   })
 
@@ -47,13 +47,13 @@ describe("source guards", () => {
     const allowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|explain|hedge|format|demo|hyperliquid|policy\/(config|policy))\.ts$)/
     // explain.ts alone may reach the server explain module (OpenRouter with its reply guard; no keys in code).
     const explainAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(demo|explain)\.ts$|\.\.\/explain\.ts$)/
-    const auditAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|audit\/(draftEvents|client))\.ts$|\.\.\/hcs\/(config|sdk-client|service)\.ts$)/
+    const auditAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(draft|audit\/(draftEvents|client))\.ts$|\.\.\/audit\/service\.ts$)/
     // run.ts alone may reach the read-only ENS resolver and its shared RPC (eth_call only, no keys).
     const runAllowed = /^(\.\/|\.\.\/\.\.\/src\/lib\/(hyperliquid)\.ts$|\.\.\/(ens\/ens|eth)\.ts$)/
     for (const p of bot) {
       for (const m of read(p).matchAll(/from\s+["']([^"']+)["']/g)) {
         const spec = m[1]
-        // auditHook.ts alone may reach the audit mapper and the server-side HCS service (no keys here).
+        // auditHook.ts alone may reach the audit mapper and the local audit service (no keys here).
         if (spec.startsWith(".")) expect(spec, `${p}`).toMatch(p.endsWith("auditHook.ts") ? auditAllowed : p.endsWith("run.ts") ? runAllowed : p.endsWith("telegram/explain.ts") ? explainAllowed : allowed)
       }
     }

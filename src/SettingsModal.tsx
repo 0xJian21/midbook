@@ -97,7 +97,7 @@ export function SettingsModal() {
 
 // The agent card (ENS on Sepolia): every value is read live from the name's resolver through /api/ens?agent=1.
 // Nothing here is hard-coded; while asking it says so, and a name that does not resolve says that.
-const AGENT_RECORD_LABEL = { description: "Description", url: "URL", "hedera-topic": "Hedera audit topic", permissions: "Permissions" } as const
+const AGENT_RECORD_LABEL = { description: "Description", url: "URL", permissions: "Permissions" } as const
 function AgentCard() {
   const a = useAgentEns()
   if (a === undefined)
