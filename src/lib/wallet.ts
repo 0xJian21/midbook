@@ -29,8 +29,6 @@ function set(next: WalletSession | null) {
   listeners.forEach((l) => l())
 }
 
-export const hasInjectedWallet = () => typeof window !== "undefined" && window.ethereum !== undefined
-
 function nonce(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("")
 }
@@ -65,7 +63,6 @@ export const registerPrivy = (hooks: PrivyHooks | null) => {
   if (hooks) auth = "ready"
   privyListeners.forEach((l) => l())
 }
-export const hasPrivy = () => privy !== null
 export const subscribePrivy = (l: () => void) => {
   privyListeners.add(l)
   return () => void privyListeners.delete(l)

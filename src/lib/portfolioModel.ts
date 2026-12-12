@@ -14,14 +14,6 @@ export const PLATFORM_LABEL: Record<PlatformType, string> = {
   prediction: "Prediction",
   wallet: "Wallet",
 }
-// What fills each type today. null: no connector yet, said so in the UI.
-export const PLATFORM_SOURCE: Record<PlatformType, string | null> = {
-  perps: "Hyperliquid perps",
-  spot: "Hyperliquid spot",
-  lending: null,
-  prediction: null,
-  wallet: null,
-}
 
 export type Item = {
   id: string

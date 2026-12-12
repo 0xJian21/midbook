@@ -64,10 +64,6 @@ export function lastFeed(): Feed | null {
   }
 }
 
-export const resetFeedForTests = () => {
-  cached = null
-}
-
 // Does this text mention one of the coins (ticker or, for the four majors, the name)?
 export function aboutCoins(text: string, coins: string[]): boolean {
   return coins.some((c) => mentions(text, c) || new RegExp(`\\b${c.replace(/[^A-Za-z0-9]/g, "")}\\b`).test(text))

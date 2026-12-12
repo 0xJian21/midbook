@@ -14,10 +14,6 @@ export type TokensOptions = { env: Env; fetch: typeof globalThis.fetch; offline?
 const TTL_MS = 5 * 60_000
 const windows: RateWindows = new Map()
 let cache: { at: number; tokens: TrendingToken[] } | null = null
-export const resetTokensForTests = () => {
-  windows.clear()
-  cache = null
-}
 
 export async function handleTokens(req: { method?: string }, { fetch: doFetch, offline = false, now = Date.now }: TokensOptions): Promise<Reply> {
   if (req.method !== "GET") return fail(405, "method_not_allowed")
