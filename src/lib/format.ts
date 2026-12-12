@@ -38,6 +38,9 @@ export const snapPct = (v: number, digits = 2) => {
 // A dollar figure that may be missing: a dash, never $0.
 export const money = (v: number | null) => (v === null ? dash : formatUsd(v))
 export const signedMoney = (v: number | null) => (v === null ? dash : signedUsd(v))
+// Short form for sub-lines in narrow tiles: $1.5K, $12.3M.
+const compactFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 })
+export const compactMoney = (v: number | null) => (v === null ? dash : compactFmt.format(v))
 // Gains and losses are also signed in the text, so colour is never the only cue.
 export const toneOf = (v: number | null) => (v === null || v === 0 ? "" : v > 0 ? "text-status-healthy" : "text-status-breached")
 

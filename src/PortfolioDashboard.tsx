@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { DetailSheet, InlineDetail } from "@/PositionDetail"
 import { Card, CoinMark } from "@/PortfolioSections"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
-import { dash, money, pct, shortAddress, signedMoney, signedUsd, toneOf, unsignedPct } from "@/lib/format"
+import { compactMoney, dash, money, pct, shortAddress, signedMoney, signedUsd, toneOf, unsignedPct } from "@/lib/format"
 import { formatPrice } from "@/lib/hedge"
 import type { History, Range } from "@/lib/history"
 import {
@@ -71,7 +71,7 @@ export function PortfolioSummary({ summary: s, pending }: { summary: Summary; pe
         label="Spot vs Perp"
         testId="pf-spot-perp"
         value={spotShare === null ? dash : `${Math.round(spotShare)}% / ${Math.round(100 - spotShare)}%`}
-        sub={`Spot ${money(s.spotNotionalUsd)} · Perp ${money(s.perpNotionalUsd)}`}
+        sub={`Spot ${compactMoney(s.spotNotionalUsd)} · Perp ${compactMoney(s.perpNotionalUsd)}`}
       >
         {spotShare !== null && (
           <div className="flex h-2 overflow-hidden rounded-full bg-raised" role="img" aria-label={`Spot ${spotShare.toFixed(0)}%, perp ${(100 - spotShare).toFixed(0)}%`}>
@@ -115,7 +115,7 @@ export function PortfolioSummary({ summary: s, pending }: { summary: Summary; pe
             </>
           )
         }
-        sub={`Used ${money(s.marginUsedUsd)} of ${money(s.accountValueUsd)} · Withdrawable ${money(s.withdrawableUsd)}`}
+        sub={`Used ${compactMoney(s.marginUsedUsd)} of ${compactMoney(s.accountValueUsd)} · Withdrawable ${compactMoney(s.withdrawableUsd)}`}
       >
         {s.marginUsedPct !== null && s.marginTone !== null && (
           <div className="h-2 overflow-hidden rounded-full bg-raised" role="img" aria-label={`Margin used ${s.marginUsedPct.toFixed(1)}%`}>
