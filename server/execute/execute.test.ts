@@ -9,6 +9,7 @@ import type { ExecuteBody } from "../../src/lib/execute.ts"
 import { createAuditService, type AuditService } from "../hcs/service.ts"
 import { FETCH_TIMEOUT_MS, type TypedDataSigner } from "../hl/exchange.ts"
 import { executeIntent, type ExecuteDeps } from "./execute.ts"
+import { createFreezeStore } from "./freeze.ts"
 import { createLedger } from "./ledger.ts"
 
 const NOW = Date.parse("2026-12-05T10:00:00.000Z")
@@ -72,6 +73,7 @@ beforeEach(() => {
 const deps = (over: Partial<ExecuteDeps> = {}): ExecuteDeps => ({
   audit,
   ledger: createLedger(file),
+  freeze: createFreezeStore(`${file}.freeze`),
   signer,
   fetch: fetchMock as unknown as typeof fetch,
   now: () => NOW,
@@ -90,6 +92,74 @@ async function forceApproval(b: ExecuteBody, over = {}): Promise<AuditService> {
   expect(await audit.post(approvedEvent(b, over))).toEqual({ ok: false, error: "invalid_event" })
   return { ...audit, recorded: async (id) => (id === b.eventId ? approvedEvent(b, over) : null) }
 }
+
+describe("executeIntent: freeze", () => {
+  it("refuses while frozen before any approval, ledger, signer or Hyperliquid call", async () => {
+    const recorded = vi.fn(async () => null)
+    const ledger = { executed: vi.fn(() => false), usedToday: vi.fn(() => 0), reserve: vi.fn(() => null), release: vi.fn() }
+    const signerSpy = { signTypedData: vi.fn() } as unknown as TypedDataSigner
+    const freeze = createFreezeStore(`${file}.freeze`)
+    freeze.set(true, NOW)
+    const r = await executeIntent(body, deps({ audit: { ...audit, recorded }, ledger, signer: signerSpy, freeze }))
+    expect(r).toEqual({ ok: false, error: "frozen" })
+    expect(recorded).not.toHaveBeenCalled()
+    expect(ledger.executed).not.toHaveBeenCalled()
+    expect(ledger.reserve).not.toHaveBeenCalled()
+    expect((signerSpy as unknown as { signTypedData: ReturnType<typeof vi.fn> }).signTypedData).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("a frozen refusal consumes nothing: the same approved intent executes once after unfreeze", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    freeze.set(true, NOW)
+    expect(await executeIntent(body, deps({ freeze }))).toEqual({ ok: false, error: "frozen" })
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+    freeze.set(false, NOW)
+    expect(await executeIntent(body, deps({ freeze }))).toMatchObject({ ok: true, status: "filled" })
+    expect(exchangeCalls()).toHaveLength(1)
+  })
+
+  it("a freeze set while the market is being read stops the order before the ledger and the signer", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    const inner = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === INFO && JSON.parse(init.body as string).type === "allMids") freeze.set(true, NOW)
+      return inner(url, init)
+    })
+    const sign = vi.spyOn(signer, "signTypedData")
+    expect(await executeIntent(body, deps({ freeze }))).toEqual({ ok: false, error: "frozen" })
+    expect(sign).not.toHaveBeenCalled()
+    expect(exchangeCalls()).toHaveLength(0)
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+  })
+
+  it("a freeze set while signing posts nothing and releases the reservation", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    const slow: TypedDataSigner = {
+      signTypedData: async (...a: Parameters<TypedDataSigner["signTypedData"]>) => {
+        const sig = await signer.signTypedData(...a)
+        freeze.set(true, NOW)
+        return sig
+      },
+    } as TypedDataSigner
+    expect(await executeIntent(body, deps({ freeze, signer: slow }))).toEqual({ ok: false, error: "frozen" })
+    expect(exchangeCalls()).toHaveLength(0)
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+    expect(createLedger(file).usedToday(NOW)).toBe(0)
+  })
+
+  it("stays frozen across a restart, and a corrupt freeze file blocks execution", async () => {
+    await approve()
+    createFreezeStore(`${file}.freeze`).set(true, NOW)
+    expect(await executeIntent(body, deps({ freeze: createFreezeStore(`${file}.freeze`) }))).toEqual({ ok: false, error: "frozen" })
+    fs.writeFileSync(`${file}.freeze`, "{corrupt")
+    expect(await executeIntent(body, deps({ freeze: createFreezeStore(`${file}.freeze`) }))).toEqual({ ok: false, error: "frozen" })
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+})
 
 describe("executeIntent: happy path", () => {
   it("places one marketable IOC sell, returns only the outcome and posts one executed event", async () => {

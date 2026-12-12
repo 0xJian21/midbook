@@ -12,6 +12,7 @@ import { adaptNode, fail, guardedJson, sendReply, type AuditRequest, type Reply 
 const STATUS: Partial<Record<string, number>> = {
   invalid_request: 400,
   not_configured: 503,
+  frozen: 423,
   signer_unavailable: 503,
   ledger_unavailable: 503,
   market_unavailable: 503,

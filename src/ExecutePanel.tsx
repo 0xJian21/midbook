@@ -5,6 +5,7 @@ import type { DataSource } from "@/lib/demo"
 import type { Draft } from "@/lib/draft"
 import { DEMO_SIGNER_LABEL, requestExecute, resultWords, type ExecuteReply, type ExecuteResult } from "@/lib/execute"
 import { formatUsd } from "@/lib/hedge"
+import { useFreeze } from "@/lib/useFreeze"
 
 type Step = { kind: "idle" } | { kind: "confirm" } | { kind: "sending" } | { kind: "done"; result: ExecuteResult }
 
@@ -24,6 +25,9 @@ export function ExecutePanel({
 }) {
   const [step, setStep] = useState<Step>(shown ? { kind: "done", result: shown } : { kind: "idle" })
   const u = d.underlying
+  const { view } = useFreeze()
+  // Fail closed: disabled until the server says it is not frozen. The server enforces it either way.
+  const frozen = view === null || view.frozen
 
   async function confirm() {
     setStep({ kind: "sending" })
@@ -42,9 +46,14 @@ export function ExecutePanel({
         {DEMO_SIGNER_LABEL}
       </p>
       {step.kind === "idle" && (
-        <Button size="sm" onClick={() => setStep({ kind: "confirm" })} data-testid={`exec-btn-${u}`}>
+        <Button size="sm" disabled={frozen} onClick={() => setStep({ kind: "confirm" })} data-testid={`exec-btn-${u}`}>
           Execute on testnet
         </Button>
+      )}
+      {step.kind === "idle" && view !== null && view.frozen && (
+        <p className="text-sm text-destructive" data-testid={`exec-frozen-${u}`}>
+          {view.known ? "Frozen: execution is stopped. Unfreeze it in Settings → Permissions." : "Could not reach the server, so execution stays off."}
+        </p>
       )}
       {(step.kind === "confirm" || step.kind === "sending") && (
         <div className="space-y-2">

@@ -16,11 +16,13 @@ import {
   type OrderOutcome,
   type TypedDataSigner,
 } from "../hl/exchange.ts"
+import type { FreezeStore } from "./freeze.ts"
 import { LedgerUnreadable, MAX_ORDER_USD, type Ledger } from "./ledger.ts"
 
 export type ExecuteDeps = {
   audit: AuditService
   ledger: Ledger
+  freeze: FreezeStore
   signer: TypedDataSigner
   fetch: typeof globalThis.fetch
   now: () => number
@@ -55,6 +57,9 @@ function approvalFor(body: unknown): { intentId: string; expected: AuditEvent } 
 }
 
 async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
+  // 0. The emergency freeze comes first: before any approval or ledger lookup, and before the signer or Hyperliquid.
+  // It touches nothing, so a frozen refusal consumes nothing and the same approved intent can run after an unfreeze.
+  if (deps.freeze.get().frozen) throw new Refusal("frozen")
   const { intentId, expected } = approvalFor(body)
   if (expected.type !== "draft_event") throw new Refusal("invalid_request")
 
@@ -88,6 +93,9 @@ async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
   // A buy reduces the hedge's perp short, so it is reduce-only (as the intent card says).
   const action = buildOrder({ asset: m.asset, isBuy, price: o.price, size: o.size, reduceOnly: isBuy })
 
+  // The freeze can be set during the awaits above (audit, market read). Check it again here, with no await between
+  // this check, the reservation and the start of signing, so a freeze set before this point always wins.
+  if (deps.freeze.get().frozen) throw new Refusal("frozen")
   const reserved = deps.ledger.reserve(intentId, o.worstCaseUsd, now)
   if (reserved) throw new Refusal(reserved)
 
@@ -95,6 +103,8 @@ async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
   let signed
   try {
     signed = await signL1(deps.signer, action, now)
+    // Signing awaits too: one last check before anything leaves the server. Nothing was posted, so release.
+    if (deps.freeze.get().frozen) throw new Refusal("frozen")
   } catch (e) {
     deps.ledger.release(intentId, o.worstCaseUsd, now)
     throw e
