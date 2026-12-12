@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router"
 import { Blocks, Bot, CreditCard, Layers, LoaderCircle, LogOut, Moon, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConsolePage, ListItem } from "@/ConsoleModal"
-import { PermissionsCard, SessionKeys } from "@/PermissionsCard"
+import { FreezeCard, PermissionsCard, SessionKeys } from "@/PermissionsCard"
 import { PluginsPanel } from "@/PluginsPanel"
 import { StrategiesPanel } from "@/StrategiesPanel"
 import { useAccountName, useSignInReady } from "@/lib/useAccount"
@@ -72,6 +72,7 @@ export function SettingsModal() {
         {section === "account" && <Account />}
         {section === "permissions" && (
           <>
+            <FreezeCard />
             <PermissionsCard />
             <SessionKeys />
           </>
