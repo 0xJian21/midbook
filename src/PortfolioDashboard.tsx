@@ -111,7 +111,7 @@ export function PortfolioSummary({ summary: s, pending }: { summary: Summary; pe
             dash
           ) : (
             <>
-              {unsignedPct(s.marginUsedPct, 1)} used <span className="font-sans text-xs text-muted-foreground">· {MARGIN_WORD[s.marginTone]}</span>
+              {unsignedPct(s.marginUsedPct, 1)} used <span className="block font-sans text-xs text-muted-foreground">{MARGIN_WORD[s.marginTone]}</span>
             </>
           )
         }
@@ -302,8 +302,8 @@ export function PortfolioDashboard({
   )
 }
 
-const GRID_8 = "md:grid-cols-[minmax(9rem,1.5fr)_0.9fr_1fr_1.6fr_1fr_1fr_0.9fr_0.9fr]"
-const GRID_9 = "md:grid-cols-[minmax(9rem,1.5fr)_0.9fr_1fr_1.6fr_1fr_1fr_0.9fr_1fr_0.9fr]"
+const GRID_8 = "md:grid-cols-[minmax(12rem,1.8fr)_0.9fr_1fr_1.6fr_1fr_1fr_0.9fr_0.9fr]"
+const GRID_9 = "md:grid-cols-[minmax(12rem,1.8fr)_0.9fr_1fr_1.6fr_1fr_1fr_0.9fr_1fr_0.9fr]"
 
 function VenueCard({
   group,
@@ -408,9 +408,9 @@ function HoldingRow({ row: r, grid, open, onClick, coverage, wallet }: { row: Po
       className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left outline-none hover:bg-raised/30 focus-visible:ring-2 focus-visible:ring-ring sm:px-5 md:gap-3 ${grid}`}
       data-testid={`pf-row-${r.id}`}
     >
-      <span className="flex min-w-0 items-center gap-2.5">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <CoinMark coin={r.coin} className="size-7" />
-        <span className="min-w-0 truncate font-medium">{r.coin}</span>
+        <span className="font-medium">{r.coin}</span>
         <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-muted-foreground">{KIND_LABEL[r.kind]}</span>
         {r.hedged && <span className="rounded-full bg-status-healthy/15 px-2 py-0.5 text-[11px] text-status-healthy">Hedged</span>}
       </span>
