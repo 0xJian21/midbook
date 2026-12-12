@@ -834,3 +834,4 @@ Tracked files that had no row by path in this file, found by the submission audi
 | `docs/video/CUES.md` | Claude Code (Opus) for Jian | v8: per-clip durations and speaking cues from the Playwright recording marks |
 | `docs/prompts/track1-sec.md` | Claude Code (Opus), prompted by Talos (Grok Bot) | Track 1 (post-hackathon security sprint, PR A): full security audit and non-execution hardening; the task prompt, verbatim. |
 | `server/security-headers.ts` | Claude Code (Opus), prompted by Talos (Grok Bot) | Track 1 security: one security header set (nosniff, Referrer-Policy, X-Frame-Options, a load-nothing CSP with frame-ancestors, Permissions-Policy) sent on every prod response |
+| `scripts/vercel-config.ts`, `scripts/vercel-config.test.ts` | Claude Code (Opus), prompted by Talos (Grok Bot) | Track 1 security: the Vercel Build Output routes, now adding the prod security headers to static files too |

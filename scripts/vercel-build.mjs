@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process"
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { build } from "esbuild"
+import { VERCEL_CONFIG } from "./vercel-config.ts"
 
 const out = ".vercel/output"
 const fn = `${out}/functions/api.func`
@@ -25,15 +26,5 @@ await build({
   logLevel: "warning",
 })
 writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: "nodejs22.x", handler: "index.mjs", launcherType: "Nodejs", maxDuration: 60, shouldAddHelpers: false }))
-writeFileSync(
-  `${out}/config.json`,
-  JSON.stringify({
-    version: 3,
-    routes: [
-      { src: "^/api(/.*)?$", dest: "/api" },
-      { handle: "filesystem" },
-      { src: "^/(.*)$", dest: "/index.html" },
-    ],
-  }),
-)
+writeFileSync(`${out}/config.json`, JSON.stringify(VERCEL_CONFIG))
 console.log(`built ${out} at ${commit}`)
