@@ -93,6 +93,9 @@ async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
   // A buy reduces the hedge's perp short, so it is reduce-only (as the intent card says).
   const action = buildOrder({ asset: m.asset, isBuy, price: o.price, size: o.size, reduceOnly: isBuy })
 
+  // The freeze can be set during the awaits above (audit, market read). Check it again here, with no await between
+  // this check, the reservation and the start of signing, so a freeze set before this point always wins.
+  if (deps.freeze.get().frozen) throw new Refusal("frozen")
   const reserved = deps.ledger.reserve(intentId, o.worstCaseUsd, now)
   if (reserved) throw new Refusal(reserved)
 
@@ -100,6 +103,8 @@ async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
   let signed
   try {
     signed = await signL1(deps.signer, action, now)
+    // Signing awaits too: one last check before anything leaves the server. Nothing was posted, so release.
+    if (deps.freeze.get().frozen) throw new Refusal("frozen")
   } catch (e) {
     deps.ledger.release(intentId, o.worstCaseUsd, now)
     throw e

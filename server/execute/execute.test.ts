@@ -120,6 +120,37 @@ describe("executeIntent: freeze", () => {
     expect(exchangeCalls()).toHaveLength(1)
   })
 
+  it("a freeze set while the market is being read stops the order before the ledger and the signer", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    const inner = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === INFO && JSON.parse(init.body as string).type === "allMids") freeze.set(true, NOW)
+      return inner(url, init)
+    })
+    const sign = vi.spyOn(signer, "signTypedData")
+    expect(await executeIntent(body, deps({ freeze }))).toEqual({ ok: false, error: "frozen" })
+    expect(sign).not.toHaveBeenCalled()
+    expect(exchangeCalls()).toHaveLength(0)
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+  })
+
+  it("a freeze set while signing posts nothing and releases the reservation", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    const slow: TypedDataSigner = {
+      signTypedData: async (...a: Parameters<TypedDataSigner["signTypedData"]>) => {
+        const sig = await signer.signTypedData(...a)
+        freeze.set(true, NOW)
+        return sig
+      },
+    } as TypedDataSigner
+    expect(await executeIntent(body, deps({ freeze, signer: slow }))).toEqual({ ok: false, error: "frozen" })
+    expect(exchangeCalls()).toHaveLength(0)
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+    expect(createLedger(file).usedToday(NOW)).toBe(0)
+  })
+
   it("stays frozen across a restart, and a corrupt freeze file blocks execution", async () => {
     await approve()
     createFreezeStore(`${file}.freeze`).set(true, NOW)
