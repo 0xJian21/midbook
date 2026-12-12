@@ -19,7 +19,7 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm typecheck`
 - `pnpm lint`
 - `pnpm test:unit`: Vitest unit tests (`src/`, `server/`, `scripts/` `*.test.ts`)
-- `pnpm start`: production server (after `pnpm build`): serves `dist/` plus `/api/explain`, `/api/audit`, `/api/execute`, `/api/execute-preview`, `GET /api/quote`, `GET /api/ens`, `GET /api/defi/lp`, `GET /api/defi/aave`, `GET /api/polymarket/trending`, `GET /api/news/feed`, `GET /api/news/article`, `POST /api/mcp`, `GET /api/x402/summary` and `GET /api/connectors` via the same modules as the Vite plugins (`server/api/`)
+- `pnpm start`: production server (after `pnpm build`): serves `dist/` plus `/api/explain`, `/api/audit`, `/api/execute`, `/api/execute-preview`, `GET /api/quote`, `GET /api/ens`, `GET /api/defi/lp`, `GET /api/defi/aave`, `GET /api/polymarket/trending`, `GET /api/news/feed`, `GET /api/news/article`, `POST /api/mcp`, `GET /api/x402/summary` and `GET /api/connectors`, `GET`/`POST /api/freeze` (server-enforced M6 freeze) via the same modules as the Vite plugins (`server/api/`)
 - `pnpm vercel:build`: build plus `.vercel/output` (static files and one `/api` Node function); then `vercel deploy --prebuilt --prod`. Live at https://midbook-beige.vercel.app; env set in the Vercel project, never in the repo
 - `pnpm mcp`: stdio MCP server (read-only `group_summary` and `explain_group`). `pnpm mcp:smoke` is the opt-in live check and is not part of `pnpm test`
 - `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock held by the Node process, update_id dedupe, persisted offset, no webhook)
