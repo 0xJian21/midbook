@@ -35,6 +35,12 @@ export const snapPct = (v: number, digits = 2) => {
   return r === 0 ? `${(0).toFixed(digits)}%` : minus(pct(r, digits))
 }
 
+// A dollar figure that may be missing: a dash, never $0.
+export const money = (v: number | null) => (v === null ? dash : formatUsd(v))
+export const signedMoney = (v: number | null) => (v === null ? dash : signedUsd(v))
+// Gains and losses are also signed in the text, so colour is never the only cue.
+export const toneOf = (v: number | null) => (v === null || v === 0 ? "" : v > 0 ? "text-status-healthy" : "text-status-breached")
+
 export const UNAVAILABLE_TIP = "Hyperliquid's public data doesn't include this."
 
 // 0x + first 4 hex + … + last 4 hex. The full address stays in title / aria-labels.
