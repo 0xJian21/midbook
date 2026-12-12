@@ -30,6 +30,7 @@ export type PortfolioRow = {
   deltaUsd: number | null
   entryPx: number | null
   markPx: number | null
+  // Perps and predictions only: spot has no cost basis here.
   unrealizedPnlUsd: number | null
   // Market rate per hour and per year; positive = longs pay shorts.
   fundingHourlyPct: number | null
@@ -148,7 +149,7 @@ export function rowsOf(list: { address: string; portfolio: Portfolio }[], predic
       deltaUsd: 0,
       entryPx: null,
       markPx: null,
-      unrealizedPnlUsd: null,
+      unrealizedPnlUsd: m.pnlUsd,
       fundingHourlyPct: null,
       fundingAnnualPct: null,
       carryPerDayUsd: null,
@@ -319,11 +320,12 @@ export function byVenue(rows: PortfolioRow[]): VenueGroup[] {
     .map((venue) => {
       const rs = rows.filter((r) => r.venue === venue)
       const perps = rs.filter((r) => r.kind === "long" || r.kind === "short")
+      const withPnl = rs.filter((r) => r.unrealizedPnlUsd !== null)
       return {
         venue,
         rows: rs,
         notionalUsd: sum(rs.map((r) => r.valueUsd ?? 0)),
-        pnlUsd: perps.length === 0 ? null : sum(perps.map((r) => r.unrealizedPnlUsd ?? 0)),
+        pnlUsd: withPnl.length === 0 ? null : sum(withPnl.map((r) => r.unrealizedPnlUsd ?? 0)),
         carryPerDayUsd: perps.length === 0 ? null : sum(perps.map((r) => r.carryPerDayUsd ?? 0)),
       }
     })

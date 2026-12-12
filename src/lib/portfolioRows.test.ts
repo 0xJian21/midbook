@@ -120,7 +120,7 @@ describe("rowsOf", () => {
   })
   it("adds predictions as rows with no directional exposure", () => {
     const out = rowsOf([], [prediction()])
-    expect(out).toEqual([expect.objectContaining({ kind: "prediction", venue: "Polymarket", coin: "Yes", label: "Will SOL dip?", valueUsd: 40, deltaUsd: 0, small: false })])
+    expect(out).toEqual([expect.objectContaining({ kind: "prediction", venue: "Polymarket", coin: "Yes", label: "Will SOL dip?", valueUsd: 40, deltaUsd: 0, unrealizedPnlUsd: 10, small: false })])
   })
 })
 
@@ -299,7 +299,8 @@ describe("byVenue and breakdownOf", () => {
     const groups = byVenue(rowsOf(demoList, [prediction({ address: "demo", id: "demo:poly:1" })]))
     expect(groups.map((g) => [g.venue, g.rows.length, g.notionalUsd])).toEqual([["Hyperliquid", 6, 171300], ["Polymarket", 1, 40]])
     expect(groups[0].carryPerDayUsd).toBeCloseTo(19.44, 9)
-    expect(groups[1].pnlUsd).toBeNull()
+    expect(groups[1].pnlUsd).toBe(10)
+    expect(groups[1].carryPerDayUsd).toBeNull()
   })
   it("sums PnL and carry per asset, perps only", () => {
     const p = portfolio({
