@@ -1,7 +1,8 @@
 // POST /api/chat (v4 Track 2) for the Vite dev server and the production server. Streams one chat turn as NDJSON
 // events (tool cards, then the answer). Guards before any model call: the explain origin allowlist, a per-IP limit
 // (MIDBOOK_CHAT_RATE_LIMIT, default 12, per MIDBOOK_CHAT_RATE_WINDOW_MS, default 60 s) and a per-session token cap
-// (MIDBOOK_CHAT_SESSION_TOKENS, default 40,000). Without OPENROUTER_API_KEY it answers 503 not_configured and the
+// (MIDBOOK_CHAT_SESSION_TOKENS, default 40,000) inside a per-IP daily cap (MIDBOOK_CHAT_IP_TOKENS, default 200,000 per
+// UTC day), since the client picks the session id. Without OPENROUTER_API_KEY it answers 503 not_configured and the
 // browser falls back to the rule-based chat. The key and model come from server-side env only.
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { cleanPermissions } from "../../src/lib/permissions.ts"
@@ -18,14 +19,23 @@ const MAX_BODY = 32 * 1024
 const MAX_TURNS = 16
 const MAX_TEXT = 4000
 const DEFAULT_SESSION_TOKENS = 40_000
-// Bounded like the rate windows: the oldest sessions are forgotten first.
+const DEFAULT_IP_TOKENS = 200_000
+// Bounded like the rate windows: the oldest totals are forgotten first.
 const MAX_SESSIONS = 5000
 
 const windows: RateWindows = new Map()
+// Tokens per `ip|sessionId` and per `day|ip`.
 const spent = new Map<string, number>()
 export const resetChatForTests = () => {
   windows.clear()
   spent.clear()
+}
+
+function add(key: string, delta: number) {
+  const next = Math.max(0, (spent.get(key) ?? 0) + delta)
+  spent.delete(key)
+  spent.set(key, next)
+  if (spent.size > MAX_SESSIONS) spent.delete(spent.keys().next().value!)
 }
 
 const positiveInt = (v: string | undefined, fallback: number) => {
@@ -114,10 +124,17 @@ export async function handleChatHttp(req: IncomingMessage, res: ServerResponse, 
 
   const header = req.headers["x-forwarded-for"]
   const ip = clientIp(opts.env, Array.isArray(header) ? header[0] : header, req.socket.remoteAddress)
-  const id = `${ip}|${body.sessionId}`
-  const cap = positiveInt(opts.env.MIDBOOK_CHAT_SESSION_TOKENS, DEFAULT_SESSION_TOKENS)
-  const used = spent.get(id) ?? 0
-  if (used >= cap) return sendReply(req, res, fail(429, "token_cap"))
+  const session = `${ip}|${body.sessionId}`
+  const daily = `${new Date(now()).toISOString().slice(0, 10)}|${ip}`
+  const used = spent.get(session) ?? 0
+  const budget = Math.min(
+    positiveInt(opts.env.MIDBOOK_CHAT_SESSION_TOKENS, DEFAULT_SESSION_TOKENS) - used,
+    positiveInt(opts.env.MIDBOOK_CHAT_IP_TOKENS, DEFAULT_IP_TOKENS) - (spent.get(daily) ?? 0),
+  )
+  if (budget <= 0) return sendReply(req, res, fail(429, "token_cap"))
+  // Reserved before the model runs, so parallel turns cannot each spend the same budget; settled to the real use after.
+  add(session, budget)
+  add(daily, budget)
 
   res.statusCode = 200
   res.setHeader("content-type", "application/x-ndjson; charset=utf-8")
@@ -125,10 +142,9 @@ export async function handleChatHttp(req: IncomingMessage, res: ServerResponse, 
   res.setHeader("x-accel-buffering", "no")
   const emit = (e: ChatEvent) => res.write(`${JSON.stringify(e)}\n`)
   const env: ChatEnv = { OPENROUTER_API_KEY: key, OPENROUTER_MODEL: opts.env.OPENROUTER_MODEL, MIDBOOK_LLM_MODEL: opts.env.MIDBOOK_LLM_MODEL, MIDBOOK_ETH_RPC_URL: opts.env.MIDBOOK_ETH_RPC_URL }
-  const tokens = await runChat(body.turns, body.context, { fetch: opts.fetch, env, now, key, budget: cap - used }, emit)
-  spent.delete(id)
-  spent.set(id, used + tokens)
-  if (spent.size > MAX_SESSIONS) spent.delete(spent.keys().next().value!)
+  const tokens = await runChat(body.turns, body.context, { fetch: opts.fetch, env, now, key, budget }, emit)
+  add(session, tokens - budget)
+  add(daily, tokens - budget)
   emit({ type: "done", tokens: used + tokens })
   res.end()
 }

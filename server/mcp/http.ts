@@ -54,10 +54,8 @@ export async function handleMcpHttp(req: IncomingMessage, res: ServerResponse, d
   const limited = rateLimit(mcpWindows, ip, env, Date.now())
   if (limited) return send(res, limited.status, limited.json, limited.headers)
   const msg = await readJson(req)
-  if (msg === undefined || typeof msg !== "object" || msg === null) {
-    return send(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error." } })
-  }
-  const out = await handleMcpRequest(msg as { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }, deps)
+  if (msg === undefined) return send(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error." } })
+  const out = await handleMcpRequest(msg, deps)
   if (out === null) {
     res.statusCode = 204
     return res.end()

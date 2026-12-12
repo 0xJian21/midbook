@@ -117,6 +117,15 @@ describe("MCP JSON-RPC", () => {
     expect(miss?.error?.code).toBe(-32601)
   })
 
+  it("answers an invalid request with -32600 even without an id, and never echoes a bad id", async () => {
+    const invalid = (id: unknown) => ({ jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid request." } })
+    expect(await handleMcpRequest([{ jsonrpc: "2.0", id: 1, method: "tools/list" }])).toEqual(invalid(null))
+    expect(await handleMcpRequest({ jsonrpc: "1.0", method: "tools/list" })).toEqual(invalid(null))
+    expect(await handleMcpRequest({ jsonrpc: "2.0", id: { x: 1 }, method: "tools/list" })).toEqual(invalid(null))
+    expect(await handleMcpRequest({ jsonrpc: "2.0", id: 7, method: "tools/call", params: ["group_summary"] })).toEqual(invalid(7))
+    expect(await handleMcpRequest(null)).toEqual(invalid(null))
+  })
+
   it("ignores initialized notifications", async () => {
     expect(await handleMcpRequest({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull()
   })
@@ -185,6 +194,17 @@ describe("HTTP routes", () => {
       const body = (await call.json()) as { result: { content: { text: string }[]; isError: boolean } }
       expect(body.result.isError).toBe(false)
       expect(JSON.parse(body.result.content[0].text).groups.some((g: { underlying: string }) => g.underlying === "SOL")).toBe(true)
+    } finally {
+      await stop()
+    }
+  })
+
+  it("POST /api/mcp refuses a batch with an Invalid Request error, not a silent 204", async () => {
+    const { url, stop } = await start()
+    try {
+      const res = await fetch(url("/api/mcp"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "tools/list" }]) })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request." } })
     } finally {
       await stop()
     }

@@ -8,6 +8,7 @@ import type { Explanation } from "./explain"
 import type { HedgeGroup } from "./hedge"
 import type { Suggestion } from "./signals/suggest"
 import { cleanSources } from "./signals/attach"
+import { parseMarket } from "./signals/polymarket"
 import type { AttachedSource } from "./signals/types"
 import type { ChatAttachment } from "./chatClient"
 
@@ -123,7 +124,8 @@ function isMessage(x: unknown): x is ChatMessage {
   if (x.kind === "check") return Array.isArray(x.steps) && isRecord(x.target)
   if (x.kind === "explain") return isText(x.underlying) && isRecord(x.state)
   if (x.kind === "plan") return isRecord(x.draft) && isRecord(x.group)
-  if (x.kind === "trends") return Array.isArray(x.suggestions) && isText(x.status)
+  // Market links render as hrefs, so a stored one passes the same check as a fresh reply.
+  if (x.kind === "trends") return Array.isArray(x.suggestions) && x.suggestions.every((s) => isRecord(s) && parseMarket(s.market) !== null) && isText(x.status)
   if (x.kind === "agent") return Array.isArray(x.steps) && isText(x.status)
   if (x.kind === "calculator") return isText(x.underlying) && (x.side === "long" || x.side === "short") && isNum(x.sizeUsd)
   return false
