@@ -6,6 +6,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { NewsArticle, NewsItem } from "../../src/lib/signals/types.ts"
 import type { RateWindows } from "../explain-guard.ts"
+import { inflight } from "../inflight.ts"
 import { fetchArticle, fetchFeed, isNewsSource, sourceOfUrl } from "../news/news.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
 import { guard } from "./execute-route.ts"
@@ -21,6 +22,8 @@ const windows: RateWindows = new Map()
 // Successes only, so a failed fetch is retried on the next request. Keys are validated input.
 const feedCache = new Map<string, { at: number; items: NewsItem[] }>()
 const articleCache = new Map<string, { at: number; article: NewsArticle }>()
+const pendingFeeds = new Map<string, ReturnType<typeof fetchFeed>>()
+const pendingArticles = new Map<string, ReturnType<typeof fetchArticle>>()
 
 export const resetNewsForTests = () => {
   for (const m of [windows, feedCache, articleCache]) m.clear()
@@ -41,7 +44,7 @@ export async function handleNewsFeed(req: { method?: string; url?: string }, { f
   if (offline) return fail(502, "upstream_failed")
   const hit = feedCache.get(source)
   if (hit && now() - hit.at < FEED_TTL_MS) return { status: 200, json: { ok: true, items: hit.items, fetchedAt: hit.at } }
-  const r = await fetchFeed(source, doFetch)
+  const r = await inflight(pendingFeeds, source, () => fetchFeed(source, doFetch))
   if (!r.ok) return fail(502, r.error)
   const at = now()
   store(feedCache, source, { at, items: r.value })
@@ -59,7 +62,7 @@ export async function handleNewsArticle(req: { method?: string; url?: string }, 
   const key = target.url.toString()
   const hit = articleCache.get(key)
   if (hit && now() - hit.at < ARTICLE_TTL_MS) return { status: 200, json: { ok: true, article: hit.article } }
-  const r = await fetchArticle(target.url, target.source, doFetch)
+  const r = await inflight(pendingArticles, key, () => fetchArticle(target.url, target.source, doFetch))
   if (!r.ok) return fail(502, r.error)
   store(articleCache, key, { at: now(), article: r.value })
   return { status: 200, json: { ok: true, article: r.value } }
