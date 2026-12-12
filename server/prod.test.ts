@@ -288,6 +288,12 @@ describe("/api/audit", () => {
   const post = (body: string | Buffer, headers: Record<string, string> = {}) =>
     call("POST", "/api/audit", { headers: { origin, "content-type": "application/json", ...headers }, body })
 
+  it("loads the Hedera SDK on the first post: without operator credentials it fails closed, not at startup", async () => {
+    await start({ env: { HEDERA_TOPIC_ID: "0.0.5" } })
+    const r = await post(JSON.stringify(draft()))
+    expect(r.status).toBe(503)
+  })
+
   it("403s a cross-origin or missing Origin", async () => {
     const client = fakeClient()
     await start(online(realService(client)))

@@ -22,16 +22,25 @@ import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route
 import { handleExplainHttp } from "./api/explain-route.ts"
 import { handleNewsArticleHttp, handleNewsFeedHttp } from "./api/news-route.ts"
 import { handleTrendingHttp } from "./api/polymarket-route.ts"
+import type { HcsClient } from "../src/lib/audit/client.ts"
 import type { ExecuteDeps } from "./execute/execute.ts"
 import { createLedger, type Ledger } from "./execute/ledger.ts"
 import { readConfigTopicId, resolveTopicId } from "./hcs/config.ts"
-import { createSdkClient } from "./hcs/sdk-client.ts"
 import { createAuditService, type AuditService } from "./hcs/service.ts"
 import { demoSigner, demoSignerConfigured } from "./hl/signer.ts"
 import { handleMcpHttp, handleX402Http } from "./mcp/http.ts"
 import { createStaticHandler } from "./static.ts"
 
 type Env = Record<string, string | undefined>
+
+// @hashgraph/sdk is about half of the handler's import time and only an audit post needs it, so it loads on the first post.
+function lazyHcsClient(env: Env): HcsClient {
+  let sdk: Promise<HcsClient> | undefined
+  return {
+    submitMessage: async (topicId, message) =>
+      (await (sdk ??= import("./hcs/sdk-client.ts").then((m) => m.createSdkClient(env)))).submitMessage(topicId, message),
+  }
+}
 
 // Any spelling of /api (case, percent-encoding) that is not a mounted route gets a JSON 404, never
 // the SPA page. The mounted routes above match exactly, like the dev plugins.
@@ -74,7 +83,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
   const audit =
     opts.auditService ??
     createAuditService({
-      client: createSdkClient(env),
+      client: lazyHcsClient(env),
       fetch: fetchFn,
       getTopicId: () => (offline ? null : resolveTopicId(env, env.HEDERA_TOPIC_ID ? null : readConfigTopicId())),
       now,
