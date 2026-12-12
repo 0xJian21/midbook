@@ -8,10 +8,8 @@ What Midbook does with keys today, what M7 does on testnet, and what that does a
 - Server-side secrets in use:
   - `OPENROUTER_API_KEY`: Explain. Without it, Explain returns the rule-based text.
   - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_CHAT_ID`: the bot. Only the owner chat is accepted.
-  - `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY`: the Hedera operator. Needed only to create the audit topic and post audit messages.
   - `HL_TESTNET_AGENT_KEY`: M7 demo signer, an already-authorized Hyperliquid **testnet** API wallet. Read from the server process env inside `server/hl/signer.ts` at signing time only (start the dev server with `pnpm dev:testnet` so `.env` is loaded; `pnpm start` reads its own process env). Leave it unset on the production deploy unless Jian decides otherwise; `/api/execute` then answers `not_configured`. It never leaves the server: not in the browser bundle (a test builds the bundle and greps it for `HL_TESTNET_` and `process.env`), not in a response, a log, an error or the audit log.
   - `HL_TESTNET_MASTER_ADDRESS`: the testnet account the API wallet trades for. Read only by `pnpm hl:close` to find the open position; never printed.
-- Hedera is testnet only. The only transactions are one topic create and audit messages. Midbook never transfers HBAR.
 
 ## M7 on testnet (built, option B fallback)
 - Demo: the box testnet API wallet signs in place of your wallet (option B fallback). Option C, a fresh one-time key approved by your wallet, needs a wallet signature and is not built yet.
@@ -28,7 +26,7 @@ What Midbook does with keys today, what M7 does on testnet, and what that does a
 - In the option C design, no standing trade key means there is no long-lived key for Midbook to leak or misuse between moves. The testnet demo signer is a standing testnet key (see above).
 - An agent key cannot withdraw or send funds to another address.
 - M6 caps ($500 per order, $2,000 per day) and the venue/market allowlist fail closed. Anything over a cap or outside the allowlist is not put up for approval (no Approve button).
-- The audit log on Hedera testnet is a record of intents and decisions.
+- The audit log is a local record of intents and decisions, kept in server memory.
 
 ## What this does not protect
 - "One-time" is enforced by Midbook, not by Hyperliquid. Hyperliquid does not limit an agent to one order, and an approval stays active until it is replaced or expires (`valid_until`).

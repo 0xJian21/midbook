@@ -65,7 +65,7 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
    sudo install -m 0640 -o root -g midbook /srv/midbook/deploy/midbook.env.example /etc/midbook/midbook.env
    sudoedit /etc/midbook/midbook.env
    ```
-   One file feeds both services, so the bot also sees the API's names. Leave the Hedera and Explain values empty if you do not need them, or split the file per service.
+   One file feeds both services, so the bot also sees the API's names. Leave the Explain values empty if you do not need them, or split the file per service.
 6. systemd:
    ```bash
    sudo cp /srv/midbook/deploy/midbook-api.service /srv/midbook/deploy/midbook-bot.service /etc/systemd/system/
@@ -130,14 +130,14 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
   - Explain: `OPENROUTER_API_KEY`, `MIDBOOK_LLM_MODEL`, `MIDBOOK_EXPLAIN_ALLOWED_ORIGINS`, `MIDBOOK_EXPLAIN_RATE_LIMIT`, `MIDBOOK_EXPLAIN_RATE_WINDOW_MS`, `MIDBOOK_TRUST_PROXY` (set to `1` in the EnvironmentFile when behind nginx)
   - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID`, `TELEGRAM_WATCH_ADDRESSES`, `TELEGRAM_POLL_SECONDS`, `TELEGRAM_DEMO_ALERT`, `TELEGRAM_OFFSET_FILE`, `TELEGRAM_LOCK_FILE`
   - Server: `MIDBOOK_SERVER_HOST`, `MIDBOOK_SERVER_PORT`, `MIDBOOK_DIST_DIR`
-  - Hedera (testnet only): `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID`, `MIDBOOK_AUDIT_OFFLINE`
+  - Audit log: `MIDBOOK_AUDIT_OFFLINE`
   - Uniswap quote and ENS (read-only `eth_call`): `MIDBOOK_ETH_RPC_URL` (optional; keyless public default), `MIDBOOK_AGENT_ENS` (optional), `MIDBOOK_QUOTE_RATE_LIMIT`, `MIDBOOK_QUOTE_RATE_WINDOW_MS`, `MIDBOOK_ENS_RATE_LIMIT`, `MIDBOOK_ENS_RATE_WINDOW_MS` (optional)
   - M7 execute (Hyperliquid testnet only): `MIDBOOK_EXECUTE_RATE_LIMIT`, `MIDBOOK_EXECUTE_RATE_WINDOW_MS` (optional), `HL_TESTNET_AGENT_KEY`. **Leave it unset on the production deploy unless Jian decides otherwise.** Without it the server starts normally and `POST /api/execute` answers 503 `not_configured`. It is the API unit's only, never the bot's.
 - **`MIDBOOK_EXPLAIN_ALLOWED_ORIGINS` must be set on any public deploy.** It is a comma-separated list of exact origins with no trailing slash (for example `https://your-site.example`). Empty means `localhost` and `127.0.0.1` only (any port), so public traffic gets 403.
 - **`TELEGRAM_DEMO_ALERT` must not be `1` on a standing production process.** `1` sends a demo intent to the owner on every start, so every restart would re-send it. Leave it unset.
 - `TELEGRAM_OWNER_CHAT_ID` empty means the bot ignores everyone and logs each chat id it sees. That is the way to find your id on first run, then set it and restart.
-- `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` are needed only to post audit messages, and Hedera is testnet only: the only transactions are one topic create and audit messages, never HBAR transfers. The bot does not need them. Do not put them in the bot's environment if you split the env files (recommended: one file per service, each with only the names it uses).
-- `MIDBOOK_AUDIT_OFFLINE=1` makes the audit API never touch the network (GET returns an empty mirror, POST returns 503).
+- Split the env files if you like (recommended: one file per service, each with only the names it uses).
+- `MIDBOOK_AUDIT_OFFLINE=1` makes the audit API keep no log (GET returns an empty list, POST returns 503).
 - No mainnet keys, seed phrases or mainnet trade keys belong on this box. The only trade key the code can use is the M7 testnet demo signer (`HL_TESTNET_AGENT_KEY`), and it stays unset here unless Jian decides otherwise.
 
 ## Reverse proxy and TLS
@@ -164,7 +164,7 @@ The limiter is per process and in memory: a restart resets it, and two processes
 ### `/api/audit` (`server/api/audit-route.ts`)
 
 - `GET`: the public mirror list of audit events (topic, network, events). Offline or not configured returns a fixed empty or 503 reply.
-- `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A recorded `drafted` event M6 allows returns a single-use `approvalToken` in that reply (server memory, 10 minutes, 500 cap, bound to the intent's fields); an `approved` event needs it in the `x-midbook-approval` header, else 403 `approval_token_required` or `approval_token_invalid` and nothing is posted. Intent ids end in a random suffix, so a drafted post cannot be claimed first by someone else. A repeated drafted post that sends the intent's current token (live or expired) in `x-midbook-approval` gets a fresh one; without it, nothing. A restart forgets tokens, so the intent must be stated again. The token stops blind forged approvals, not a script in the same page; it does not prove a human. The Telegram bot is unaffected (it posts in its own process, gated by the owner chat id). A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` if not configured or offline (without the Hedera operator env, POST returns 503). Errors are fixed codes; error text is never echoed.
+- `POST`: same-origin only (`Origin` host must equal `Host`), `Content-Type: application/json`, body at most 4 KB, `draft_event` events only. A recorded `drafted` event M6 allows returns a single-use `approvalToken` in that reply (server memory, 10 minutes, 500 cap, bound to the intent's fields); an `approved` event needs it in the `x-midbook-approval` header, else 403 `approval_token_required` or `approval_token_invalid` and nothing is recorded. Intent ids end in a random suffix, so a drafted post cannot be claimed first by someone else. A repeated drafted post that sends the intent's current token (live or expired) in `x-midbook-approval` gets a fresh one; without it, nothing. A restart forgets tokens, so the intent must be stated again. The token stops blind forged approvals, not a script in the same page; it does not prove a human. The Telegram bot is unaffected (it records in its own process, gated by the owner chat id). A per-process cap of 25 posts; duplicates by event id return the first result without using the cap. `503` when offline. Errors are fixed codes; error text is never echoed.
 
 The cap resets on a process restart. It is a runaway guard on testnet, not a quota.
 
