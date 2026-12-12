@@ -150,11 +150,19 @@ function Field({ label, hint, children }: { label: string; hint: string; childre
 // The emergency freeze lives on the server: while it is on, /api/execute refuses every order. If the server cannot be
 // reached the card says so and shows frozen, because nothing can be confirmed.
 export function FreezeCard() {
-  const { view, set, busy } = useFreeze()
+  const { view, set, busy, refusal } = useFreeze()
+  // Held only until the request is sent: never stored, never logged.
+  const [token, setToken] = useState("")
   const frozen = view === null || view.frozen
   // Only offer Unfreeze when the server said it is frozen. When its state is unknown the safe action is Freeze.
   const unfreeze = view !== null && view.known && view.frozen
   const state = view === null ? "Checking the server…" : !view.known ? "Unknown: the server could not be reached. Treated as frozen." : view.frozen ? "Frozen. The server refuses every order." : "Not frozen."
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const sent = token
+    setToken("")
+    void set(!unfreeze, unfreeze ? sent : undefined)
+  }
   return (
     <section className="space-y-3 rounded-2xl border border-raised bg-panel/60 p-5" aria-labelledby="freeze-title" data-testid="freeze">
       <div className="flex items-start gap-3">
@@ -166,16 +174,33 @@ export function FreezeCard() {
           <p className="mt-0.5 text-sm text-muted-foreground">Stops all execution on the server until you unfreeze it. It survives a restart.</p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <form className="flex flex-wrap items-center gap-3" onSubmit={submit}>
         <span role="status" className={`text-sm ${frozen ? "text-destructive" : "text-status-healthy"}`} data-testid="freeze-state">
           {state}
         </span>
+        {unfreeze && (
+          <Input
+            type="password"
+            autoComplete="off"
+            aria-label="Admin token"
+            placeholder="Admin token"
+            className="h-8 w-48"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            data-testid="freeze-token"
+          />
+        )}
         {view !== null && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void set(!unfreeze)} data-testid="freeze-toggle">
+          <Button size="sm" variant="outline" type="submit" disabled={busy} data-testid="freeze-toggle">
             {unfreeze ? "Unfreeze" : "Freeze"}
           </Button>
         )}
-      </div>
+      </form>
+      {refusal && (
+        <p role="alert" className="text-sm text-destructive" data-testid="freeze-error">
+          {refusal === "unfreeze_disabled" ? "Unfreeze is disabled on this server. The operator unfreezes on the host." : "Wrong admin token."}
+        </p>
+      )}
     </section>
   )
 }

@@ -10,16 +10,30 @@ export function readFreeze(status: number, body: unknown): FreezeView {
   return { frozen: b.frozen, updatedAt: typeof b.updatedAt === "string" ? b.updatedAt : null, known: true }
 }
 
-async function call(init?: RequestInit): Promise<FreezeView> {
+// A refused unfreeze: the server is still frozen. Any other failure is not a refusal and reads as unknown.
+export type FreezeRefusal = "unfreeze_disabled" | "unauthorized"
+
+export function readRefusal(status: number, body: unknown): FreezeRefusal | null {
+  const error = typeof body === "object" && body !== null ? (body as Record<string, unknown>).error : undefined
+  return status === 403 && (error === "unfreeze_disabled" || error === "unauthorized") ? error : null
+}
+
+async function call(init?: RequestInit): Promise<{ view: FreezeView; refusal: FreezeRefusal | null }> {
   try {
     const res = await fetch("/api/freeze", init)
-    return readFreeze(res.status, await res.json().catch(() => null))
+    const body = await res.json().catch(() => null)
+    return { view: readFreeze(res.status, body), refusal: readRefusal(res.status, body) }
   } catch {
-    return FREEZE_UNKNOWN
+    return { view: FREEZE_UNKNOWN, refusal: null }
   }
 }
 
-export const fetchFreeze = () => call()
+export const fetchFreeze = async () => (await call()).view
 
-export const postFreeze = (frozen: boolean) =>
-  call({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ frozen }) })
+// The admin token is only ever sent as a header on an unfreeze; the caller never stores it.
+export const postFreeze = (frozen: boolean, adminToken?: string) =>
+  call({
+    method: "POST",
+    headers: { "content-type": "application/json", ...(adminToken ? { "x-midbook-freeze-token": adminToken } : {}) },
+    body: JSON.stringify({ frozen }),
+  })
