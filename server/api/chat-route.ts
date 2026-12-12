@@ -140,11 +140,19 @@ export async function handleChatHttp(req: IncomingMessage, res: ServerResponse, 
   res.setHeader("content-type", "application/x-ndjson; charset=utf-8")
   res.setHeader("cache-control", "no-store")
   res.setHeader("x-accel-buffering", "no")
-  const emit = (e: ChatEvent) => res.write(`${JSON.stringify(e)}\n`)
+  // The client went away before the reply finished: stop the model loop and its upstream fetches, write nothing more.
+  const ac = new AbortController()
+  res.on("close", () => {
+    if (!res.writableFinished) ac.abort()
+  })
+  const emit = (e: ChatEvent) => {
+    if (!ac.signal.aborted) res.write(`${JSON.stringify(e)}\n`)
+  }
   const env: ChatEnv = { OPENROUTER_API_KEY: key, OPENROUTER_MODEL: opts.env.OPENROUTER_MODEL, MIDBOOK_LLM_MODEL: opts.env.MIDBOOK_LLM_MODEL, MIDBOOK_ETH_RPC_URL: opts.env.MIDBOOK_ETH_RPC_URL }
-  const tokens = await runChat(body.turns, body.context, { fetch: opts.fetch, env, now, key, budget }, emit)
+  const tokens = await runChat(body.turns, body.context, { fetch: opts.fetch, env, now, key, budget, signal: ac.signal }, emit)
   add(session, tokens - budget)
   add(daily, tokens - budget)
+  if (ac.signal.aborted) return
   emit({ type: "done", tokens: used + tokens })
   res.end()
 }
