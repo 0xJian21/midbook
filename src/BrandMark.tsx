@@ -23,8 +23,6 @@ const LETTER: Record<string, { text: string; fg: string; bg: string }> = {
   x402: { text: "402", fg: "#0B0F14", bg: "#E8EEF6" },
 }
 
-export const hasBrandMark = (id: string) => id in PATHS || id in MARKS || id in LETTER
-
 export function BrandMark({ id, fallback: Fallback, className = "size-10" }: { id: string; fallback?: LucideIcon; className?: string }) {
   const p = PATHS[id]
   const m = MARKS[id]

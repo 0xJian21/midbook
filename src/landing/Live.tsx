@@ -26,6 +26,7 @@ function useSteps(n: number, ms: number) {
   useEffect(() => {
     if (!seen) return
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // oxlint-disable-next-line react/set-state-in-effect -- reduced motion: show the last step, no cycling
       setStep(n - 1)
       return
     }

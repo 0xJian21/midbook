@@ -10,6 +10,14 @@ const get = (url: string) => ({ method: "GET", url })
 beforeEach(resetPolymarketForTests)
 
 describe("handleTrending", () => {
+  it("makes one Gamma request for concurrent cache misses", async () => {
+    const f = gamma()
+    const opts = { env: {}, fetch: f, now: () => 1000 }
+    const replies = await Promise.all([1, 2, 3].map(() => handleTrending(get("/"), opts)))
+    expect(replies.map((r) => r.status)).toEqual([200, 200, 200])
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
   it("returns markets for the asked underlyings and caches the upstream list for 60 s", async () => {
     const f = gamma()
     let t = 1000

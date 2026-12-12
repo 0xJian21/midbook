@@ -1,4 +1,4 @@
-// Portfolio v2 (Track C): positions as platform-typed items, filters, hedge links and the rule-based analysis.
+// Portfolio v2: positions as platform-typed items, filters, hedge links and the rule-based analysis.
 // Pure. Only Hyperliquid is a live connector today, so only "Perps DEX" and "Spot DEX" can hold items; the other
 // platform types are listed honestly with no connector yet.
 import { isDriftAlert, driftPct, STABLECOINS, underlyingOf, annualizedFundingPct, groupLegs, type HedgeGroup, type Market } from "./hedge"
@@ -13,14 +13,6 @@ export const PLATFORM_LABEL: Record<PlatformType, string> = {
   lending: "Lending",
   prediction: "Prediction",
   wallet: "Wallet",
-}
-// What fills each type today. null: no connector yet, said so in the UI.
-export const PLATFORM_SOURCE: Record<PlatformType, string | null> = {
-  perps: "Hyperliquid perps",
-  spot: "Hyperliquid spot",
-  lending: null,
-  prediction: null,
-  wallet: null,
 }
 
 export type Item = {

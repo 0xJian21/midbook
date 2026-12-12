@@ -27,7 +27,7 @@ const RECHECK = /\b(check|refresh|re-?run|again|status|my hedge|update|reload)\b
 const TRUST = /\b(approv\w*|one-time|single-use|withdraw\w*|safe|security|custody|permissions?)\b/i
 const TRENDS = /\b(polymarket|trend(?:s|ing)?|prediction markets?)\b/i
 const DEMO = /\b(demo|sample|example portfolio)\b/i
-// The perp + prediction-market hedge template (Track 5): "hedge with a prediction market", "perp + polymarket".
+// The perp + prediction-market hedge template: "hedge with a prediction market", "perp + polymarket".
 const PREDICTION = /\bhedge\b.*\bprediction[- ]markets?\b|\bperps?\s*(?:\+|and|&|plus|with)\s*polymarket\b|\bhedge\b.*\bpolymarket\b/i
 
 export function routeMessage(text: string, hasTarget: boolean): ChatIntent {

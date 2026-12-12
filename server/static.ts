@@ -21,14 +21,8 @@ const TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json",
 }
 
-const SECURITY_HEADERS = {
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "X-Frame-Options": "DENY",
-}
-
 function reply(res: ServerResponse, status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}, head = false) {
-  res.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, "Content-Length": Buffer.byteLength(body), ...extra })
+  res.writeHead(status, { "Content-Type": type, "Content-Length": Buffer.byteLength(body), ...extra })
   res.end(head ? undefined : body)
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// Track B (v3): the app shell. Every /api route and the Hyperliquid info API are mocked or refused: nothing here
+// The app shell. Every /api route and the Hyperliquid info API are mocked or refused: nothing here
 // reaches a chain, a wallet, Hedera, Polymarket or a news site. No key or real signature is used anywhere.
 const json = (status: number, body: unknown) => ({ status, contentType: "application/json", body: JSON.stringify(body) })
 

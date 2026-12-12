@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { ChevronDown, ScrollText } from "lucide-react"
-import { HederaReceipt, useAuditTopic } from "@/HederaReceipt"
+import { HederaReceipt } from "@/HederaReceipt"
+import { useAuditTopic } from "@/lib/useAuditTopic"
 import { postLedger } from "@/lib/audit/postEvent"
 import type { Session } from "@/lib/chatStore"
 import { ledgerEvent, trailHash, trailOf, type Trail } from "@/lib/ledger"

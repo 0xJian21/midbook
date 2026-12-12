@@ -35,7 +35,7 @@ function rpcNote(env: Env): string {
     : `Ethereum mainnet eth_call through the keyless public RPC ${new URL(DEFAULT_ETH_RPC_URL).host}.`
 }
 
-// Planned connectors, each a one-entry change to ship (swap the status and capabilities when the track lands).
+// Planned connectors, each a one-entry change to ship (swap the status and capabilities when the connector lands).
 const UPCOMING: Connector[] = [
   {
     id: "polymarket",

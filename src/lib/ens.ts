@@ -14,7 +14,7 @@ async function get(query: string, doFetch: typeof fetch): Promise<EnsIdentity | 
 }
 
 export const fetchEnsIdentity = (address: string, doFetch: typeof fetch = fetch) => get(`address=${encodeURIComponent(address)}`, doFetch)
-// The agent's own name (v4 Track 7): on Sepolia for the testnet subname, with its text records. One read per page.
+// The agent's own name: on Sepolia for the testnet subname, with its text records. One read per page.
 export type AgentEns = EnsIdentity & {
   network: "mainnet" | "sepolia"
   records: Partial<Record<"description" | "url" | "hedera-topic" | "permissions", string>>

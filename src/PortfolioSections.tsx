@@ -3,6 +3,7 @@ import { ExternalLink, Newspaper, Sparkles } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
 import { byCategory, byPlatformName, CATEGORY_COLOR, type Mover, type Slice } from "@/lib/breakdown"
 import { formatUsd } from "@/lib/hedge"
+import { signedUsd } from "@/lib/predictionHedge"
 import type { Finding, Item } from "@/lib/portfolioModel"
 import type { PredictionPosition } from "@/lib/predictions"
 import { aboutCoins, loadFeed, timeAgo } from "@/lib/signals/feed"
@@ -12,7 +13,6 @@ import type { NewsItem } from "@/lib/signals/types"
 // insights and a news column. Every figure comes from the loaded positions.
 const PLATFORM_COLOR = ["#7c6cf2", "#8fb4d8", "#c6d96b", "#e7a35b", "#5bc0be"]
 const pct = (x: number) => `${x.toFixed(1)}%`
-const signedUsd = (x: number) => `${x >= 0 ? "+" : "−"}${formatUsd(Math.abs(x))}`
 
 export function Card({ title, aside, children, testId }: { title: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; testId?: string }) {
   return (

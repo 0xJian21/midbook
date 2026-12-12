@@ -45,11 +45,13 @@ export function DraftCard({
   // The demo-price size until the live testnet one arrives, and whenever it cannot be read. A denied intent never executes.
   const [live, setLive] = useState<ExecutionPreview | null>(null)
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- drops the previous intent's preview when the intent changes
     setLive(null)
     if (denied) return
     const ctl = new AbortController()
     fetchExecutionPreview(d, ctl.signal).then((p) => !ctl.signal.aborted && setLive(p))
     return () => ctl.abort()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- re-read only when the order fields change, not on every new draft object
   }, [d.market, d.side, d.size, d.notionalUsd, denied])
   const preview = live ?? demoPreview(d)
   return (

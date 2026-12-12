@@ -1,8 +1,7 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ExternalLink, Lock } from "lucide-react"
 import { ExecutePanel } from "@/ExecutePanel"
-import { MarketView, signedUsd } from "@/MarketView"
-import { PayoffChart } from "@/PayoffChart"
+import { MarketView } from "@/MarketView"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -31,11 +30,15 @@ import {
   perpIntent,
   perpLegOf,
   polymarketIntent,
+  signedUsd,
   type HedgeForm,
   type HedgeMarket,
   type PerpSide,
 } from "@/lib/predictionHedge"
 import { SIGNAL_UNDERLYINGS, isSignalUnderlying, type TrendingMarket, type TrendingReply } from "@/lib/signals/types"
+
+// recharts loads when a payoff first renders, so the chat opens without it.
+const PayoffChart = lazy(() => import("@/PayoffChart").then((m) => ({ default: m.PayoffChart })))
 
 const POLYMARKET_URL = /^https:\/\/polymarket\.com\//
 const ONLY_HL = "The Hyperliquid perp leg executes on Hyperliquid testnet. The Polymarket leg is manual for now: Midbook does not place Polymarket orders yet."
@@ -64,7 +67,7 @@ function startUnderlying(s?: Session): string {
 
 export type Plan = { draft: Draft; exec?: ExecuteResult; auditSeq?: number }
 
-// The "Perp + prediction-market hedge" template (Track 5). The HL perp leg becomes a normal intent (M6
+// The "Perp + prediction-market hedge" template. The HL perp leg becomes a normal intent (M6
 // verdict, single-use approval token, ExecutePanel → testnet only); the Polymarket leg is preview only.
 // initial: the chat agent's starting values when the calculator opens inside a chat (v4).
 export type HedgeStart = { underlying: string; side: PerpSide; notionalUsd: number; marketId: string | null }
@@ -146,6 +149,7 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
 
   // A user click only: states the intent and posts its drafted event (which returns the approval token).
   function statePerpIntent() {
+    // oxlint-disable-next-line react/purity -- runs on click, not during render
     const draft = perpIntent(form, Date.now())
     if (!draft) return
     setPlan({ draft })
@@ -338,7 +342,9 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
 
       {payoff && hm ? (
         <section className="space-y-4 rounded-2xl border border-raised bg-background/40 p-4" aria-label="Payoff" data-testid="ph-payoff">
-          <PayoffChart points={payoff.points} threshold={hm.condition.threshold} entry={form.entry} />
+          <Suspense fallback={<div style={{ height: 240 }} />}>
+            <PayoffChart points={payoff.points} threshold={hm.condition.threshold} entry={form.entry} />
+          </Suspense>
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" data-testid="ph-stats">
             <Stat label="Max loss in range" value={signedUsd(payoff.summary.maxLossInRange)} note={payoff.summary.lossUnbounded ? "no floor past the range" : undefined} testid="ph-stat-maxloss" />
             <Stat

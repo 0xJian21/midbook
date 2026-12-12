@@ -1,29 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { LoaderCircle, LogOut, Wallet } from "lucide-react"
-import { fetchEnsIdentity } from "@/lib/ens"
-import { getAuthState, getWallet, logIn, signOut, subscribeAuth, subscribeWallet } from "@/lib/wallet"
-import type { WalletSession } from "@/lib/walletSession"
-
-// What the account is called on screen: its email (Privy), its ENS name, or "Wallet 1". Never the raw address.
-export function useAccountName(wallet: WalletSession | null): string {
-  const [ens, setEns] = useState<{ address: string; name: string | null } | null>(null)
-  useEffect(() => {
-    if (!wallet || wallet.label) return
-    let live = true
-    fetchEnsIdentity(wallet.address).then(
-      (id) => live && setEns({ address: wallet.address, name: id?.name ?? null }),
-      () => live && setEns({ address: wallet.address, name: null }),
-    )
-    return () => {
-      live = false
-    }
-  }, [wallet])
-  if (!wallet) return ""
-  return wallet.label ?? (ens?.address === wallet.address && ens.name ? ens.name : "Wallet 1")
-}
-
-// False until sign-in can start (Privy still loading): sign-in buttons show a spinner and stay disabled.
-export const useSignInReady = () => useSyncExternalStore(subscribeAuth, getAuthState) === "ready"
+import { getWallet, logIn, signOut, subscribeWallet } from "@/lib/wallet"
+import { useAccountName, useSignInReady } from "@/lib/useAccount"
 
 type State = { busy: boolean; error: string | null }
 

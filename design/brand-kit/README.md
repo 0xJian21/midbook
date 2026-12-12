@@ -1,6 +1,5 @@
-# Midbook brand kit — DRAFT (pre-kickoff)
+# Midbook brand kit
 Built from the console mascot (Mascot.tsx: path `M18 27 C18 9, 62 9, 62 27 C62 37, 18 37, 18 27 Z`, eyes, highlight, level line; gradient #2DD4A7 → #6E8BFF).
-ETHGlobal from-scratch rule: treat as draft; re-export finals into the repo after 1:00 AM MYT Dec 4 (see src/).
 
 - logo/    mark (color, white, black), lockup (color on dark / on light, white, black). Wordmark = Inter Bold, outlined paths.
 - icon/    app icon, 1024 rounded square, dark bg.

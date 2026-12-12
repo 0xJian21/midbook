@@ -1,4 +1,4 @@
-// News sources pinned to a chat session (Track 3): attach, remove, the stored-shape check and the intent's "why".
+// News sources pinned to a chat session: attach, remove, the stored-shape check and the intent's "why".
 // Pure. Stored sources came from third parties and from localStorage: only well-formed ones on the outlet allowlist
 // survive a read, so a link the page renders is always https on one of the four outlets.
 import type { Session } from "../chatStore.ts"

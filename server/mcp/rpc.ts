@@ -7,14 +7,20 @@ export type JsonRpcRes = { jsonrpc: "2.0"; id: unknown; result?: unknown; error?
 export type RpcDeps = ToolDeps & { env?: Record<string, string | undefined> }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
+const isId = (v: unknown) => v === undefined || v === null || typeof v === "string" || (typeof v === "number" && Number.isFinite(v))
 
-export async function handleMcpRequest(msg: JsonRpcReq, deps: RpcDeps = {}): Promise<JsonRpcRes | null> {
+// One request object; a batch (array) is an invalid request. An invalid request is always answered, with id null
+// unless it had a valid id (JSON-RPC 2.0 section 5), so it is never mistaken for a notification.
+export async function handleMcpRequest(msg: unknown, deps: RpcDeps = {}): Promise<JsonRpcRes | null> {
+  if (!isObj(msg) || msg.jsonrpc !== "2.0" || typeof msg.method !== "string" || !isId(msg.id) || (msg.params !== undefined && !isObj(msg.params))) {
+    const id = isObj(msg) && isId(msg.id) ? (msg.id ?? null) : null
+    return { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid request." } }
+  }
   const id = msg.id
   const notify = id === undefined
   const fail = (code: number, message: string): JsonRpcRes | null => (notify ? null : { jsonrpc: "2.0", id: id ?? null, error: { code, message } })
   const ok = (result: unknown): JsonRpcRes | null => (notify ? null : { jsonrpc: "2.0", id, result })
 
-  if (msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request.")
   const method = msg.method
   const params = isObj(msg.params) ? msg.params : {}
 

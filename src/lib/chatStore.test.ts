@@ -137,6 +137,13 @@ describe("parseSessions", () => {
     expect(parseSessions(JSON.stringify([broken]))).toEqual([])
   })
 
+  it("drops a stored trends turn whose market link is not a Polymarket event URL", () => {
+    const market = { id: "1", question: "ETH above $4,000?", slug: "eth-4000", url: "https://polymarket.com/event/eth-4000", outcomes: [{ name: "Yes", price: 0.2 }, { name: "No", price: 0.8 }], volume24h: 1, endDate: null, underlying: "ETH" }
+    const turn = (url: string) => ({ id: "d", at: 1, role: "agent", kind: "trends", source: "demo", status: "done", suggestions: [{ id: "s", market: { ...market, url } }] })
+    expect(parseSessions(JSON.stringify([{ ...createSession(1, "ok"), messages: [turn(market.url)] }]))).toHaveLength(1)
+    expect(parseSessions(JSON.stringify([{ ...createSession(2, "bad"), messages: [turn("javascript:alert(1)")] }]))).toEqual([])
+  })
+
   it("never stores an approval token", () => {
     saveSession(addMessage(createSession(1, "t"), user(A, 1), 1))
     expect(store.get(CHATS_KEY)).not.toMatch(/token|approval/i)

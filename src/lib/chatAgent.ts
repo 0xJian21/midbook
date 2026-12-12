@@ -1,9 +1,9 @@
 // What the chat agent checks, as plain data: one portfolio in, the tool-card results, the headline,
 // the group to talk about and the fix M6 would allow. Pure: no I/O; only intent ids are random.
 import type { ChatTarget, Headline, Risk, Snapshot, ToolStep } from "./chatStore"
-import { describeDraft, draftHedgeFix, ruleLine, type Draft } from "./draft"
-import { DEFAULT_PERMISSIONS, policyFor, type Permissions } from "./permissions"
-import { pct, signedUsd, size, unsignedPct } from "./format"
+import { describeDraft, draftHedgeFix, ruleLine, type Draft } from "./draft.ts"
+import { DEFAULT_PERMISSIONS, policyFor, type Permissions } from "./permissions.ts"
+import { pct, signedUsd, size, unsignedPct } from "./format.ts"
 import {
   LIQ_DISTANCE_ALERT_PCT,
   formatPrice,
@@ -13,8 +13,8 @@ import {
   isLiqAlert,
   isLiqDistanceAbsurd,
   type HedgeGroup,
-} from "./hedge"
-import type { Portfolio } from "./hyperliquid"
+} from "./hedge.ts"
+import type { Portfolio } from "./hyperliquid.ts"
 
 export type Analysis = {
   steps: ToolStep[]

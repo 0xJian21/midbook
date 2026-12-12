@@ -388,8 +388,8 @@ export function aggregateHistories(selected: (History | null)[]): History | null
 export type Components = { funding: number | null; lending: number | null; fees: number | null }
 
 // Lending has no public per-day source (borrowLendUserState only has the current value), so it is
-// not an included component: it is shown as '—' and never counted as $0.
-export const INCLUDED = ["funding", "fees"] as const
+// not a component of net PnL: it is shown as '—' and never counted as $0.
+
 // The line under the headline. The "NET PNL" header label sits above it.
 export const netLabel = () => "Funding − fees"
 

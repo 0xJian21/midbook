@@ -1,4 +1,4 @@
-// The Polymarket step of a chat turn (Track 4): trending markets for the read's underlyings, turned into
+// The Polymarket step of a chat turn: trending markets for the read's underlyings, turned into
 // preview-only suggestions. Read-only: one GET to /api/polymarket/trending. Nothing here signs or orders, and no
 // suggestion can be executed (Polymarket has no testnet; Midbook executes on Hyperliquid testnet only).
 import { addMessage, findSession, newId, patchMessage, updateSession, type Session, type TrendsMessage } from "./chatStore"

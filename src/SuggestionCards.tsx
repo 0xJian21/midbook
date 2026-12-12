@@ -1,4 +1,4 @@
-// Polymarket trends in chat (Track 4): the "Checked Polymarket trends" tool card, then preview-only suggestion
+// Polymarket trends in chat: the "Checked Polymarket trends" tool card, then preview-only suggestion
 // cards and a compact list of related markets. There is deliberately no approve or execute control here:
 // Polymarket is mainnet-only, and Midbook executes only on Hyperliquid testnet. Market text is untrusted data,
 // rendered as plain text; links go only to polymarket.com market pages (checked when the reply was parsed).

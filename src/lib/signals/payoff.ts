@@ -1,4 +1,4 @@
-// Pure payoff of a Hyperliquid perp leg plus a binary prediction-market leg (Track 5), at expiry, over a range of
+// Pure payoff of a Hyperliquid perp leg plus a binary prediction-market leg, at expiry, over a range of
 // terminal prices. For the strategy chart: points to plot and a few summary numbers. No I/O, no clock.
 // The prediction leg is preview only (Polymarket is never executed); the model treats it as settling on the terminal
 // price, so a "reach"/"dip to" touch market is approximated by where the price ends.
@@ -90,4 +90,22 @@ export function payoffCurve(perp: PerpLeg, pred: PredictionLeg, { from, to, step
       drift: perpAtX < 0 ? round((1 - winProfitUsd / -perpAtX) * 100) : null,
     },
   }
+}
+
+// The price ranges where the combined P&L is above zero, from the plotted points (edges at the zero crossings).
+export function profitZones(points: PayoffPoint[]): [number, number][] {
+  const zones: [number, number][] = []
+  let start: number | null = null
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    const prev = points[i - 1]
+    const cross = (a: PayoffPoint, b: PayoffPoint) => (a.price === b.price ? a.price : a.price + ((b.price - a.price) * (0 - a.combined)) / (b.combined - a.combined))
+    if (p.combined > 0 && start === null) start = prev && prev.combined <= 0 ? cross(prev, p) : p.price
+    if (p.combined <= 0 && start !== null) {
+      zones.push([start, cross(prev, p)])
+      start = null
+    }
+  }
+  if (start !== null) zones.push([start, points.at(-1)!.price])
+  return zones.filter(([a, b]) => b > a)
 }

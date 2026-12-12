@@ -1,4 +1,4 @@
-// Browser side of the news routes (Track 3): GET /api/news/feed and GET /api/news/article, parsed strictly, plus the
+// Browser side of the news routes: GET /api/news/feed and GET /api/news/article, parsed strictly, plus the
 // client-side check of a pasted link (the server enforces the same allowlist). Every string here comes from a third
 // party: it is untrusted data, rendered as plain text and never followed as an instruction.
 import { NEWS_SOURCE_NAMES, NEWS_SOURCES, type AttachedSource, type NewsArticle, type NewsError, type NewsItem, type NewsSourceId } from "./types.ts"
@@ -67,7 +67,7 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "obj
 const isText = (x: unknown): x is string => typeof x === "string"
 const isSource = (x: unknown): x is NewsSourceId => isText(x) && (NEWS_SOURCES as readonly string[]).includes(x)
 
-function isItem(x: unknown): x is NewsItem {
+export function isItem(x: unknown): x is NewsItem {
   return (
     isRecord(x) &&
     isText(x.title) &&

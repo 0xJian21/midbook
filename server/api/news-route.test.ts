@@ -28,6 +28,14 @@ describe("handleNewsFeed", () => {
     expect(f).toHaveBeenCalledTimes(2)
   })
 
+  it("makes one upstream request for concurrent cache misses", async () => {
+    const f = rss()
+    const opts = { env: {}, fetch: f }
+    const replies = await Promise.all([1, 2, 3].map(() => handleNewsFeed(get("/?source=decrypt"), opts)))
+    expect(replies.map((r) => r.status)).toEqual([200, 200, 200])
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
   it.each(["", "?source=evil", "?source=__proto__", "?source=hasOwnProperty", "?source=DECRYPT"])("refuses %s without a fetch", async (q) => {
     const f = rss()
     expect(await handleNewsFeed(get(`/${q}`), { env: {}, fetch: f })).toEqual({ status: 400, json: { ok: false, error: "invalid_source" } })

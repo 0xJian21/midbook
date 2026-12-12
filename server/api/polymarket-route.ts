@@ -6,7 +6,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isSignalUnderlying, SIGNAL_UNDERLYINGS, type SignalUnderlying, type TrendingMarket } from "../../src/lib/signals/types.ts"
 import type { RateWindows } from "../explain-guard.ts"
-import { fetchTrending } from "../polymarket/gamma.ts"
+import { inflight } from "../inflight.ts"
+import { fetchTrending, type GammaResult } from "../polymarket/gamma.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
 import { guard } from "./execute-route.ts"
 
@@ -20,6 +21,7 @@ export const MAX_PER_UNDERLYING = 5
 const windows: RateWindows = new Map()
 // One upstream list for every query (the filter runs per request). Successes only, so a failure is retried.
 let cache: { at: number; markets: TrendingMarket[] } | null = null
+const pending = new Map<string, Promise<GammaResult>>()
 
 export const resetPolymarketForTests = () => {
   windows.clear()
@@ -52,7 +54,7 @@ export async function handleTrending(req: { method?: string; url?: string }, { f
   if (!underlyings) return fail(400, "invalid_underlyings")
   if (offline) return fail(502, "upstream_failed")
   if (!cache || now() - cache.at >= TTL_MS) {
-    const r = await fetchTrending(doFetch)
+    const r = await inflight(pending, "gamma", () => fetchTrending(doFetch))
     if (!r.ok) return fail(502, r.error)
     cache = { at: now(), markets: r.markets }
   }

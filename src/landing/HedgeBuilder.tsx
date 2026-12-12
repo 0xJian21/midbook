@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { Popover } from "radix-ui"
 import { ArrowDownRight, ArrowUpRight, Check, Info, Plus, X } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
-import { PayoffChart } from "@/PayoffChart"
 import { TokenIcon } from "@/TokenIcon"
 import { formatPrice } from "@/lib/hedge"
 import { fetchMid } from "@/lib/hyperliquid"
 import { hedgeMarkets, hedgingOutcome, paysOf, type HedgeMarket, type PerpSide } from "@/lib/predictionHedge"
 import type { PayoffPoint } from "@/lib/signals/payoff"
 import type { TrendingMarket, TrendingReply } from "@/lib/signals/types"
+
+// recharts is the heaviest part of the landing bundle and only this chart uses it, so it loads after first paint.
+const PayoffChart = lazy(() => import("@/PayoffChart").then((m) => ({ default: m.PayoffChart })))
 
 // The landing's hedge builder (v5): pick a coin and a side, add one or more prediction markets, and read the
 // result in three lines. Live Hyperliquid price and Polymarket odds; the button hands both legs to the app.
@@ -224,7 +226,11 @@ export function HedgeBuilder() {
         </div>
 
         <div className="min-w-0 space-y-3">
-          {mark && points.length > 0 && <PayoffChart points={points} threshold={t || mark} entry={mark} height={190} />}
+          {mark && points.length > 0 && (
+            <Suspense fallback={<div style={{ height: 190 }} />}>
+              <PayoffChart points={points} threshold={t || mark} entry={mark} height={190} />
+            </Suspense>
+          )}
           <div className="space-y-1 text-sm" data-testid="hb-summary">
             <p>
               {side === "short" ? "Short" : "Long"} {coins.toFixed(4)} {coin} perp (~{whole(size)})

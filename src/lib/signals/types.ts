@@ -99,9 +99,6 @@ export type NewsError =
   | "forbidden"
   | "rate_limited"
 
-export type NewsFeedReply = { ok: true; items: NewsItem[]; fetchedAt: number } | { ok: false; error: NewsError }
-export type NewsArticleReply = { ok: true; article: NewsArticle } | { ok: false; error: NewsError }
-
 // A source the user pinned to a chat session: a feed item or a fetched article.
 export type AttachedSource = {
   title: string
@@ -123,4 +120,3 @@ export type TrendingToken = {
   // Up to 42 recent prices (the last 7 days, sampled), oldest first, for a sparkline.
   sparkline: number[]
 }
-export type TokensReply = { ok: true; tokens: TrendingToken[]; fetchedAt: number } | { ok: false; error: "upstream_failed" | "bad_response" | "method_not_allowed" | "forbidden" | "rate_limited" }

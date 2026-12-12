@@ -150,7 +150,7 @@ export async function resolveAddress(name: string, deps: Deps): Promise<{ ok: tr
 
 export const AGENT_LABEL = "Midbook"
 
-// The agent's text records (v4 Track 7), read with the name. Short, plain values only; anything else is dropped.
+// The agent's text records, read with the name. Short, plain values only; anything else is dropped.
 export const AGENT_RECORDS = ["description", "url", "hedera-topic", "permissions"] as const
 export type AgentRecords = Partial<Record<(typeof AGENT_RECORDS)[number], string>>
 export const SEPOLIA_RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com"

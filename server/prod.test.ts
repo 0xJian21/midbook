@@ -113,14 +113,24 @@ describe("static", () => {
     expect(js.status).toBe(200)
     expect(js.headers["content-type"]).toContain("text/javascript")
     expect(js.headers["cache-control"]).toContain("immutable")
-    expect(js.headers["x-content-type-options"]).toBe("nosniff")
-    expect(js.headers["x-frame-options"]).toBe("DENY")
-    expect(js.headers["referrer-policy"]).toBeTruthy()
     expect((await call("GET", "/assets/app-abc123.css")).headers["content-type"]).toContain("text/css")
     const index = await call("GET", "/")
     expect(index.body).toBe(INDEX)
     expect(index.headers["content-type"]).toContain("text/html")
     expect(index.headers["cache-control"]).toBe("no-cache")
+  })
+
+  it("sends the security headers on pages, files, errors and /api replies", async () => {
+    await start()
+    const replies = await Promise.all(["/", "/app", "/assets/app-abc123.js", "/missing.png", "/api/health", "/api/unknown"].map((u) => call("GET", u)))
+    replies.push(await call("POST", "/api/mcp", { body: "{" }))
+    for (const r of replies) {
+      expect(r.headers["x-content-type-options"]).toBe("nosniff")
+      expect(r.headers["x-frame-options"]).toBe("DENY")
+      expect(r.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin")
+      expect(r.headers["content-security-policy"]).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
+      expect(r.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()")
+    }
   })
 
   it("falls back to index.html for SPA routes", async () => {
@@ -287,6 +297,12 @@ describe("/api/audit", () => {
   const online = (auditService: AuditService) => ({ auditService, env: {} })
   const post = (body: string | Buffer, headers: Record<string, string> = {}) =>
     call("POST", "/api/audit", { headers: { origin, "content-type": "application/json", ...headers }, body })
+
+  it("loads the Hedera SDK on the first post: without operator credentials it fails closed, not at startup", async () => {
+    await start({ env: { HEDERA_TOPIC_ID: "0.0.5" } })
+    const r = await post(JSON.stringify(draft()))
+    expect(r.status).toBe(503)
+  })
 
   it("403s a cross-origin or missing Origin", async () => {
     const client = fakeClient()

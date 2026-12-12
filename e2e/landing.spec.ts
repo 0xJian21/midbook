@@ -160,7 +160,7 @@ async function expectLanding(page: Page) {
   }
   await expect(trust.getByText(/option [BC]/)).toHaveCount(0)
   const footer = page.getByTestId("footer")
-  await expect(footer.getByText("Born at ETHGlobal Agentic Markets 2026")).toBeVisible()
+  await expect(footer.getByText("An agent for your whole on-chain portfolio")).toBeVisible()
   await expect(footer.getByRole("navigation", { name: "Footer" }).getByRole("link")).toHaveCount(3)
   await expect(footer.getByTestId("built-on").getByRole("listitem")).toHaveCount(5)
   await expect(footer.getByText(/not audited/)).toBeVisible()

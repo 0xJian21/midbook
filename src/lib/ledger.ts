@@ -1,4 +1,4 @@
-// The agent ledger (Track 6): a session's decision trail (the news it cited, the markets it read, the tool reads,
+// The agent ledger: a session's decision trail (the news it cited, the markets it read, the tool reads,
 // the intents and the permission in force), hashed. The hash and the counts go on Hedera as one message; the trail
 // stays in this browser, so anyone holding it can recompute the hash and compare.
 import { sortKeys } from "./audit/audit"

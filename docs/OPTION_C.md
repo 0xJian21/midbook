@@ -1,6 +1,6 @@
 # Option C: per-intent one-time key (design note, testnet only)
 
-Design only, no code. Issue #39, item 1. Context: [SPEC.md](SPEC.md) security model, [PLAN.md](PLAN.md) M7, [KEYS.md](KEYS.md). Hyperliquid (HL) details marked "to verify" are from memory of the HL docs and must be checked against them (and one testnet run) before any code.
+Design only, no code. Issue #39, item 1. Context: [SPEC.md](SPEC.md) security model, [KEYS.md](KEYS.md). Hyperliquid (HL) details marked "to verify" are from memory of the HL docs and must be checked against them (and one testnet run) before any code.
 
 ## What exists today
 - `server/hl/signer.ts` is the one place a key is read: the box's `HL_TESTNET_AGENT_KEY` (an already-authorized testnet API wallet) signs the L1 `Agent` message. It is a standing key (option B fallback).
@@ -54,7 +54,7 @@ Design only, no code. Issue #39, item 1. Context: [SPEC.md](SPEC.md) security mo
 8. Opt-in live proof, operator only, throwaway testnet wallet, Jian's OK: one approveAgent, one order, flat again.
 
 ## Decisions for Jian
-1. Approve building option C on testnet now, or keep the option B demo signer through submission? (Item 2, the wallet UI, is required; it is days of work, not hours.)
+1. Approve building option C on testnet now, or keep the option B demo signer? (Item 2, the wallet UI, is required; it is days of work, not hours.)
 2. Server-generated key (recommended) or browser-generated?
 3. Where the signed `approveAgent` is posted to HL: from the browser, or relayed by the server?
 4. Which wallet and chain handling to support (MetaMask only, plus the Arbitrum Sepolia switch)? Any wallet library is a new dependency and needs his OK.

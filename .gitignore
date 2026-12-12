@@ -42,4 +42,3 @@ playwright/.cache/
 .midbook/
 .vercel
 .env.local
-docs/video/raw/

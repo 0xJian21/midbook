@@ -1,4 +1,4 @@
-// News from a fixed allowlist of free, keyless crypto RSS feeds (Track 3), plus a single article fetch that only
+// News from a fixed allowlist of free, keyless crypto RSS feeds, plus a single article fetch that only
 // ever reaches those outlets' own hosts. Read-only GETs; no key, no cookies. Fetched text is untrusted data.
 import { NEWS_SOURCE_NAMES, type NewsArticle, type NewsItem, type NewsSourceId } from "../../src/lib/signals/types.ts"
 import { readCapped } from "../read-capped.ts"
