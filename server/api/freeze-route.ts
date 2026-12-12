@@ -11,9 +11,14 @@ import { guard } from "./execute-route.ts"
 type Env = Record<string, string | undefined>
 
 const DEFAULT_FREEZE_LIMIT = 30
-const freezeWindows: RateWindows = new Map()
+// Separate counters: a flood of reads (every Execute panel reads on mount) must never lock out the freeze itself.
+const readWindows: RateWindows = new Map()
+const writeWindows: RateWindows = new Map()
 
-export const resetFreezeGuardForTests = () => freezeWindows.clear()
+export const resetFreezeGuardForTests = () => {
+  readWindows.clear()
+  writeWindows.clear()
+}
 
 // Transport-free request logic, so it is testable without a server.
 export async function handleFreeze(req: AuditRequest, store: FreezeStore, now: () => number = Date.now): Promise<Reply> {
@@ -38,7 +43,14 @@ export async function handleFreezeHttp(
   res: ServerResponse,
   opts: { env: Env; now?: () => number },
 ) {
-  const refused = guard(req, opts, { windows: freezeWindows, prefix: "MIDBOOK_FREEZE", defaultLimit: DEFAULT_FREEZE_LIMIT, sameOriginGet: true })
+  // Sec-Fetch-Site same-origin skips the allowlist for reads only; a write always needs an allowed Origin.
+  const read = req.method === "GET"
+  const refused = guard(req, opts, {
+    windows: read ? readWindows : writeWindows,
+    prefix: read ? "MIDBOOK_FREEZE" : "MIDBOOK_FREEZE_WRITE",
+    defaultLimit: DEFAULT_FREEZE_LIMIT,
+    sameOriginGet: read,
+  })
   if (refused) return sendReply(req, res, refused)
   sendReply(req, res, await adaptNode(req, (r) => handleFreeze(r, store, opts.now)))
 }

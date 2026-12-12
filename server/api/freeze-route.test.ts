@@ -83,7 +83,7 @@ describe("handleFreezeHttp guard", () => {
   })
 
   it("rate limits per IP with 429 and Retry-After, and a limited POST changes nothing", async () => {
-    const env = { MIDBOOK_FREEZE_RATE_LIMIT: "2" }
+    const env = { MIDBOOK_FREEZE_WRITE_RATE_LIMIT: "2" }
     await call("POST", ok, env)
     await call("POST", ok, env)
     const { out, s } = await call("POST", ok, env)
@@ -92,5 +92,19 @@ describe("handleFreezeHttp guard", () => {
     expect(out.headers["retry-after"]).toBeDefined()
     expect(s.set).not.toHaveBeenCalled()
     expect((await call("POST", ok, env, store(), "10.0.0.2")).out.status).toBe(200)
+  })
+
+  it("a flood of GETs does not rate limit the freeze POST", async () => {
+    const env = { MIDBOOK_FREEZE_RATE_LIMIT: "2" }
+    const get = { host: ok.host, "sec-fetch-site": "same-origin" }
+    for (let i = 0; i < 3; i++) await call("GET", get, env)
+    expect((await call("GET", get, env)).out.status).toBe(429)
+    expect((await call("POST", ok, env)).out.status).toBe(200)
+  })
+
+  it("Sec-Fetch-Site same-origin does not replace the allowed Origin on POST", async () => {
+    const { out, s } = await call("POST", { ...ok, origin: "http://evil.example", "sec-fetch-site": "same-origin" })
+    expect(out.status).toBe(403)
+    expect(s.set).not.toHaveBeenCalled()
   })
 })
