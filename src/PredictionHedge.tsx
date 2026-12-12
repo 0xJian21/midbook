@@ -1,8 +1,7 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ExternalLink, Lock } from "lucide-react"
 import { ExecutePanel } from "@/ExecutePanel"
 import { MarketView, signedUsd } from "@/MarketView"
-import { PayoffChart } from "@/PayoffChart"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,6 +35,9 @@ import {
   type PerpSide,
 } from "@/lib/predictionHedge"
 import { SIGNAL_UNDERLYINGS, isSignalUnderlying, type TrendingMarket, type TrendingReply } from "@/lib/signals/types"
+
+// recharts loads when a payoff first renders, so the chat opens without it.
+const PayoffChart = lazy(() => import("@/PayoffChart").then((m) => ({ default: m.PayoffChart })))
 
 const POLYMARKET_URL = /^https:\/\/polymarket\.com\//
 const ONLY_HL = "The Hyperliquid perp leg executes on Hyperliquid testnet. The Polymarket leg is manual for now: Midbook does not place Polymarket orders yet."
@@ -338,7 +340,9 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
 
       {payoff && hm ? (
         <section className="space-y-4 rounded-2xl border border-raised bg-background/40 p-4" aria-label="Payoff" data-testid="ph-payoff">
-          <PayoffChart points={payoff.points} threshold={hm.condition.threshold} entry={form.entry} />
+          <Suspense fallback={<div style={{ height: 240 }} />}>
+            <PayoffChart points={payoff.points} threshold={hm.condition.threshold} entry={form.entry} />
+          </Suspense>
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" data-testid="ph-stats">
             <Stat label="Max loss in range" value={signedUsd(payoff.summary.maxLossInRange)} note={payoff.summary.lossUnbounded ? "no floor past the range" : undefined} testid="ph-stat-maxloss" />
             <Stat

@@ -8,6 +8,7 @@ import { agentIdentity, resolveAddress, resolveIdentity, type Identity } from ".
 import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
 import { getQuote, type QuoteError, type QuoteResult } from "../quote/quote.ts"
 import { readAaveRates, readLpPositions, type AaveRates, type LpPosition } from "../defi/defi.ts"
+import { inflight } from "../inflight.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
 import { guard } from "./execute-route.ts"
 
@@ -33,6 +34,11 @@ const DEFI_TTL_MS = 60_000
 const lpCache = new Map<string, { at: number; positions: LpPosition[] }>()
 const aaveCache = new Map<string, { at: number; rates: AaveRates }>()
 const ensCache = new Map<string, { at: number; identity: Identity | null }>()
+// Reads in flight, so a burst of identical requests after a cache miss makes one RPC read.
+const pendingQuotes = new Map<string, ReturnType<typeof getQuote>>()
+const pendingEns = new Map<string, ReturnType<typeof resolveIdentity>>()
+const pendingAave = new Map<string, ReturnType<typeof readAaveRates>>()
+const pendingLp = new Map<string, ReturnType<typeof readLpPositions>>()
 
 function cached<T extends { at: number }>(cache: Map<string, T>, key: string, ttl: number, now: number): T | undefined {
   const hit = cache.get(key)
@@ -60,7 +66,7 @@ export async function handleQuote(req: { method?: string; url?: string }, { env,
   const key = `${underlying}|${amount}`
   const hit = cached(quoteCache, key, QUOTE_TTL_MS, now())
   if (hit) return { status: 200, json: hit.reply }
-  const r = await getQuote(underlying, amount, { fetch: doFetch, rpcUrl: rpcUrl(env) })
+  const r = await inflight(pendingQuotes, key, () => getQuote(underlying, amount, { fetch: doFetch, rpcUrl: rpcUrl(env) }))
   if (!r.ok) return { status: QUOTE_STATUS[r.error], json: r }
   store(quoteCache, key, { at: now(), reply: r })
   return { status: 200, json: r }
@@ -90,7 +96,7 @@ export async function handleEns(req: { method?: string; url?: string }, { env, f
   const key = address.toLowerCase()
   const hit = cached(ensCache, key, ENS_TTL_MS, now())
   if (hit) return reply(hit.identity)
-  const r = await resolveIdentity(address, { fetch: doFetch, rpcUrl: rpcUrl(env) })
+  const r = await inflight(pendingEns, key, () => resolveIdentity(address, { fetch: doFetch, rpcUrl: rpcUrl(env) }))
   if (!r.ok) return fail(502, "rpc_failed")
   store(ensCache, key, { at: now(), identity: r.identity })
   return reply(r.identity)
@@ -116,7 +122,7 @@ export async function handleDefi(req: { method?: string; url?: string }, { env, 
   if (path.endsWith("/aave")) {
     const hit = cached(aaveCache, "aave", DEFI_TTL_MS, now())
     if (hit) return { status: 200, json: { ok: true, rates: hit.rates } }
-    const r = await readAaveRates(rpc)
+    const r = await inflight(pendingAave, "aave", () => readAaveRates(rpc))
     if (!r.ok) return fail(502, r.error)
     store(aaveCache, "aave", { at: now(), rates: r.rates })
     return { status: 200, json: r }
@@ -127,7 +133,7 @@ export async function handleDefi(req: { method?: string; url?: string }, { env, 
   const key = address.toLowerCase()
   const hit = cached(lpCache, key, DEFI_TTL_MS, now())
   if (hit) return { status: 200, json: { ok: true, positions: hit.positions } }
-  const r = await readLpPositions(address, rpc)
+  const r = await inflight(pendingLp, key, () => readLpPositions(address, rpc))
   if (!r.ok) return fail(502, r.error)
   store(lpCache, key, { at: now(), positions: r.positions })
   return { status: 200, json: r }
