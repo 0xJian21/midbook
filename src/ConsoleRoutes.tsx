@@ -2,16 +2,15 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react
 import { Navigate, Route, Routes, useSearchParams } from "react-router"
 import { getWallet, setAuthState, subscribeWallet } from "./lib/wallet"
 import { ChatPage } from "./Chat"
-import { Console } from "./Console"
 import { ConsoleLayout } from "./ConsoleLayout"
 import { LpPage } from "./LpPage"
 import { SettingsModal } from "./SettingsModal"
 
-// Fetched as soon as the console loads, alongside /api/config, so sign-in is ready sooner.
-const privyChunk = import("./PrivyBridge")
-const PrivyBridge = lazy(() => privyChunk)
+// Privy (the largest part of the console) is fetched only once /api/config reports a PRIVY_APP_ID; otherwise sign-in stays the browser wallet.
+const PrivyBridge = lazy(() => import("./PrivyBridge"))
+// The portfolio page (recharts, the cluster views) loads when its route opens.
+const Console = lazy(() => import("./Console").then((m) => ({ default: m.Console })))
 
-// Privy loads only when the server has a PRIVY_APP_ID; otherwise sign-in stays the browser wallet.
 function PrivyLoader() {
   const [appId, setAppId] = useState<string | null>(null)
   useEffect(() => {
@@ -57,7 +56,11 @@ export default function ConsoleRoutes() {
 // The portfolio cluster is kept per wallet: a sign-in or sign-out reloads it.
 function PortfolioPage() {
   const wallet = useSyncExternalStore(subscribeWallet, getWallet)
-  return <Console key={wallet?.address ?? "demo"} />
+  return (
+    <Suspense fallback={null}>
+      <Console key={wallet?.address ?? "demo"} />
+    </Suspense>
+  )
 }
 
 function ToSettings({ section, from, to }: { section: string; from: string; to: string }) {
