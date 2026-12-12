@@ -54,6 +54,13 @@ function patch<M extends AgentMessage>(sessionId: string, id: string, change: (m
 
 // userInitiated: the turn comes from the user's own send or click. Only then is a fix stated (and its
 // drafted event posted); a turn started by a link (?demo=1, ?address=) offers a button instead.
+// The server sends a fixed code when a tool fails; this is the text the step shows.
+const TOOL_ERRORS: Record<string, string> = {
+  upstream_error: "The source did not answer.",
+  upstream_timeout: "The source took too long.",
+  body_too_large: "The source sent too much data.",
+}
+
 export async function sendMessage(
   sessionId: string,
   text: string,
@@ -280,7 +287,10 @@ export async function runAgent(sessionId: string, attachments: ChatAttachment[])
   }
   const apply = (e: ChatEvent) => {
     if (e.type === "tool") {
-      const step: AgentStep = e.status === "running" ? { id: e.id, title: e.title, status: "running" } : { id: e.id, title: e.title, status: e.status, result: e.result, detail: e.detail }
+      const step: AgentStep =
+        e.status === "running"
+          ? { id: e.id, title: e.title, status: "running" }
+          : { id: e.id, title: e.title, status: e.status, result: e.result, detail: e.status === "error" ? e.detail.map((c) => TOOL_ERRORS[c] ?? TOOL_ERRORS.upstream_error) : e.detail }
       set((m) => ({ ...m, status: "working", steps: m.steps.some((x) => x.id === e.id) ? m.steps.map((x) => (x.id === e.id ? step : x)) : [...m.steps, step] }))
       const p = e.status === "ok" ? e.data?.portfolio : undefined
       const address = contextAddress(sessionId)
