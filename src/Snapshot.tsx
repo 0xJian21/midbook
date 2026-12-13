@@ -122,7 +122,7 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   }
   const axes = (
     <>
-      <XAxis dataKey="label" interval={0} domain={labels} ticks={xTickLabels(labels, every)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
+      <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={16} domain={labels} ticks={xTickLabels(labels, every)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
       <YAxis
         width={64}
         ticks={ticks}
