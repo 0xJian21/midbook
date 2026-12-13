@@ -3,7 +3,7 @@ import { mockAuditPosting } from "./fixtures/mock-audit"
 import { mockInfo } from "./fixtures/mock-info"
 
 // Everything external is mocked: /api/polymarket/trending, the Hyperliquid info API (allMids), /api/explain,
-// /api/execute-preview, /api/audit and /api/execute. Nothing reaches Polymarket, Hyperliquid or Hedera.
+// /api/execute-preview, /api/audit and /api/execute. Nothing reaches Polymarket or Hyperliquid.
 const sol = (id: string, question: string, yes: number) => ({
   id,
   question,

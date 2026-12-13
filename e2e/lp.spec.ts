@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mockAuditPosting } from "./fixtures/mock-audit"
 
-// Everything external is mocked: the LP and Aave reads, Hyperliquid and the audit topic.
+// Everything external is mocked: the LP and Aave reads, Hyperliquid and the audit log.
 const POSITION = {
   tokenId: "1417468",
   token0: { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", symbol: "USDC", decimals: 6 },
@@ -66,7 +66,6 @@ test("an LP position shows its range, fees, delta and IL, and its hedge becomes 
   await expect(hedge.getByTestId("ph-perp-rule")).toContainText("within caps")
   await hedge.getByTestId("draft-approve-ETH").click()
   await expect.poll(() => posts.map((p) => p.kind)).toEqual(["denied", "drafted", "approved"])
-  await expect(hedge.getByTestId("hedera-receipt")).toBeVisible()
 })
 
 test("the spot-margin loop: both liquidation prices, health factor, net APY, and a warning near liquidation", async ({ page }) => {

@@ -51,7 +51,7 @@ describe("browser bundle", () => {
       /process\.env/,
       /privateKeyToAccount|demoSigner/,
       /hyperliquid-testnet\.xyz/,
-      /HEDERA_|OPENROUTER_API_KEY|TELEGRAM_BOT_TOKEN/,
+      /OPENROUTER_API_KEY|TELEGRAM_BOT_TOKEN/,
     ]) {
       expect(text).not.toMatch(banned)
     }

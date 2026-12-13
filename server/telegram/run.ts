@@ -39,7 +39,7 @@ if (valid.length < watched.length) log(`Skipping ${watched.length - valid.length
 
 const pollSeconds = Math.max(15, Number(process.env.TELEGRAM_POLL_SECONDS) || 60)
 const api = createTelegramApi(token, fetch)
-const audit = makeTelegramAuditOnEvent(process.env, log)
+const audit = makeTelegramAuditOnEvent(log)
 const bot = createBot({
   ownerChatId: process.env.TELEGRAM_OWNER_CHAT_ID ?? "",
   api,

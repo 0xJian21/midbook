@@ -7,13 +7,14 @@ import { generatePrivateKey } from "viem/accounts"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
-import type { HcsClient } from "../src/lib/audit/client.ts"
 import { resetExecuteGuardForTests } from "./api/execute-route.ts"
 import { resetNewsForTests } from "./api/news-route.ts"
 import { resetPolymarketForTests } from "./api/polymarket-route.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
+import { createFreezeStore } from "./execute/freeze.ts"
 import { createLedger } from "./execute/ledger.ts"
-import { createAuditService, type AuditService } from "./hcs/service.ts"
+import { recordingAudit } from "./audit/recording.ts"
+import type { AuditService } from "./audit/service.ts"
 import { createProdServer } from "./prod-server.ts"
 
 const INDEX = "<!doctype html><title>midbook</title>"
@@ -281,41 +282,23 @@ describe("/api/explain", () => {
 })
 
 describe("/api/audit", () => {
-  const fakeClient = () => {
-    const submitMessage = vi.fn<HcsClient["submitMessage"]>(async () => ({ sequenceNumber: 7, consensusTimestamp: null }))
-    return { submitMessage }
-  }
-  const realService = (client: HcsClient) =>
-    createAuditService({
-      client,
-      fetch: vi.fn<typeof fetch>(async () => {
-        throw new Error("network is not allowed in tests")
-      }),
-      getTopicId: () => "0.0.5",
-      now: () => new Date("2026-12-05T10:00:00.000Z"),
-    })
+  const recordingService = () => recordingAudit(() => new Date("2026-12-05T10:00:00.000Z"))
   const online = (auditService: AuditService) => ({ auditService, env: {} })
   const post = (body: string | Buffer, headers: Record<string, string> = {}) =>
     call("POST", "/api/audit", { headers: { origin, "content-type": "application/json", ...headers }, body })
 
-  it("loads the Hedera SDK on the first post: without operator credentials it fails closed, not at startup", async () => {
-    await start({ env: { HEDERA_TOPIC_ID: "0.0.5" } })
-    const r = await post(JSON.stringify(draft()))
-    expect(r.status).toBe(503)
-  })
-
   it("403s a cross-origin or missing Origin", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     expect((await post(JSON.stringify(draft()), { origin: "http://evil.example" })).status).toBe(403)
     const noOrigin = await call("POST", "/api/audit", { headers: { "content-type": "application/json" }, body: JSON.stringify(draft()) })
     expect(noOrigin.status).toBe(403)
-    expect(client.submitMessage).not.toHaveBeenCalled()
+    expect(recorded).toHaveLength(0)
   })
 
   it("refuses an approved or rejected record for an M6-denied intent, as live seq 6 and 9 were", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     for (const kind of ["approved", "rejected"]) {
       const denied = { ...draft(2), eventId: `ETH-2:${kind}`, kind, notionalUsd: 9000, decision: "deny", reason: "over_order_cap" }
       // An approval has no token (a denied intent never gets one); a rejection is refused by M6.
@@ -326,32 +309,32 @@ describe("/api/audit", () => {
       const forged = { ...denied, eventId: `ETH-3:${kind}`, decision: "allow", reason: "within_caps" }
       expect((await post(JSON.stringify(forged))).status).toBe(status)
     }
-    expect(client.submitMessage).not.toHaveBeenCalled()
+    expect(recorded).toHaveLength(0)
     const ok = await post(JSON.stringify({ ...draft(4), eventId: "ETH-4:rejected", kind: "rejected" }))
     expect(ok.status).toBe(200)
-    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+    expect(recorded).toHaveLength(1)
   })
 
   it("415s a bad content-type", async () => {
-    await start(online(realService(fakeClient())))
+    await start(online(recordingService().audit))
     const r = await post(JSON.stringify(draft()), { "content-type": "text/plain" })
     expect(r.status).toBe(415)
     expect(json(r)).toEqual({ ok: false, error: "unsupported_media_type" })
   })
 
   it("413s over 4 KB with Connection: close and drops the socket", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     const r = await post(" ".repeat(4097))
     expect(r.status).toBe(413)
     expect(r.headers.connection).toBe("close")
     expect(json(r)).toEqual({ ok: false, error: "body_too_large" })
     await r.closed
-    expect(client.submitMessage).not.toHaveBeenCalled()
+    expect(recorded).toHaveLength(0)
   })
 
   it("413s an oversize chunked body too", async () => {
-    await start(online(realService(fakeClient())))
+    await start(online(recordingService().audit))
     const r = await new Promise<Res>((resolve, reject) => {
       const req = request(
         { host: "127.0.0.1", port: base.port, method: "POST", path: "/api/audit", agent: false, headers: { origin, "content-type": "application/json" } },
@@ -372,18 +355,18 @@ describe("/api/audit", () => {
   })
 
   it("passes the size check at exactly 4096 bytes", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     const body = JSON.stringify(draft()).padEnd(4096, " ")
     expect(Buffer.byteLength(body)).toBe(4096)
     const r = await post(body)
     expect(r.status).toBe(200)
-    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+    expect(recorded).toHaveLength(1)
   })
 
   it("400s invalid JSON and non-allowlisted bodies", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     const cases = [
       "{not json",
       JSON.stringify({ ...draft(), reason: "free text reason" }),
@@ -397,29 +380,29 @@ describe("/api/audit", () => {
       expect(r.status, body).toBe(400)
       expect(json(r)).toEqual({ ok: false, error: "invalid_event" })
     }
-    expect(client.submitMessage).not.toHaveBeenCalled()
+    expect(recorded).toHaveLength(0)
   })
 
   it("accepts a valid draft event and returns the first result for a duplicate eventId", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     const first = await post(JSON.stringify(draft()))
     expect(first.status).toBe(200)
-    expect(json(first)).toMatchObject({ ok: true, topicId: "0.0.5", sequenceNumber: 7 })
+    expect(json(first)).toMatchObject({ ok: true, sequenceNumber: 1 })
     const second = await post(JSON.stringify(draft()))
     expect(second.status).toBe(200)
-    expect(json(second)).toMatchObject({ ok: true, sequenceNumber: 7, duplicate: true })
-    expect(client.submitMessage).toHaveBeenCalledTimes(1)
+    expect(json(second)).toMatchObject({ ok: true, sequenceNumber: 1, duplicate: true })
+    expect(recorded).toHaveLength(1)
   })
 
   it("429s post_cap_reached after 25 posts in one process", async () => {
-    const client = fakeClient()
-    await start(online(realService(client)))
+    const { audit, recorded } = recordingService()
+    await start(online(audit))
     for (let i = 1; i <= 25; i++) expect((await post(JSON.stringify(draft(i)))).status).toBe(200)
     const r = await post(JSON.stringify(draft(26)))
     expect(r.status).toBe(429)
     expect(json(r)).toEqual({ ok: false, error: "post_cap_reached" })
-    expect(client.submitMessage).toHaveBeenCalledTimes(25)
+    expect(recorded).toHaveLength(25)
   })
 
   it("is offline when MIDBOOK_AUDIT_OFFLINE=1: POST 503, GET empty, service untouched", async () => {
@@ -430,7 +413,7 @@ describe("/api/audit", () => {
     expect(json(p)).toEqual({ ok: false, error: "not_configured" })
     const g = await call("GET", "/api/audit")
     expect(g.status).toBe(200)
-    expect(json(g)).toEqual({ configured: false, network: "testnet", topicId: null, events: [] })
+    expect(json(g)).toEqual({ configured: false, events: [] })
     expect(svc.list).not.toHaveBeenCalled()
     expect(svc.post).not.toHaveBeenCalled()
   })
@@ -442,16 +425,15 @@ describe("/api/audit", () => {
   })
 
   it("lists through the service on GET", async () => {
-    const svc = realService(fakeClient())
-    vi.spyOn(svc, "list").mockResolvedValue({ configured: true, network: "testnet", topicId: "0.0.5", events: [] })
-    await start(online(svc))
+    await start(online(recordingService().audit))
+    await post(JSON.stringify(draft()))
     const r = await call("GET", "/api/audit")
     expect(r.status).toBe(200)
-    expect(json(r)).toMatchObject({ configured: true, topicId: "0.0.5" })
+    expect(json(r)).toMatchObject({ configured: true, events: [{ sequenceNumber: 1, envelope: { event: { eventId: draft().eventId } } }] })
   })
 
   it("405s other methods", async () => {
-    await start(online(realService(fakeClient())))
+    await start(online(recordingService().audit))
     for (const m of ["PUT", "DELETE", "PATCH"]) expect((await call(m, "/api/audit")).status).toBe(405)
   })
 
@@ -469,7 +451,7 @@ describe("/api/audit", () => {
     const g = await call("GET", "/api/audit")
     const p = await post(JSON.stringify(draft()))
     expect(g.status).toBe(502)
-    expect(json(g)).toEqual({ ok: false, error: "mirror_unavailable" })
+    expect(json(g)).toEqual({ ok: false, error: "internal_error" })
     expect(p.status).toBe(502)
     expect(json(p)).toEqual({ ok: false, error: "internal_error" })
     expect(g.body + p.body).not.toContain("SECRET")
@@ -486,13 +468,13 @@ describe("/api/execute", () => {
 
   let key: string
   let ledgerDir: string
-  let client: { submitMessage: ReturnType<typeof vi.fn<HcsClient["submitMessage"]>> }
+  let recorded: string[]
+  let recordedAudit: AuditService
   let hl: ReturnType<typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>>
   beforeEach(() => {
     key = generatePrivateKey()
     ledgerDir = mkdtempSync(path.join(tmpdir(), "midbook-ledger-"))
-    let seq = 0
-    client = { submitMessage: vi.fn<HcsClient["submitMessage"]>(async () => ({ sequenceNumber: ++seq, consensusTimestamp: null })) }
+    ;({ audit: recordedAudit, recorded } = recordingAudit(() => NOW))
     // Mocked Hyperliquid testnet: never the network.
     hl = vi.fn(async (url: string, init: RequestInit) => {
       if (url === INFO) {
@@ -505,20 +487,12 @@ describe("/api/execute", () => {
   })
   afterEach(() => rmSync(ledgerDir, { recursive: true, force: true }))
 
-  const service = () =>
-    createAuditService({
-      client,
-      fetch: vi.fn<typeof fetch>(async () => {
-        throw new Error("network is not allowed in tests")
-      }),
-      getTopicId: () => "0.0.5",
-      now: () => NOW,
-    })
-  const startExecute = (env: Record<string, string | undefined>, auditService: AuditService = service()) =>
+  const startExecute = (env: Record<string, string | undefined>, auditService: AuditService = recordedAudit) =>
     start({
       env,
       auditService,
       ledger: createLedger(path.join(ledgerDir, "m7-daily.json")),
+      freeze: createFreezeStore(path.join(ledgerDir, "m7-freeze.json")),
       fetch: hl as unknown as typeof fetch,
       now: () => NOW,
     })
@@ -543,9 +517,33 @@ describe("/api/execute", () => {
     expect(json(r)).toMatchObject({ ok: true, status: "filled", orderId: 123, filledSize: "0.15", avgPrice: "99.95" })
     expect(exchangeCalls()).toHaveLength(1)
     // Drafted, approved and executed messages, all through the one service.
-    expect(client.submitMessage).toHaveBeenCalledTimes(3)
-    expect(String(client.submitMessage.mock.calls[2][1])).toContain('"type":"executed"')
+    expect(recorded).toHaveLength(3)
+    expect(recorded[2]).toContain('"type":"executed"')
     expect(r.body).not.toContain(key.slice(2))
+  })
+
+  it("a frozen server refuses /api/execute with 423 before Hyperliquid, and unfreezing restores it", async () => {
+    const adminToken = "operator-token-for-test"
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_FREEZE_ADMIN_TOKEN: adminToken })
+    await approve()
+    expect(json(await call("GET", "/api/freeze", { headers: { "sec-fetch-site": "same-origin" } }))).toEqual({ ok: true, frozen: false, updatedAt: null })
+    const f = await postTo("/api/freeze", '{"frozen":true}')
+    expect(f.status).toBe(200)
+    expect(json(f)).toMatchObject({ ok: true, frozen: true })
+    const r = await execute()
+    expect(r.status).toBe(423)
+    expect(json(r)).toEqual({ ok: false, error: "frozen" })
+    expect(hl).not.toHaveBeenCalled()
+    // Without the operator token the server stays frozen.
+    const refused = await postTo("/api/freeze", '{"frozen":false}')
+    expect(refused.status).toBe(403)
+    expect(json(refused)).toEqual({ ok: false, error: "unauthorized" })
+    expect((await execute()).status).toBe(423)
+    const unfrozen = await postTo("/api/freeze", '{"frozen":false}', { "x-midbook-freeze-token": adminToken })
+    expect(unfrozen.status).toBe(200)
+    expect(unfrozen.body).not.toContain(adminToken)
+    expect(json(await execute())).toMatchObject({ ok: true, status: "filled" })
+    expect(exchangeCalls()).toHaveLength(1)
   })
 
   it("refuses approved without a token over HTTP and never records it", async () => {
@@ -553,17 +551,17 @@ describe("/api/execute", () => {
     const r = await postTo("/api/audit", JSON.stringify(approved))
     expect(r.status).toBe(403)
     expect(json(r)).toEqual({ ok: false, error: "approval_token_required" })
-    expect(client.submitMessage).not.toHaveBeenCalled()
+    expect(recorded).toHaveLength(0)
     expect((await execute()).status).toBe(409)
   })
 
-  it("keeps the approval token out of the HCS messages and of GET /api/audit", async () => {
+  it("keeps the approval token out of the recorded events and of GET /api/audit", async () => {
     await startExecute({ HL_TESTNET_AGENT_KEY: key })
     const { token } = await approve()
-    for (const [, msg] of client.submitMessage.mock.calls) expect(String(msg)).not.toContain(token)
+    for (const msg of recorded) expect(msg).not.toContain(token)
     expect((await call("GET", "/api/audit")).body).not.toContain(token)
     await execute()
-    for (const [, msg] of client.submitMessage.mock.calls) expect(String(msg)).not.toContain(token)
+    for (const msg of recorded) expect(msg).not.toContain(token)
   })
 
   it("refuses an intent this server never recorded an approval for", async () => {
@@ -765,10 +763,10 @@ describe("one implementation", () => {
   it("the Vite plugins and the production server import the same route modules", () => {
     const read = (f: string) => readFileSync(path.resolve(f), "utf8")
     expect(read("server/vite-plugin.ts")).toContain("./api/explain-route.ts")
-    expect(read("server/hcs/vite-plugin.ts")).toContain("../api/audit-route.ts")
+    expect(read("server/api/dev-plugin.ts")).toContain("./audit-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/explain-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/audit-route.ts")
-    expect(read("server/hcs/vite-plugin.ts")).toContain("../api/execute-route.ts")
+    expect(read("server/api/dev-plugin.ts")).toContain("./execute-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/execute-route.ts")
     expect(read("server/prod-server.ts")).toContain("./mcp/http.ts")
     expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")

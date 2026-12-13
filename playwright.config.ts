@@ -25,7 +25,7 @@ export default defineConfig({
     command: `pnpm dev --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
-    // Unrouted tests can never reach Hedera.
+    // Offline: no audit log is kept.
     env: { MIDBOOK_AUDIT_OFFLINE: "1" },
   },
   projects: [

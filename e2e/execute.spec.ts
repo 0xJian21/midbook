@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mockAuditPosting } from "./fixtures/mock-audit"
 
-// /api/execute and /api/audit are mocked: nothing here reaches Hyperliquid or Hedera.
+// /api/execute and /api/audit are mocked: nothing here reaches or Hyperliquid.
 const SIZES = [
   { name: "1440", width: 1440, height: 900 },
   { name: "390", width: 390, height: 844 },
@@ -10,7 +10,8 @@ const SIZES = [
 const LABEL =
   "Placed on Hyperliquid testnet by Midbook's testnet signer, for this one order. No real funds move."
 
-async function mockExecute(page: Page, reply: { status: number; json: unknown }) {
+async function mockExecute(page: Page, reply: { status: number; json: unknown }, freeze = { frozen: false, updatedAt: null as string | null }) {
+  await page.route("**/api/freeze", (route) => route.fulfill({ status: 200, json: { ok: true, ...freeze } }))
   const bodies: Record<string, unknown>[] = []
   await page.route("**/api/execute", (route) => {
     bodies.push(route.request().postDataJSON() as Record<string, unknown>)
@@ -41,7 +42,6 @@ async function noHorizontalOverflow(page: Page) {
 
 const executedRow = {
   sequenceNumber: 200,
-  consensusTimestamp: null,
   envelope: {
     v: 1,
     ts: "2026-12-05T10:01:00.000Z",
@@ -143,4 +143,24 @@ test("the testnet order size states a small intent that M6 still checks", async 
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-rule-ETH")).toHaveText("Over the per-order cap of $500.00, so Midbook won't put this intent up for approval.")
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)
+})
+
+test("a frozen server keeps Execute disabled and sends nothing", async ({ page }) => {
+  await mockAuditPosting(page)
+  const { bodies } = await mockExecute(page, { status: 423, json: { ok: false, error: "frozen" } }, { frozen: true, updatedAt: "2026-01-02T00:00:00.000Z" })
+  await approveSol(page)
+  await expect(page.getByTestId("exec-frozen-SOL")).toContainText("Frozen")
+  await expect(page.getByTestId("exec-btn-SOL")).toBeDisabled()
+  expect(bodies).toHaveLength(0)
+})
+
+test("an unreachable freeze endpoint fails closed: Execute stays disabled", async ({ page }) => {
+  await mockAuditPosting(page)
+  const { bodies } = await mockExecute(page, { status: 200, json: { ok: false, error: "internal_error" } })
+  await page.unroute("**/api/freeze")
+  await page.route("**/api/freeze", (route) => route.abort())
+  await approveSol(page)
+  await expect(page.getByTestId("exec-frozen-SOL")).toContainText("Could not reach the server")
+  await expect(page.getByTestId("exec-btn-SOL")).toBeDisabled()
+  expect(bodies).toHaveLength(0)
 })

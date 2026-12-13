@@ -64,12 +64,6 @@ describe("runConnectorTest", () => {
     expect(await runConnectorTest("ens", reply(200, { ok: true, name: "vitalik.eth", avatar: null }))).toEqual({ ok: true, text: "0xd8dA…6045 → vitalik.eth" })
     expect((await runConnectorTest("ens", reply(502, { ok: false, error: "rpc_failed" }))).ok).toBe(false)
   })
-  it("Hedera: latest sequence number, not configured, and a mirror error", async () => {
-    const ev = (n: number) => ({ sequenceNumber: n, consensusTimestamp: null, envelope: {} })
-    expect(await runConnectorTest("hedera", reply(200, { configured: true, network: "testnet", topicId: "0.0.1", events: [ev(3), ev(9)] }))).toEqual({ ok: true, text: "Topic 0.0.1, latest seq 9" })
-    expect(await runConnectorTest("hedera", reply(200, { configured: false, network: "testnet", topicId: null, events: [] }))).toEqual({ ok: false, text: "No audit topic on this server" })
-    expect(await runConnectorTest("hedera", reply(502, { ok: false, error: "mirror_unavailable" }))).toEqual({ ok: false, text: "Audit read failed (mirror_unavailable)" })
-  })
   it("MCP: lists tool names", async () => {
     const f = reply(200, { jsonrpc: "2.0", id: 1, result: { tools: [{ name: "group_summary" }, { name: "explain_group" }] } })
     expect(await runConnectorTest("mcp", f)).toEqual({ ok: true, text: "Tools: group_summary, explain_group" })
@@ -92,7 +86,7 @@ describe("runConnectorTest", () => {
   })
   it("a thrown fetch becomes a failed result", async () => {
     const f = vi.fn().mockRejectedValue(new Error("network down")) as unknown as typeof fetch
-    expect(await runConnectorTest("hedera", f)).toEqual({ ok: false, text: "network down" })
+    expect(await runConnectorTest("mcp", f)).toEqual({ ok: false, text: "network down" })
   })
   it("Telegram and the LLM have no live test (config status only)", () => {
     expect(hasTest("telegram")).toBe(false)

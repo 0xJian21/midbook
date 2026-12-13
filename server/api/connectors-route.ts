@@ -3,7 +3,6 @@
 // touches the network, so there is no guard: it is the same answer for every caller.
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { DEFAULT_ETH_RPC_URL } from "../eth.ts"
-import { HcsConfigError, readConfigTopicId, resolveTopicId } from "../hcs/config.ts"
 import type { Connector, ConnectorsResponse } from "../../src/lib/connectors.ts"
 import { fail, sendReply, type Reply } from "./audit-route.ts"
 
@@ -12,21 +11,11 @@ type Env = Record<string, string | undefined>
 export type ConnectorsInput = {
   env: Env
   // Whether the testnet signer can sign: the execute route's own check, passed in because dev and prod read it
-  // from different env objects (see server/hcs/vite-plugin.ts).
+  // from different env objects (see server/api/dev-plugin.ts).
   signerConfigured: boolean
-  configTopicId: string | null
 }
 
 const has = (env: Env, name: string) => Boolean(env[name]?.trim())
-
-function topicId(env: Env, configTopicId: string | null): string | null {
-  try {
-    return resolveTopicId(env, configTopicId)
-  } catch (e) {
-    if (e instanceof HcsConfigError) return null
-    throw e
-  }
-}
 
 // Says which RPC the Ethereum reads use without naming a custom URL (it may carry a key).
 function rpcNote(env: Env): string {
@@ -58,9 +47,7 @@ const UPCOMING: Connector[] = [
   },
 ]
 
-export function listConnectors({ env, signerConfigured, configTopicId }: ConnectorsInput): Connector[] {
-  const topic = topicId(env, configTopicId)
-  const operator = has(env, "HEDERA_ACCOUNT_ID") && has(env, "HEDERA_PRIVATE_KEY")
+export function listConnectors({ env, signerConfigured }: ConnectorsInput): Connector[] {
   const telegram = has(env, "TELEGRAM_BOT_TOKEN")
   const llm = has(env, "OPENROUTER_API_KEY")
   return [
@@ -94,19 +81,6 @@ export function listConnectors({ env, signerConfigured, configTopicId }: Connect
       status: "read_only",
       capabilities: [{ kind: "resolve", label: "Resolve", status: "read_only" }],
       note: rpcNote(env),
-    },
-    {
-      id: "hedera",
-      name: "Hedera HCS",
-      summary: "Tamper-evident audit log of every intent, approval and result.",
-      status: topic ? "live" : "not_configured",
-      capabilities: [
-        { kind: "read", label: "Read log", status: topic ? "live" : "not_configured" },
-        { kind: "audit", label: "Post audit", status: topic && operator ? "configured" : "not_configured" },
-      ],
-      note: topic
-        ? `Testnet topic, read from the public mirror node. ${operator ? "Posting is configured (testnet only, no HBAR transfers)." : "Posting is not configured: no operator account on this server."}`
-        : "No testnet topic is set.",
     },
     {
       id: "mcp",
@@ -152,8 +126,7 @@ export function handleConnectors(req: { method?: string }, input: ConnectorsInpu
   return { status: 200, json: body }
 }
 
-// The hcs.config.json topic is read per request, like the audit route's getTopicId.
 export function handleConnectorsHttp(req: IncomingMessage, res: ServerResponse, opts: { env: Env; signerConfigured: () => boolean }) {
   const { env } = opts
-  sendReply(req, res, handleConnectors(req, { env, signerConfigured: opts.signerConfigured(), configTopicId: env.HEDERA_TOPIC_ID ? null : readConfigTopicId(), offline: env.MIDBOOK_AUDIT_OFFLINE === "1" }))
+  sendReply(req, res, handleConnectors(req, { env, signerConfigured: opts.signerConfigured(), offline: env.MIDBOOK_AUDIT_OFFLINE === "1" }))
 }

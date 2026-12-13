@@ -2,11 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import type { AuditEvent, DraftEventKind } from "@/lib/audit/audit"
-import {
-  hashscanTopicUrl,
-  type AuditListItem,
-  type AuditResponse,
-} from "@/lib/audit/client"
+import type { AuditListItem, AuditResponse } from "@/lib/audit/client"
 import { DEMO_EVENTS } from "@/lib/audit/fixtures"
 import { getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { summary } from "@/lib/audit/summary"
@@ -35,7 +31,7 @@ const label = (e: AuditEvent) => (e.type === "draft_event" ? KIND_LABELS[e.kind]
 const time = (ts: string) => ts.slice(0, 19).replace("T", " ") + " UTC"
 
 // This panel GETs /api/audit. Events posted from this page arrive through the shared store, so they
-// show at once instead of waiting for the mirror node.
+// show at once.
 export function AuditLog() {
   const [state, setState] = useState<State>({ status: "loading" })
   const posted = useSyncExternalStore(subscribePosted, getPosted)
@@ -78,7 +74,7 @@ export function AuditLog() {
       )}
       {posted.failed && (
         <p className="text-sm text-muted-foreground" data-testid="audit-post-failed">
-          The last event could not be recorded on Hedera. The console keeps working.
+          The last event could not be recorded. The console keeps working.
         </p>
       )}
       {state.status === "ok" && <Events data={state.data} posted={posted.items} />}
@@ -86,7 +82,7 @@ export function AuditLog() {
   )
 }
 
-// Newest first; a posted event and the same event from the mirror node (same sequence number) show once.
+// Newest first; a posted event and the same event from the server (same sequence number) show once.
 function merge(posted: readonly AuditListItem[], listed: AuditListItem[]): AuditListItem[] {
   const bySeq = new Map<number, AuditListItem>()
   for (const item of [...listed, ...posted]) bySeq.set(item.sequenceNumber, item)
@@ -94,23 +90,10 @@ function merge(posted: readonly AuditListItem[], listed: AuditListItem[]): Audit
 }
 
 function Events({ data, posted }: { data: AuditResponse; posted: readonly AuditListItem[] }) {
-  const topicId = data.configured ? data.topicId : null
   const events: AuditListItem[] = data.configured ? merge(posted, data.events) : DEMO_EVENTS
   return (
     <>
-      {topicId ? (
-        <a
-          href={hashscanTopicUrl(topicId)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Topic ${topicId} on HashScan`}
-          className="text-sm underline"
-        >
-          Topic {topicId}
-        </a>
-      ) : (
-        <p className="text-sm text-muted-foreground">No Hedera topic configured: showing demo events</p>
-      )}
+      {!data.configured && <p className="text-sm text-muted-foreground">The server keeps no audit log here: showing demo events</p>}
       {events.length === 0 ? (
         <p className="text-muted-foreground">No audit events yet.</p>
       ) : (
@@ -126,19 +109,7 @@ function Events({ data, posted }: { data: AuditResponse; posted: readonly AuditL
               </time>
               <Badge variant="secondary">{label(item.envelope.event)}</Badge>
               <span>{summary(item.envelope.event)}</span>
-              <span className="text-muted-foreground" title={item.consensusTimestamp ?? undefined}>
-                #{item.sequenceNumber}
-              </span>
-              {topicId && (
-                <a
-                  href={hashscanTopicUrl(topicId)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline"
-                >
-                  HashScan topic
-                </a>
-              )}
+              <span className="text-muted-foreground">#{item.sequenceNumber}</span>
             </li>
           ))}
         </ul>

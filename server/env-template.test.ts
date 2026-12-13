@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
-const ENV_NAME = /\b(?:env|process\.env)\.((?:MIDBOOK|HEDERA|TELEGRAM|HL|OPENROUTER)_[A-Z_]+)/g
+const ENV_NAME = /\b(?:env|process\.env)\.((?:MIDBOOK|TELEGRAM|HL|OPENROUTER)_[A-Z_]+)/g
 // Rate-limit names built from a prefix in server/api/execute-route.ts (`${prefix}_RATE_LIMIT`).
 const RATE_PREFIX = /\bprefix: "(MIDBOOK_[A-Z_]+)"/g
 

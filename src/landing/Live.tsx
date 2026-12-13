@@ -54,7 +54,6 @@ const VENUES = [
   { id: "hyperliquid", name: "Hyperliquid" },
   { id: "polymarket", name: "Polymarket" },
   { id: "uniswap", name: "Uniswap" },
-  { id: "hedera", name: "Hedera" },
   { id: "ens", name: "ENS" },
 ]
 
@@ -177,12 +176,12 @@ export function ConnectFlow() {
   )
 }
 
-// ---------- S3 Ask: thinking, tool cards one by one, the answer, then the approval and the receipt ----------
+// ---------- S3 Ask: thinking, tool cards one by one, the answer, then the approval and the audit record ----------
 
 const TOOLS = ["Reading Hyperliquid positions", "Checking funding", "Checking your Permissions"]
 
 export function AskFlow() {
-  // 0 question, 1 thinking, 2-4 tools, 5 answer, 6 intent, 7 approving, 8 filled, 9 receipt
+  // 0 question, 1 thinking, 2-4 tools, 5 answer, 6 intent, 7 approving, 8 filled, 9 audit record
   const { ref, step } = useSteps(10, 1000)
   return (
     <div ref={ref} className="l-panel space-y-3 p-4 sm:p-5" data-testid="ask-flow" data-step={step} data-reveal>
@@ -217,8 +216,8 @@ export function AskFlow() {
           <span className="rounded-full bg-[#56b4e9]/12 px-2 py-0.5 text-[11px] text-[#56b4e9]">Testnet</span>
         </div>
       </div>
-      <p className={`flex w-fit items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs ${show(step >= 9)}`} data-testid="ask-receipt">
-        <BrandMark id="hedera" className="size-4" /> Receipt on Hedera · topic 0.0.11719294 <Check className="size-3.5 text-[#2dd4a7]" aria-hidden="true" />
+      <p className={`flex w-fit items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs ${show(step >= 9)}`} data-testid="ask-audit">
+        Recorded in the audit log <Check className="size-3.5 text-[#2dd4a7]" aria-hidden="true" />
       </p>
     </div>
   )

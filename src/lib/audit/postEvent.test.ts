@@ -29,9 +29,7 @@ const okReply = (seq: number) =>
   new Response(
     JSON.stringify({
       ok: true,
-      topicId: "0.0.5",
       sequenceNumber: seq,
-      consensusTimestamp: null,
       ts: "2026-12-05T10:00:00.000Z",
       event: {
         type: "draft_event",
@@ -123,9 +121,7 @@ describe("approval token", () => {
     new Response(JSON.stringify({ ...(okBody(5)), approvalToken: TOKEN }))
   const okBody = (seq: number) => ({
     ok: true,
-    topicId: "0.0.5",
     sequenceNumber: seq,
-    consensusTimestamp: null,
     ts: "2026-12-05T10:00:00.000Z",
     event: {
       type: "draft_event",

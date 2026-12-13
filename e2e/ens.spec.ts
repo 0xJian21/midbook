@@ -70,7 +70,7 @@ test("the agent's Sepolia subname shows in the sidebar with its text records and
         name: "agent.midbook.eth",
         avatar: null,
         network: "sepolia",
-        records: { description: "Watches and hedges basis trades.", "hedera-topic": "0.0.123", permissions: "Always ask", evil: "x" },
+        records: { description: "Watches and hedges basis trades.", permissions: "Always ask", evil: "x" },
       },
     })
   })
@@ -80,7 +80,7 @@ test("the agent's Sepolia subname shows in the sidebar with its text records and
   await expect(chip).toContainText("Sepolia")
   await chip.click()
   const card = page.getByTestId("agent-card")
-  await expect(card.getByTestId("agent-record-hedera-topic")).toHaveText("0.0.123")
+  await expect(card.getByTestId("agent-record-permissions")).toHaveText("Always ask")
   await expect(card.getByTestId("agent-record-permissions")).toHaveText("Always ask")
   await expect(card).not.toContainText("evil")
   await expect(card.getByRole("link", { name: /Open in the ENS app/ })).toHaveAttribute("href", "https://sepolia.app.ens.domains/agent.midbook.eth")

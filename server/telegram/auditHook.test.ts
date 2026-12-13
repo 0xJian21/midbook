@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { toDraftAuditEvent } from "../../src/lib/audit/draftEvents"
 import type { DraftEvent } from "../../src/lib/draft"
-import type { AuditService, PostResult } from "../hcs/service"
+import type { AuditService, PostResult } from "../audit/service"
 import type { Update } from "./api"
 import { createTelegramApi } from "./api"
 import { createAuditHook, makeTelegramAuditOnEvent } from "./auditHook"
@@ -21,7 +21,7 @@ const cb = (data: string, from = OWNER, id = "q1"): Update => ({
 function setup(post?: AuditService["post"]) {
   const tg = createFakeTelegram(TOKEN)
   const logs: string[] = []
-  const posted = vi.fn(post ?? (async (): Promise<PostResult> => ({ ok: false, error: "not_configured" })))
+  const posted = vi.fn(post ?? (async (): Promise<PostResult> => ({ ok: false, error: "post_cap_reached" })))
   const service: AuditService = { list: async () => { throw new Error("unused") }, post: posted, recorded: async () => null }
   // Records every DraftEvent so the expected audit event comes from the shared mapper.
   const seen: { e: DraftEvent; scope: "demo" | "live" }[] = []
@@ -116,7 +116,7 @@ describe("Telegram audit hook", () => {
 
   it.each([
     ["rejects", async (): Promise<PostResult> => { throw new Error("boom with secret-ish text") }, "post_threw"],
-    ["returns not_configured", async (): Promise<PostResult> => ({ ok: false, error: "not_configured" }), "not_configured"],
+    ["returns post_cap_reached", async (): Promise<PostResult> => ({ ok: false, error: "post_cap_reached" }), "post_cap_reached"],
   ])("a post that %s is logged by code only and the decision still lands", async (_n, post, code) => {
     const { tg, bot, logs, buttons, seen } = setup(post)
     await bot.sendDemoAlert()
@@ -130,7 +130,7 @@ describe("Telegram audit hook", () => {
   })
 
   it("logs success with the kind only", async () => {
-    const { bot, logs } = setup(async (event) => ({ ok: true, topicId: "0.0.1", sequenceNumber: 1, consensusTimestamp: null, ts: "t", event }))
+    const { bot, logs } = setup(async (event) => ({ ok: true, sequenceNumber: 1, ts: "t", event }))
     await bot.sendDemoAlert()
     await flush()
     expect(logs).toContain("Audit posted kind=drafted")
@@ -138,25 +138,9 @@ describe("Telegram audit hook", () => {
 })
 
 describe("makeTelegramAuditOnEvent", () => {
-  it("logs Audit not configured once and still returns hooks when no topic is set", async () => {
+  it("records a demo alert in its own local trail and logs the kind only", async () => {
     const logs: string[] = []
-    const submit = vi.fn()
-    const { onEvent, onDemoEvent } = makeTelegramAuditOnEvent({}, (l) => logs.push(l), { client: { submitMessage: submit }, configTopicId: () => null })
-    expect(logs).toEqual(["Audit not configured"])
-    expect(typeof onEvent).toBe("function")
-    expect(typeof onDemoEvent).toBe("function")
-  })
-
-  it("a malformed topic id is treated as not configured, not a crash", () => {
-    const logs: string[] = []
-    makeTelegramAuditOnEvent({ HEDERA_TOPIC_ID: "nope" }, (l) => logs.push(l), { client: { submitMessage: vi.fn() }, configTopicId: () => null })
-    expect(logs).toEqual(["Audit not configured"])
-  })
-
-  it("submits through the injected client when a topic is set", async () => {
-    const logs: string[] = []
-    const submit = vi.fn(async (_topicId: string, _message: string) => ({ sequenceNumber: 7, consensusTimestamp: null }))
-    const { onDemoEvent } = makeTelegramAuditOnEvent({}, (l) => logs.push(l), { client: { submitMessage: submit }, configTopicId: () => "0.0.123" })
+    const { onDemoEvent } = makeTelegramAuditOnEvent((l) => logs.push(l))
     const tg = createFakeTelegram(TOKEN)
     const bot = createBot({
       ownerChatId: String(OWNER),
@@ -168,23 +152,7 @@ describe("makeTelegramAuditOnEvent", () => {
     })
     await bot.sendDemoAlert()
     await flush()
-    expect(submit).toHaveBeenCalledTimes(1)
-    expect(submit.mock.calls[0][0]).toBe("0.0.123")
     expect(logs).toEqual(["Audit posted kind=drafted"])
-  })
-
-  it("a missing or garbled config file is treated as not configured, not a crash", () => {
-    const logs: string[] = []
-    const throwing = () => {
-      throw Object.assign(new Error("ENOENT: no such file or directory, open hcs.config.json"), { code: "ENOENT" })
-    }
-    const hooks = makeTelegramAuditOnEvent({}, (l) => logs.push(l), { client: { submitMessage: vi.fn() }, configTopicId: throwing })
-    expect(logs).toEqual(["Audit not configured"])
-    expect(typeof hooks.onEvent).toBe("function")
-    logs.length = 0
-    const garbled = () => { throw new SyntaxError("Expected property name or '}' in JSON") }
-    makeTelegramAuditOnEvent({}, (l) => logs.push(l), { client: { submitMessage: vi.fn() }, configTopicId: garbled })
-    expect(logs).toEqual(["Audit not configured"])
   })
 })
 
@@ -208,7 +176,7 @@ describe("Telegram audit hook follow-ups", () => {
 
   it("a hook that cannot map the event does not throw to the caller", async () => {
     const logs: string[] = []
-    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "not_configured" }), recorded: async () => null }, "live", (l) => logs.push(l))
+    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "post_cap_reached" }), recorded: async () => null }, "live", (l) => logs.push(l))
     await expect(hook({ type: "drafted", draft: { decision: null } as never })).resolves.toBeUndefined()
     expect(logs).toEqual(["Audit post failed error=post_threw"])
   })
