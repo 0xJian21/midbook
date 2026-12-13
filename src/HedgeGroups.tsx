@@ -1,68 +1,129 @@
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { FileText, Info, Sparkles } from "lucide-react"
+import { ChevronDown, FileText, Info, Sparkles } from "lucide-react"
 import { DraftCard } from "@/DraftCard"
 import { ExecutePanel } from "@/ExecutePanel"
 import { ExplainPanel, type ExplainState } from "@/ExplainPanel"
+import { DetailSheet, InlineDetail } from "@/PositionDetail"
+import { StatusChip } from "@/StatusChip"
+import { TokenIcon } from "@/TokenIcon"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { isSmallBalance, isSmallPerp } from "@/lib/dust"
 import type { DataSource } from "@/lib/demo"
 import { decideAndEmit, draftHedgeFix, type Draft, type OnDraftEvent } from "@/lib/draft"
 import { loadDrafts, saveDrafts } from "@/lib/draftStore"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
 import { buildExplainInput, templateExplanation } from "@/lib/explain"
 import { requestExplanation } from "@/lib/explainClient"
-import { dash, pct, signedUsd, size } from "@/lib/format"
-import {
-  DRIFT_ALERT_PCT,
-  LIQ_DISTANCE_ALERT_PCT,
-  formatPrice,
-  formatUsd,
-  isDriftAlert,
-  isLiqAlert,
-  isLiqDistanceAbsurd,
-  type HedgeGroup,
-  type Market,
-} from "@/lib/hedge"
+import { compactMoney, dash, heroSignedUsd, pct, size } from "@/lib/format"
+import { DRIFT_ALERT_PCT, isDriftAlert, isLiqDistanceAbsurd, LIQ_DISTANCE_ALERT_PCT, type HedgeGroup } from "@/lib/hedge"
+import { groupStatus, legsText, type Coverage, type PortfolioRow } from "@/lib/portfolioRows"
+import type { History, Range } from "@/lib/history"
+import { useIsWide } from "@/lib/useIsWide"
 
 const LIQ_ABSURD_NOTE =
   "Liq. distance above 1,000% usually means a portfolio-margin account, where the liquidation price is computed for the whole account, not this one leg."
 
-// The wrapper is the one horizontal scroller (the Table's own container stops clipping), so the page
-// never grows with the table. The name column stays pinned on a solid surface.
-const SCROLL = "min-w-0 max-w-full overflow-x-auto [&_[data-slot=table-container]]:overflow-visible"
-// The sticky cell is opaque, so it takes the row's hover tint as a solid mix. Below lg the table can scroll
-// sideways, so a hairline separates the pinned column from the cells sliding under it.
-const STICKY =
-  "sticky left-0 z-10 bg-background [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] max-lg:shadow-[inset_-1px_0_0_var(--border)]"
-
-const orDash = <T,>(v: number | null, f: (v: number) => T) => (v === null ? dash : f(v))
+const GRID =
+  "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_4.5rem_minmax(0,1fr)_4rem_minmax(0,1.3fr)_6.75rem]"
 
 type Account = Parameters<typeof buildExplainInput>[1]
 
+// The perp row carries the facts (entry, liq, funding); a group without one falls back to its spot row.
+const rowFor = (rows: PortfolioRow[], g: HedgeGroup) =>
+  rows.find((r) => r.coin === g.underlying && (r.kind === "short" || r.kind === "long")) ?? rows.find((r) => r.coin === g.underlying && r.kind === "spot")
+
+// Spot over perp, both scaled to the larger leg, so an under-hedge shows without reading a number.
+function LegsBar({ g }: { g: HedgeGroup }) {
+  const spot = g.spotNotional ?? 0
+  const top = Math.max(spot, g.perpShortNotional)
+  const w = (v: number) => `${top === 0 ? 0 : (v / top) * 100}%`
+  return (
+    <div className="min-w-0 space-y-1" data-testid={`legs-bar-${g.underlying}`}>
+      <div className="space-y-0.5" aria-hidden="true">
+        <div className="h-1 rounded-full bg-long" style={{ width: w(spot) }} />
+        <div className="h-1 rounded-full bg-short" style={{ width: w(g.perpShortNotional) }} />
+      </div>
+      <p className="num flex flex-wrap gap-x-1 text-meta text-muted-foreground">
+        <span className="whitespace-nowrap">
+          {size(Number(g.spot?.total ?? 0))} · {compactMoney(g.spotNotional)} /
+        </span>
+        <span className="whitespace-nowrap">
+          {size(Math.abs(Number(g.perp?.szi ?? 0)))} · {compactMoney(g.perpShortNotional)}
+        </span>
+      </p>
+    </div>
+  )
+}
+
+// Coverage ring: the arc takes the status colour only once drift is past the threshold.
+function CoverageRing({ drift }: { drift: number | null }) {
+  if (drift === null) return <span className="num text-num">{dash}</span>
+  const covered = Math.max(0, Math.min(100, 100 - drift))
+  const r = 8
+  const c = 2 * Math.PI * r
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden="true">
+        <circle cx="10" cy="10" r={r} fill="none" strokeWidth="3" className="stroke-raised" />
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          strokeWidth="3"
+          strokeDasharray={`${(covered / 100) * c} ${c}`}
+          className={isDriftAlert(drift) ? "stroke-status-drifting" : "stroke-long"}
+        />
+      </svg>
+      <span className="num text-num">{covered.toFixed(0)}%</span>
+    </span>
+  )
+}
+
+function OrderSize({ u, value, onChange }: { u: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1.5" role="group" aria-label="Draft hedge order size">
+      <label htmlFor={`intent-notional-${u}`} className="caps-label block">
+        Order size (USD)
+      </label>
+      <Input
+        id={`intent-notional-${u}`}
+        type="number"
+        min="0"
+        step="any"
+        inputMode="decimal"
+        placeholder="full drift"
+        aria-describedby={`intent-notional-help-${u}`}
+        className="h-8 w-32"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        data-testid="intent-notional"
+      />
+      <p id={`intent-notional-help-${u}`} className="text-meta text-muted-foreground">
+        Leave blank to close the full drift. Your Permissions caps still apply.
+      </p>
+    </div>
+  )
+}
+
 export function HedgeGroups({
   groups,
+  rows,
+  coverage,
+  history,
+  range,
   account,
   source,
-  showSmall,
-  markets,
   scope,
   onDraftEvent = () => {},
 }: {
   groups: HedgeGroup[]
+  rows: PortfolioRow[]
+  coverage: Map<string, Coverage>
+  history: History | null
+  range: Range
   account: Account
   source: DataSource
-  showSmall: boolean
-  markets: Record<string, Market>
   // Address (or "demo") that decided drafts are stored under.
   scope: string
   onDraftEvent?: OnDraftEvent
@@ -71,9 +132,10 @@ export function HedgeGroups({
   // Re-render when a drafted intent's approval token arrives.
   useSyncExternalStore(subscribePosted, getPosted)
   const [drafts, setDrafts] = useState(() => loadDrafts(scope))
-  // Optional fixed notional for new intents, so a deploy with the testnet signer can state a ~$15 one
-  // instead of the full drift gap (usually over the $500 cap). M6 still checks it.
-  const [orderSize, setOrderSize] = useState("")
+  // Optional fixed notional per group for new intents, instead of the full drift gap.
+  const [orderSizes, setOrderSizes] = useState<Record<string, string>>({})
+  const [open, setOpen] = useState<string | null>(null)
+  const wide = useIsWide()
   const controller = useRef<AbortController | null>(null)
 
   function explainGroup(g: HedgeGroup) {
@@ -102,7 +164,7 @@ export function HedgeGroups({
   }
 
   function draftGroup(g: HedgeGroup) {
-    const fixed = Number(orderSize) > 0 ? Number(orderSize) : undefined
+    const fixed = Number(orderSizes[g.underlying]) > 0 ? Number(orderSizes[g.underlying]) : undefined
     const draft = draftHedgeFix(g, undefined, undefined, Date.now(), fixed)
     if (!draft) return
     commit({ ...drafts, [g.underlying]: draft })
@@ -115,73 +177,55 @@ export function HedgeGroups({
   }
 
   const hedged = groups.filter((g) => g.hedged)
-  const ungrouped = groups.filter((g) => !g.hedged)
+  const sheetGroup = wide ? undefined : hedged.find((g) => g.underlying === open)
+  const sheetRow = sheetGroup && rowFor(rows, sheetGroup)
+  const extra = (g: HedgeGroup) => (
+    <OrderSize u={g.underlying} value={orderSizes[g.underlying] ?? ""} onChange={(v) => setOrderSizes((o) => ({ ...o, [g.underlying]: v }))} />
+  )
+  const item = (g: HedgeGroup) => {
+    const props = {
+      g,
+      row: rowFor(rows, g),
+      busy: explain?.status === "loading" && explain.underlying === g.underlying,
+      onExplain: () => explainGroup(g),
+      drafting: drafts[g.underlying]?.status === "drafted",
+      onDraft: () => draftGroup(g),
+    }
+    return wide ? (
+      <GroupRow key={g.underlying} {...props} open={open === g.underlying} onToggle={() => setOpen(open === g.underlying ? null : g.underlying)}>
+        {rowFor(rows, g) && <InlineDetail row={rowFor(rows, g)!} coverage={coverage.get(g.underlying)} history={history} range={range} extra={extra(g)} />}
+      </GroupRow>
+    ) : (
+      <GroupCard key={g.underlying} {...props} onOpen={() => setOpen(g.underlying)} />
+    )
+  }
   if (groups.length === 0) return null
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-medium">Hedge groups</h2>
-      {hedged.length === 0 ? (
-        <p className="text-muted-foreground">No spot + perp short pairs.</p>
-      ) : (
-        <div className={SCROLL} data-testid="hedge-groups-table">
-        <Table className="[&_td]:px-1 [&_th]:px-1">
-          <TableHeader>
-            <TableRow>
-              <TableHead className={STICKY}>Underlying</TableHead>
-              <TableHead className="text-right">Spot</TableHead>
-              <TableHead className="text-right">Perp short</TableHead>
-              <TableHead className="text-right">Drift</TableHead>
-              <TableHead className="text-right">Funding / h</TableHead>
-              <TableHead className="text-right">Funding / year</TableHead>
-              <TableHead className="text-right">Funding received</TableHead>
-              <TableHead className="text-right">Mark</TableHead>
-              <TableHead className="text-right">Liq. price</TableHead>
-              <TableHead className="text-right">Liq. distance</TableHead>
-              <TableHead className="w-[5.5rem]" aria-label="Actions" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {hedged.map((g) => (
-              <GroupRow
-                key={g.underlying}
-                g={g}
-                busy={explain?.status === "loading" && explain.underlying === g.underlying}
-                onExplain={() => explainGroup(g)}
-                drafting={drafts[g.underlying]?.status === "drafted"}
-                onDraft={() => draftGroup(g)}
-              />
-            ))}
-          </TableBody>
-        </Table>
-        </div>
-      )}
+    <section className="space-y-4" aria-label="Hedge groups">
+      <div className={wide ? "card overflow-hidden" : ""}>
+        <h2 className="px-1 pb-2 text-title font-semibold lg:px-6 lg:pt-5">Hedge groups</h2>
+        {hedged.length === 0 ? (
+          <p className="card p-4 text-body text-muted-foreground">No spot + perp short pairs.</p>
+        ) : (
+          <div data-testid="hedge-groups-table">
+            <div className={`hidden gap-x-3 border-b border-hairline px-4 py-2 caps-label lg:grid ${GRID}`} aria-hidden="true">
+              <span>Pair</span>
+              <span>Legs</span>
+              <span>Net delta</span>
+              <span>Coverage</span>
+              <span>Carry / day</span>
+              <span>Liq. dist.</span>
+              <span>Status</span>
+              <span />
+            </div>
+            <div className="max-lg:space-y-3">{hedged.map(item)}</div>
+          </div>
+        )}
+      </div>
       {hedged.some((g) => isLiqDistanceAbsurd(g.liqDistance)) && (
-        <p className="text-sm text-muted-foreground" data-testid="liq-footnote">
+        <p className="text-body text-muted-foreground" data-testid="liq-footnote">
           {LIQ_ABSURD_NOTE}
         </p>
-      )}
-      {hedged.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <label htmlFor="intent-notional" className="font-medium">
-            Testnet order size (USD)
-          </label>
-          <Input
-            id="intent-notional"
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            placeholder="full drift"
-            aria-describedby="intent-notional-help"
-            className="h-8 w-28"
-            value={orderSize}
-            onChange={(e) => setOrderSize(e.target.value)}
-            data-testid="intent-notional"
-          />
-          <span id="intent-notional-help" className="text-muted-foreground">
-            Optional. New intents use this notional instead of the full drift gap, still checked by M6.
-          </span>
-        </div>
       )}
       {explain && <ExplainPanel state={explain} source={source} />}
       {Object.values(drafts)
@@ -210,176 +254,153 @@ export function HedgeGroups({
         </DraftCard>
       ))}
 
-      {ungrouped.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-medium">Ungrouped legs</h3>
-          <p className="text-sm text-muted-foreground">
-            No matching perp short / spot leg, so no drift is computed.
-          </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Underlying</TableHead>
-                <TableHead>Leg</TableHead>
-                <TableHead className="text-right">Size</TableHead>
-                <TableHead className="text-right">Notional</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ungrouped.map((g) => (
-                <UngroupedRows key={g.underlying} g={g} showSmall={showSmall} markets={markets} />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      {sheetGroup && sheetRow && (
+        <DetailSheet row={sheetRow} coverage={coverage.get(sheetGroup.underlying)} history={history} range={range} extra={extra(sheetGroup)} onClose={() => setOpen(null)} />
       )}
     </section>
   )
 }
 
-function GroupRow({
-  g,
-  busy,
-  onExplain,
-  drafting,
-  onDraft,
-}: {
+type ItemProps = {
   g: HedgeGroup
+  row: PortfolioRow | undefined
   busy: boolean
   onExplain: () => void
   drafting: boolean
   onDraft: () => void
-}) {
-  const u = g.underlying
-  const alert = isDriftAlert(g.drift)
-  const liqAlert = isLiqAlert(g.liqDistance)
-  const liqPx = g.perp?.liquidationPx ?? null
+}
+
+const netDelta = (g: HedgeGroup) => (g.spotNotional === null ? null : g.spotNotional - g.perpShortNotional)
+
+function Status({ g }: { g: HedgeGroup }) {
+  const s = groupStatus(g)
+  if (!s) return <span title="Not enough data to judge this position.">{dash}</span>
+  const title = s.status === "breached" ? `Liq. distance under ${LIQ_DISTANCE_ALERT_PCT}%` : s.status === "drifting" ? `Drift above ${DRIFT_ALERT_PCT}%` : `Drift within ${DRIFT_ALERT_PCT}%`
   return (
-    <TableRow data-testid={`group-${u}`}>
-      <TableCell className={STICKY}>{u}</TableCell>
-      <TableCell className="text-right">
-        {size(Number(g.spot?.total))}
-        <div className="text-muted-foreground">{orDash(g.spotNotional, formatUsd)}</div>
-      </TableCell>
-      <TableCell className="text-right">
-        {size(Math.abs(Number(g.perp?.szi)))}
-        <div className="text-muted-foreground">{formatUsd(g.perpShortNotional)}</div>
-      </TableCell>
-      <TableCell className="text-right">
-        <span data-testid={`drift-${u}`}>{orDash(g.drift, (d) => pct(d))}</span>{" "}
-        {alert ? (
-          <Badge variant="destructive" data-testid={`drift-badge-${u}`} title={`Drift above ${DRIFT_ALERT_PCT}%`}>
-            Drifted
-          </Badge>
-        ) : (
-          g.drift !== null && (
-            <Badge variant="outline" title={`Drift within ${DRIFT_ALERT_PCT}%`}>
-              Hedged
-            </Badge>
-          )
-        )}
-        {g.drift !== null && Number(g.drift.toFixed(2)) !== 0 && (
-          <div className="text-xs text-muted-foreground" data-testid={`drift-direction-${u}`}>
-            {g.drift > 0 ? "under-hedged" : "over-hedged"}
-          </div>
-        )}
-      </TableCell>
-      <TableCell className="text-right" data-testid={`funding-hourly-${u}`}>
-        {orDash(g.fundingHourlyPct, (f) => pct(f, 5))}
-      </TableCell>
-      <TableCell className="text-right" data-testid={`funding-annual-${u}`}>
-        {orDash(g.fundingAnnualPct, (f) => pct(f))}
-      </TableCell>
-      <TableCell
-        className={`text-right ${g.fundingReceivedUsd !== null && g.fundingReceivedUsd < 0 ? "text-destructive" : "text-green-600"}`}
-        data-testid={`funding-cum-${u}`}
-      >
-        {orDash(g.fundingReceivedUsd, signedUsd)}
-      </TableCell>
-      <TableCell className="text-right">{orDash(g.mark, formatPrice)}</TableCell>
-      <TableCell className="text-right">
-        {liqPx === null ? dash : formatPrice(Number(liqPx))}
-      </TableCell>
-      <TableCell className="text-right">
-        <span data-testid={`liq-distance-${u}`}>{orDash(g.liqDistance, (d) => pct(d))}</span>{" "}
-        {isLiqDistanceAbsurd(g.liqDistance) && (
-          <span title={LIQ_ABSURD_NOTE} data-testid={`liq-note-${u}`}>
-            <Info aria-label="Liq. distance note" className="inline size-4" />
-          </span>
-        )}
-        {liqAlert && (
-          <div>
-            <Badge variant="destructive" data-testid={`liq-badge-${u}`} title={`Liq. distance under ${LIQ_DISTANCE_ALERT_PCT}%`}>
-              Near liquidation
-            </Badge>
-          </div>
-        )}
-      </TableCell>
-      <TableCell className="w-[5.5rem]">
-        <RowActions>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            disabled={busy}
-            onClick={onExplain}
-            data-testid={`explain-${u}`}
-            aria-label={busy ? "Explaining…" : "Explain"}
-            title={busy ? "Explaining…" : "Explain"}
-          >
-            <Sparkles />
-          </Button>
-          {alert && (
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={drafting}
-              onClick={onDraft}
-              data-testid={`draft-btn-${u}`}
-              aria-label="State intent"
-              title="State intent"
-            >
-              <FileText />
-            </Button>
-          )}
-        </RowActions>
-      </TableCell>
-    </TableRow>
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <StatusChip status={s.status} testId={`status-${g.underlying}`} />
+      <span className="text-meta text-muted-foreground" title={title} data-testid={`status-reason-${g.underlying}`}>
+        {s.reason}
+      </span>
+    </span>
   )
 }
 
-/**
- * Fixed-width actions column: sized for two icon buttons, never wraps or grows.
- * Each child is an icon-only `<Button size="icon-sm">` with an `aria-label` and a `title`.
- */
-function RowActions({ children }: { children: ReactNode }) {
-  return <div className="flex w-[4.5rem] flex-nowrap justify-end gap-1">{children}</div>
+function Pair({ g }: { g: HedgeGroup }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <TokenIcon coin={g.underlying} className="size-7" />
+      <span className="min-w-0">
+        <span className="block text-body font-semibold">{g.underlying}</span>
+        <span className="block truncate text-meta text-muted-foreground">{legsText(g)} · Hyperliquid</span>
+      </span>
+    </span>
+  )
 }
 
-function UngroupedRows({ g, showSmall, markets }: { g: HedgeGroup; showSmall: boolean; markets: Record<string, Market> }) {
+function GroupRow({ g, row, busy, onExplain, drafting, onDraft, open, onToggle, children }: ItemProps & { open: boolean; onToggle: () => void; children: ReactNode }) {
   const u = g.underlying
-  const spot = g.spot && (showSmall || !isSmallBalance(g.spot, markets)) ? g.spot : undefined
-  const perp = g.perp && (showSmall || !isSmallPerp(g.perp)) ? g.perp : undefined
-  const perpSide = perp && Number(perp.szi) < 0 ? "Perp short" : "Perp long"
+  const delta = netDelta(g)
+  return (
+    <div data-testid={`group-${u}`} className="border-b border-hairline last:border-b-0">
+      <div
+        data-testid="hedge-group-row"
+        onClick={onToggle}
+        className={`grid min-h-[52px] cursor-pointer items-center gap-x-3 px-4 py-2 transition-colors hover:bg-raised ${open ? "bg-raised" : ""} ${GRID}`}
+      >
+        <Pair g={g} />
+        <LegsBar g={g} />
+        <span className="min-w-0">
+          <span className="num block text-num">{delta === null ? dash : heroSignedUsd(delta)}</span>
+          <span className="block text-meta text-muted-foreground whitespace-nowrap">
+            <span data-testid={`drift-${u}`}>{g.drift === null ? dash : pct(g.drift)}</span> drift
+            {g.drift !== null && Number(g.drift.toFixed(2)) !== 0 && <span data-testid={`drift-direction-${u}`} className="sr-only">{g.drift > 0 ? "under-hedged" : "over-hedged"}</span>}
+          </span>
+        </span>
+        <CoverageRing drift={g.drift} />
+        <span className="num text-num">{row?.carryPerDayUsd == null ? dash : `${row.carryPerDayUsd >= 0 ? "+" : "−"}${compactMoney(Math.abs(row.carryPerDayUsd))}`}</span>
+        <span className="num text-num">
+          <span data-testid={`liq-distance-${u}`}>{g.liqDistance === null ? dash : pct(g.liqDistance)}</span>
+          {isLiqDistanceAbsurd(g.liqDistance) && (
+            <span title={LIQ_ABSURD_NOTE} data-testid={`liq-note-${u}`}>
+              <Info aria-label="Liq. distance note" className="ml-1 inline size-3.5" />
+            </span>
+          )}
+        </span>
+        <Status g={g} />
+        <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          <Actions u={u} g={g} busy={busy} onExplain={onExplain} drafting={drafting} onDraft={onDraft} />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-expanded={open}
+            aria-label={open ? "Hide details" : "Details"}
+            title="Details"
+            onClick={onToggle}
+            data-testid="hedge-group-expand"
+          >
+            <ChevronDown className={`transition-transform duration-[180ms] motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+          </Button>
+        </span>
+      </div>
+      {open && <div className="animate-in fade-in slide-in-from-top-1 duration-[180ms] motion-reduce:animate-none" data-testid={`group-detail-${u}`}>{children}</div>}
+    </div>
+  )
+}
+
+// Explain, and Draft hedge once the group has drifted. Each is icon-only with a tooltip.
+function Actions({ u, g, busy, onExplain, drafting, onDraft }: { u: string; g: HedgeGroup; busy: boolean; onExplain: () => void; drafting: boolean; onDraft: () => void }) {
   return (
     <>
-      {spot && (
-        <TableRow data-testid={`ungrouped-${u}`}>
-          <TableCell>{u}</TableCell>
-          <TableCell>Spot</TableCell>
-          <TableCell className="text-right">{size(Number(spot.total))}</TableCell>
-          <TableCell className="text-right">{orDash(g.spotNotional, formatUsd)}</TableCell>
-        </TableRow>
-      )}
-      {perp && (
-        <TableRow data-testid={`ungrouped-${u}`}>
-          <TableCell>{u}</TableCell>
-          <TableCell>{perpSide}</TableCell>
-          <TableCell className="text-right">{size(Math.abs(Number(perp.szi)))}</TableCell>
-          <TableCell className="text-right">
-            {formatUsd(Math.abs(Number(perp.positionValue)))}
-          </TableCell>
-        </TableRow>
+      <Button variant="ghost" size="icon" disabled={busy} onClick={onExplain} data-testid={`explain-${u}`} aria-label={busy ? "Explaining…" : "Explain"} title={busy ? "Explaining…" : "Explain"}>
+        <Sparkles />
+      </Button>
+      {isDriftAlert(g.drift) && (
+        <Button variant="ghost" size="icon" disabled={drafting} onClick={onDraft} data-testid={`draft-btn-${u}`} aria-label="Draft hedge" title="Draft hedge">
+          <FileText />
+        </Button>
       )}
     </>
+  )
+}
+
+// 390px: a card per group, so nothing scrolls sideways. Tap opens the detail sheet.
+function GroupCard({ g, row, busy, onExplain, drafting, onDraft, onOpen }: ItemProps & { onOpen: () => void }) {
+  const u = g.underlying
+  const delta = netDelta(g)
+  const s = groupStatus(g)
+  return (
+    <div data-testid={`group-${u}`}>
+      <div data-testid="hedge-group-card" className="card min-w-0 space-y-3 p-4">
+        <button type="button" onClick={onOpen} className="block w-full min-w-0 space-y-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label={`${u} details`}>
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2">
+              <TokenIcon coin={u} className="size-7" />
+              <span className="text-body font-semibold">{u}</span>
+            </span>
+            {s ? <StatusChip status={s.status} testId={`status-${u}`} /> : <span>{dash}</span>}
+          </span>
+          <LegsBar g={g} />
+          <span className="grid grid-cols-3 gap-2">
+            <span className="min-w-0">
+              <span className="block text-meta text-muted-foreground">Net delta</span>
+              <span className="num block text-num">{delta === null ? dash : heroSignedUsd(delta)}</span>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-meta text-muted-foreground">Coverage</span>
+              <CoverageRing drift={g.drift} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-meta text-muted-foreground">Carry / day</span>
+              <span className="num block text-num">{row?.carryPerDayUsd == null ? dash : `${row.carryPerDayUsd >= 0 ? "+" : "−"}${compactMoney(Math.abs(row.carryPerDayUsd))}`}</span>
+            </span>
+          </span>
+          {s && <span className="block text-meta text-muted-foreground">{s.reason}</span>}
+        </button>
+        <div className="flex gap-1 border-t border-hairline pt-2">
+          <Actions u={u} g={g} busy={busy} onExplain={onExplain} drafting={drafting} onDraft={onDraft} />
+        </div>
+      </div>
+    </div>
   )
 }

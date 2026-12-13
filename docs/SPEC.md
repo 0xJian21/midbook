@@ -19,7 +19,7 @@ A solo HL basis trader. One or a few addresses, tens of thousands of USD or less
   Moving up a tier is always an explicit user action, never an agent request.
 
 ## Surfaces
-Telegram bot (primary), web console at `/app` (a chat since v2, with Strategies, Plugins and Portfolio pages), a read-only MCP server, and an x402 endpoint that answers 402 (Midbook settles no payment). The landing at `/` doubles as the presentation.
+Telegram bot (primary), web console at `/app` (a chat since v2, with Strategies, Plugins and Portfolio pages; the Portfolio's Positions tab is an interactive, read-only view with summary tiles, filters, per-venue cards and a funding and PnL breakdown, and its Hedge / Manage button only fills the chat box), a read-only MCP server, and an x402 endpoint that answers 402 (Midbook settles no payment). The landing at `/` doubles as the presentation.
 
 The portfolio **Link map** pairs a spot position with a perp by dragging the spot bubble onto it (or tap/click, or keyboard, or the form below the map). A pairing opens a read-only **Hedge preview**: basis against the spot mid (shown as "—" when the spot price is unavailable), funding, net delta, coverage (25/50/75/100% presets, up to 150%), the short size rounded down to the market's size decimals, and carry. Cross-asset and long-perp pairs are flagged. "Stage Hedge Draft" only opens `/app?ask=` with the request in the chat box; it never sends, approves or executes anything, so the usual approval flow still applies. Links and the chosen coverage are stored in the browser only.
 

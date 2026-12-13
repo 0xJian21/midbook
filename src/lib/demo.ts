@@ -4,18 +4,27 @@ import type { Portfolio } from "./hyperliquid"
 export type DataSource = "demo" | "live"
 export const DATA_SOURCE_LABEL: Record<DataSource, string> = { demo: "Demo data", live: "Live" }
 
-const perp = (coin: string, szi: string, positionValue: string, liquidationPx: string, sinceOpen: string) => ({
+const perp = (
+  coin: string,
+  szi: string,
+  entryPx: string,
+  unrealizedPnl: string,
+  positionValue: string,
+  liquidationPx: string,
+  sinceOpen: string,
+) => ({
   coin,
   szi,
-  entryPx: "1",
+  entryPx,
   positionValue,
-  unrealizedPnl: "0",
+  unrealizedPnl,
   leverage: { type: "cross", value: 3 },
   liquidationPx,
   cumFunding: { sinceOpen },
 })
 
 // Invented numbers for the demo view. No real address, and nothing here comes from the API.
+// Entry prices sit near the marks below; uPnL = (mark - entry) * szi: HYPE -$500, ETH +$700, SOL +$200.
 // HYPE is hedged (drift 0%). ETH has drifted +30% (sell 3 = $9,000, over the $500 cap, so denied).
 // SOL is under-hedged by 3 (+2.91%, sell 3 = $300, inside the caps, so it can be approved) and near liquidation (+10%).
 export const DEMO_PORTFOLIO: Portfolio = {
@@ -23,9 +32,9 @@ export const DEMO_PORTFOLIO: Portfolio = {
   totalMarginUsed: "20000",
   withdrawable: "5000",
   positions: [
-    perp("HYPE", "-1000", "50000", "90", "-12.5"),
-    perp("ETH", "-7", "21000", "3900", "-8.25"),
-    perp("SOL", "-100", "10000", "110", "-3.5"),
+    perp("HYPE", "-1000", "49.5", "-500", "50000", "90", "-12.5"),
+    perp("ETH", "-7", "3100", "700", "21000", "3900", "-8.25"),
+    perp("SOL", "-100", "102", "200", "10000", "110", "-3.5"),
   ],
   balances: [
     { coin: "HYPE", total: "1000", hold: "0" },
