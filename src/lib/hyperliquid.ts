@@ -62,7 +62,7 @@ type MetaAndAssetCtxs = [
   { markPx: string; funding: string; prevDayPx?: string }[],
 ]
 
-async function info<T>(body: object, signal: AbortSignal, doFetch: typeof fetch = fetch): Promise<T> {
+export async function info<T>(body: object, signal: AbortSignal, doFetch: typeof fetch = fetch): Promise<T> {
   const res = await doFetch(INFO_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

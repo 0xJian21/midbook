@@ -55,6 +55,23 @@ describe("links", () => {
     expect(parseLinks(JSON.stringify([...links, { spotId: 1 }, { spotId: "x", market: { question: 2 } }]))).toEqual(links)
     expect(parseLinks("{nope")).toEqual([])
   })
+
+  it("reads old links without a coverage, keeps a valid one and drops an invalid one", () => {
+    const stored = JSON.stringify([
+      { spotId: "a", perpId: "b" },
+      { spotId: "c", perpId: "d", coveragePct: 50 },
+      { spotId: "e", perpId: "f", coveragePct: 400 },
+      { spotId: "g", perpId: "h", coveragePct: "75" },
+      { spotId: "i", perpId: "j", coveragePct: -1 },
+    ])
+    expect(parseLinks(stored)).toEqual([
+      { spotId: "a", perpId: "b" },
+      { spotId: "c", perpId: "d", coveragePct: 50 },
+      { spotId: "e", perpId: "f" },
+      { spotId: "g", perpId: "h" },
+      { spotId: "i", perpId: "j" },
+    ])
+  })
 })
 
 describe("analysePortfolio", () => {

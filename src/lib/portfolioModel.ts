@@ -2,6 +2,7 @@
 // Pure. Only Hyperliquid is a live connector today, so only "Perps DEX" and "Spot DEX" can hold items; the other
 // platform types are listed honestly with no connector yet.
 import { isDriftAlert, driftPct, STABLECOINS, underlyingOf, annualizedFundingPct, groupLegs, type HedgeGroup, type Market } from "./hedge"
+import { COVERAGE_MAX } from "./hedgePreview"
 import type { Portfolio } from "./hyperliquid"
 import type { MarketSignal } from "./signals/drop"
 
@@ -87,7 +88,8 @@ export function byPlatform(items: Item[]): { platform: PlatformType; items: Item
 
 // ---- Hedge links: a spot position linked to a perp, or to a Polymarket market (preview only) ----
 
-export type Link = { spotId: string; perpId: string } | { spotId: string; market: MarketSignal }
+// coveragePct: the share of the spot value the user chose to hedge in the preview (absent = 100).
+export type Link = { spotId: string; perpId: string; coveragePct?: number } | { spotId: string; market: MarketSignal }
 
 export type LinkStats = { netUsd: number; driftPct: number | null; drifted: boolean }
 
@@ -117,11 +119,14 @@ export function parseLinks(raw: string | null): Link[] {
   try {
     const x: unknown = JSON.parse(raw ?? "[]")
     if (!Array.isArray(x)) return []
-    return x.filter((l): l is Link => {
-      if (typeof l !== "object" || l === null || typeof l.spotId !== "string") return false
-      if (typeof l.perpId === "string") return true
+    return x.flatMap((l): Link[] => {
+      if (typeof l !== "object" || l === null || typeof l.spotId !== "string") return []
+      if (typeof l.perpId === "string") {
+        const c: unknown = l.coveragePct
+        return [typeof c === "number" && c >= 0 && c <= COVERAGE_MAX ? { spotId: l.spotId, perpId: l.perpId, coveragePct: c } : { spotId: l.spotId, perpId: l.perpId }]
+      }
       const m = l.market
-      return typeof m === "object" && m !== null && typeof m.question === "string" && typeof m.outcome === "string" && typeof m.price === "number"
+      return typeof m === "object" && m !== null && typeof m.question === "string" && typeof m.outcome === "string" && typeof m.price === "number" ? [l as Link] : []
     })
   } catch {
     return []
