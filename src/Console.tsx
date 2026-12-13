@@ -481,7 +481,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
       ) : tab === "positions" ? (
         positionsTab
       ) : (
-        <Suspense fallback={<div className="h-[520px] animate-pulse rounded-xl bg-raised/30" />}>
+        <Suspense fallback={<div className="h-[calc(100svh-168px)] min-h-[560px] animate-pulse rounded-xl bg-raised/30" />}>
           <LinkMap items={items} list={loaded} demo={demo} names={Object.fromEntries(watchlist.map((w, i) => [key(w.address), nameOf(w.address, i)]))} />
         </Suspense>
       )}

@@ -151,7 +151,7 @@ function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewInte
         <Figure label="Suggested stake" value={usd.format(i.stakeUsd)} sub={`${size(i.shares)} shares`} testid="suggestion-stake" />
         <Figure label="Pays if right" value={formatUsd(i.payoutUsd)} sub={`if ${paysIf}`} testid="suggestion-payout" />
       </dl>
-      <div className="min-w-0 space-y-2 rounded-xl border border-dashed border-[#2a3a55] bg-background/40 p-3" data-testid="suggestion-intent">
+      <div className="min-w-0 space-y-2 rounded-xl border border-dashed border-hairline bg-background/40 p-3" data-testid="suggestion-intent">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground">Intent</span>
           <span
