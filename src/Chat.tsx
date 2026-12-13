@@ -783,7 +783,7 @@ function Adjust({ sessionId }: { sessionId: string }) {
       <Button size="sm" type="submit" disabled={!(n > 0)} data-testid="chat-adjust-submit">
         Restate intent
       </Button>
-      <span className="basis-full text-muted-foreground">States a new intent at this notional instead of the full drift gap. M6 still checks it.</span>
+      <span className="basis-full text-muted-foreground">Order size (USD). Leave blank to close the full drift. Your Permissions caps still apply.</span>
     </form>
   )
 }

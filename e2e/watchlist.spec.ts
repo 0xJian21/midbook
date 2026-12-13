@@ -63,12 +63,16 @@ test("ticking and unticking changes the totals and rows", async ({ page }) => {
   await add(page, TWO)
   await expect(accountValue(page)).toHaveText(totals.both.accountValue)
   await expect(page.getByTestId("stat-margin-used")).toHaveText(totals.both.margin)
-  // Same coin on both addresses merges into one row.
+  // Each address keeps its own leg row.
   await positionsTab(page)
-  await expect(page.getByTestId("position-ETH")).toContainText("3 ETH")
+  await page.getByTestId("positions-segment-legs").click()
+  const eth = (a: string) => page.getByTestId(`pf-row-${a}:perp:ETH`)
+  await expect(eth(ONE)).toContainText("1 ETH")
+  await expect(eth(TWO)).toContainText("2 ETH")
 
   await page.getByRole("checkbox", { name: "Include Wallet 1" }).uncheck()
-  await expect(page.getByTestId("position-ETH")).toContainText("2 ETH")
+  await expect(eth(ONE)).toHaveCount(0)
+  await expect(eth(TWO)).toContainText("2 ETH")
   await overviewTab(page)
   await expect(accountValue(page)).toHaveText(totals.two.accountValue)
 
@@ -76,7 +80,9 @@ test("ticking and unticking changes the totals and rows", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Include Wallet 2" }).uncheck()
   await expect(accountValue(page)).toHaveText(totals.one.accountValue)
   await positionsTab(page)
-  await expect(page.getByTestId("position-ETH")).toContainText("1 ETH")
+  await page.getByTestId("positions-segment-legs").click()
+  await expect(eth(TWO)).toHaveCount(0)
+  await expect(eth(ONE)).toContainText("1 ETH")
 })
 
 test("a failed address stays listed and the totals show a dash, not a partial sum", async ({ page }) => {

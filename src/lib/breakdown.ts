@@ -6,7 +6,7 @@ import type { PredictionPosition } from "@/lib/predictions"
 // (a short perp counts by its size), the same as the total.
 export type Category = "holdings" | "perps" | "predictions"
 export const CATEGORY_LABEL: Record<Category, string> = { holdings: "Holdings", perps: "Perps", predictions: "Predictions" }
-export const CATEGORY_COLOR: Record<Category, string> = { holdings: "#8fb4d8", perps: "#7c6cf2", predictions: "#c6d96b" }
+export const CATEGORY_COLOR: Record<Category, string> = { holdings: "var(--color-long)", perps: "var(--color-short)", predictions: "var(--color-info)" }
 
 export type Slice<K extends string> = { key: K; label: string; usd: number; pct: number }
 

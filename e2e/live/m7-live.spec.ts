@@ -9,16 +9,20 @@ const NOTIONAL = "15"
 
 test(`live: execute one ~$${NOTIONAL} ${COIN} intent on testnet`, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/app?demo=1")
+  await page.goto("/app/portfolio?demo=1&tab=positions")
   const panel = page.getByRole("region", { name: "Audit log" })
-  await expect(panel.getByText("Live", { exact: true })).toBeVisible()
 
-  await page.getByTestId("intent-notional").fill(NOTIONAL)
+  await page.getByTestId(`group-${COIN}`).getByTestId("hedge-group-expand").click()
+  await page.getByTestId(`group-${COIN}`).getByTestId("intent-notional").fill(NOTIONAL)
   await page.getByTestId(`draft-btn-${COIN}`).click()
   await expect(page.getByTestId(`draft-summary-${COIN}`)).toContainText(`about $${NOTIONAL}.00`)
   // The approval must be recorded by this server's audit service before Execute can pass.
+  await page.getByTestId("tab-activity").click()
+  await expect(panel.getByText("Live", { exact: true })).toBeVisible()
   await expect(panel.getByText("Intent stated").first()).toBeVisible({ timeout: 60_000 })
+  await page.getByTestId("tab-positions").click()
   await page.getByTestId(`draft-approve-${COIN}`).click()
+  await page.getByTestId("tab-activity").click()
   await expect(panel.getByText("Approved").first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId("audit-post-failed")).toHaveCount(0)
 

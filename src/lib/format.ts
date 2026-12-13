@@ -35,6 +35,17 @@ export const snapPct = (v: number, digits = 2) => {
   return r === 0 ? `${(0).toFixed(digits)}%` : minus(pct(r, digits))
 }
 
+// A dollar figure that may be missing: a dash, never $0.
+export const money = (v: number | null) => (v === null ? dash : formatUsd(v))
+export const signedMoney = (v: number | null) => (v === null ? dash : signedUsd(v))
+// Short form for sub-lines in narrow tiles: $1.5K, $12.3M.
+const compactFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 })
+export const compactMoney = (v: number | null) => (v === null ? dash : compactFmt.format(v))
+// Hero figures: whole dollars from $1,000 up, so a number stays short enough to never wrap.
+const wholeUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+export const heroUsd = (v: number) => (Math.abs(v) >= 1_000 ? wholeUsd.format(v) : formatUsd(v))
+export const heroSignedUsd = (v: number) => signed(v) + heroUsd(v)
+
 export const UNAVAILABLE_TIP = "Hyperliquid's public data doesn't include this."
 
 // 0x + first 4 hex + … + last 4 hex. The full address stays in title / aria-labels.

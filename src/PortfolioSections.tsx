@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react"
-import { ExternalLink, Newspaper, Sparkles } from "lucide-react"
-import { BrandMark } from "@/BrandMark"
+import { Link } from "react-router"
+import { Newspaper, Sparkles } from "lucide-react"
+import { StatusChip } from "@/StatusChip"
+import { TokenIcon } from "@/TokenIcon"
 import { byCategory, byPlatformName, CATEGORY_COLOR, type Mover, type Slice } from "@/lib/breakdown"
-import { formatUsd } from "@/lib/hedge"
+import { heroSignedUsd } from "@/lib/format"
+import { formatUsd, type HedgeGroup } from "@/lib/hedge"
+import { groupStatus, legsText } from "@/lib/portfolioRows"
 import { signedUsd } from "@/lib/predictionHedge"
 import type { Finding, Item } from "@/lib/portfolioModel"
 import type { PredictionPosition } from "@/lib/predictions"
@@ -11,31 +15,18 @@ import type { NewsItem } from "@/lib/signals/types"
 
 // Portfolio v4 overview pieces, after Jupiter's portfolio [09][10]: breakdown bar, top holdings, gainers and losers,
 // insights and a news column. Every figure comes from the loaded positions.
-const PLATFORM_COLOR = ["#7c6cf2", "#8fb4d8", "#c6d96b", "#e7a35b", "#5bc0be"]
+const PLATFORM_COLOR = ["var(--color-long)", "var(--color-short)", "var(--color-info)", "var(--color-muted-foreground)"]
 const pct = (x: number) => `${x.toFixed(1)}%`
 
 export function Card({ title, aside, children, testId }: { title: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; testId?: string }) {
   return (
-    <section className="min-w-0 space-y-4 rounded-2xl border border-raised bg-panel/50 p-4 sm:p-5" data-testid={testId}>
+    <section className="card min-w-0 space-y-4 p-4 sm:p-6" data-testid={testId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-title font-semibold">{title}</h2>
         {aside}
       </div>
       {children}
     </section>
-  )
-}
-
-export function CoinMark({ coin, className = "size-8" }: { coin: string; className?: string }) {
-  const hue = [...coin].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
-  return (
-    <span
-      className={`grid shrink-0 place-items-center rounded-full text-[10px] font-semibold text-white ${className}`}
-      style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 42%), hsl(${(hue + 40) % 360} 55% 28%))` }}
-      aria-hidden="true"
-    >
-      {coin.slice(0, 4)}
-    </span>
   )
 }
 
@@ -86,29 +77,40 @@ export function Breakdown({ items, predictions }: { items: Item[]; predictions: 
   )
 }
 
-export function TopHoldings({ items, predictions }: { items: Item[]; predictions: PredictionPosition[] }) {
-  const rows = [
-    ...items.map((i) => ({ id: i.id, coin: i.coin, sub: i.platform === "spot" ? "Spot · Hyperliquid" : `Perp ${i.side} · Hyperliquid`, usd: i.valueUsd ?? 0 })),
-    ...predictions.map((p) => ({ id: p.id, coin: p.outcome, sub: p.title, usd: p.valueUsd })),
-  ]
-    .sort((a, b) => b.usd - a.usd)
-    .slice(0, 6)
+// The three biggest hedge groups, each with the same status chip as the Positions tab.
+export function TopGroups({ groups }: { groups: HedgeGroup[] }) {
+  const top = groups
+    .filter((g) => g.hedged)
+    .sort((a, b) => Math.max(b.spotNotional ?? 0, b.perpShortNotional) - Math.max(a.spotNotional ?? 0, a.perpShortNotional))
+    .slice(0, 3)
   return (
-    <Card title="Top holdings" testId="top-holdings">
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing held yet.</p>
+    <Card
+      title="Top groups"
+      testId="top-groups"
+      aside={
+        <Link to="/app/portfolio?tab=positions" className="text-meta text-accent underline-offset-2 hover:underline" data-testid="top-groups-link">
+          View positions
+        </Link>
+      }
+    >
+      {top.length === 0 ? (
+        <p className="text-body text-muted-foreground">No spot + perp short pairs yet.</p>
       ) : (
         <ul className="space-y-3">
-          {rows.map((r) => (
-            <li key={r.id} className="flex items-center gap-3" data-testid="top-holding">
-              <CoinMark coin={r.coin} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{r.coin}</p>
-                <p className="truncate text-xs text-muted-foreground">{r.sub}</p>
-              </div>
-              <span className="font-figure">{formatUsd(r.usd)}</span>
-            </li>
-          ))}
+          {top.map((g) => {
+            const s = groupStatus(g)
+            return (
+              <li key={g.underlying} className="flex items-center gap-3" data-testid="top-group">
+                <TokenIcon coin={g.underlying} className="size-7" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-body font-medium">{g.underlying}</p>
+                  <p className="truncate text-meta text-muted-foreground">{s ? s.reason : legsText(g)}</p>
+                </div>
+                {s && <StatusChip status={s.status} />}
+                <span className="num text-num">{g.spotNotional === null ? "—" : heroSignedUsd(g.spotNotional - g.perpShortNotional)}</span>
+              </li>
+            )
+          })}
         </ul>
       )}
     </Card>
@@ -118,18 +120,16 @@ export function TopHoldings({ items, predictions }: { items: Item[]; predictions
 // Gainers and losers as a heat map: each tile is sized by how much the coin moved these positions today.
 export function Movers({ movers }: { movers: Mover[] }) {
   const top = movers.slice(0, 6)
+  if (top.length === 0) return null
   return (
-    <Card title="Gainers and losers" aside={<span className="text-xs text-muted-foreground">24h</span>} testId="movers">
-      {top.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No price moves to show yet.</p>
-      ) : (
-        <div className="grid h-56 grid-cols-3 grid-rows-3 gap-1.5">
+    <Card title="Gainers and losers" aside={<span className="text-meta text-muted-foreground">24h</span>} testId="movers">
+      <div className="grid h-56 grid-cols-3 grid-rows-3 gap-1.5">
           {top.map((m, i) => {
             const up = m.pnlUsd >= 0
             return (
               <div
                 key={m.coin}
-                className={`grid min-w-0 place-items-center overflow-hidden rounded-lg p-1.5 text-center ${i === 0 ? "col-span-2 row-span-2" : ""} ${up ? "bg-status-healthy/25" : "bg-status-breached/30"}`}
+                className={`grid min-w-0 place-items-center overflow-hidden rounded-lg p-1.5 text-center ${i === 0 ? "col-span-2 row-span-2" : ""} ${up ? "bg-long/20" : "bg-short/30"}`}
                 data-testid={`mover-${m.coin}`}
               >
                 <div className="min-w-0">
@@ -143,8 +143,7 @@ export function Movers({ movers }: { movers: Mover[] }) {
               </div>
             )
           })}
-        </div>
-      )}
+      </div>
     </Card>
   )
 }
@@ -162,7 +161,10 @@ export function Insights({ findings }: { findings: Finding[] }) {
       <ul className="space-y-3 text-sm">
         {findings.map((f) => (
           <li key={f.id} data-testid={`insight-${f.id}`}>
-            <p className={`text-xs font-medium ${f.tone === "warn" ? "text-status-drifting" : "text-status-healthy"}`}>{f.title}</p>
+            <p className="flex items-center gap-2 caps-label">
+              {f.title}
+              {f.id === "drift" && f.tone === "warn" && <StatusChip status="drifting" />}
+            </p>
             <p className="mt-0.5">{f.text}</p>
           </li>
         ))}
@@ -177,15 +179,19 @@ export function NewsColumn({ coins }: { coins: string[] }) {
   const key = coins.join(",")
   useEffect(() => {
     let live = true
-    void loadFeed().then((f) => {
-      if (!live) return
-      const about = f.news.filter((n) => aboutCoins(`${n.title} ${n.summary}`, key.split(",")))
-      setNews((about.length >= 3 ? about : f.news).slice(0, 5))
-    })
+    loadFeed().then(
+      (f) => {
+        if (!live) return
+        const about = f.news.filter((n) => aboutCoins(`${n.title} ${n.summary}`, key.split(",")))
+        setNews((about.length >= 3 ? about : f.news).slice(0, 5))
+      },
+      () => live && setNews([]),
+    )
     return () => {
       live = false
     }
   }, [key])
+  if (news !== null && news.length === 0) return null
   return (
     <Card
       title={
@@ -197,8 +203,6 @@ export function NewsColumn({ coins }: { coins: string[] }) {
     >
       {news === null ? (
         <div className="h-40 animate-pulse rounded-xl bg-raised/30" />
-      ) : news.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No news right now.</p>
       ) : (
         <ul className="space-y-4">
           {news.map((n) => (
@@ -217,109 +221,5 @@ export function NewsColumn({ coins }: { coins: string[] }) {
         </ul>
       )}
     </Card>
-  )
-}
-
-export function HoldingsTable({ items }: { items: Item[] }) {
-  const rows = items.filter((i) => i.platform === "spot").sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0))
-  return (
-    <CategoryTable title="Holdings" venue="hyperliquid" total={rows.reduce((s, r) => s + (r.valueUsd ?? 0), 0)} testId="table-holdings" empty="No spot holdings.">
-      {rows.length > 0 && (
-        <table className="w-full text-sm">
-          <thead className="text-xs text-muted-foreground">
-            <tr>
-              <th className="py-2 text-left font-normal">Token</th>
-              <th className="py-2 text-right font-normal">Amount</th>
-              <th className="py-2 text-right font-normal">Value</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((r) => (
-              <tr key={r.id} data-testid="holding-row">
-                <td className="py-2.5">
-                  <span className="flex items-center gap-2.5">
-                    <CoinMark coin={r.coin} className="size-7" />
-                    {r.coin}
-                  </span>
-                </td>
-                <td className="py-2.5 text-right font-figure">{r.size.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
-                <td className="py-2.5 text-right font-figure">{r.valueUsd === null ? "—" : formatUsd(r.valueUsd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </CategoryTable>
-  )
-}
-
-export function PredictionsTable({ predictions, failed }: { predictions: PredictionPosition[]; failed: boolean }) {
-  return (
-    <CategoryTable
-      title="Predictions"
-      venue="polymarket"
-      total={predictions.reduce((s, p) => s + p.valueUsd, 0)}
-      testId="table-predictions"
-      empty={failed ? "Polymarket did not answer. Try again in a minute." : "No Polymarket positions in these wallets."}
-    >
-      {predictions.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th className="py-2 text-left font-normal">Market</th>
-                <th className="py-2 text-right font-normal">Shares</th>
-                <th className="py-2 text-right font-normal">Avg → now</th>
-                <th className="py-2 text-right font-normal">Value</th>
-                <th className="py-2 text-right font-normal">P&L</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {predictions.map((p) => (
-                <tr key={p.id} data-testid="prediction-row">
-                  <td className="max-w-64 py-2.5">
-                    <span className="flex items-center gap-2.5">
-                      {p.icon ? <img src={p.icon} alt="" referrerPolicy="no-referrer" className="size-7 rounded-md object-cover" /> : <BrandMark id="polymarket" className="size-7 rounded-md" />}
-                      <span className="min-w-0">
-                        <span className="line-clamp-1">{p.title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {p.outcome}
-                          {p.url && (
-                            <a href={p.url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 text-accent hover:underline">
-                              Open <ExternalLink className="size-3" aria-hidden="true" />
-                            </a>
-                          )}
-                        </span>
-                      </span>
-                    </span>
-                  </td>
-                  <td className="py-2.5 text-right font-figure">{p.shares.toFixed(1)}</td>
-                  <td className="py-2.5 text-right font-figure">
-                    {Math.round(p.avgPrice * 100)}¢ → {Math.round(p.price * 100)}¢
-                  </td>
-                  <td className="py-2.5 text-right font-figure">{formatUsd(p.valueUsd)}</td>
-                  <td className={`py-2.5 text-right font-figure ${p.pnlUsd >= 0 ? "text-status-healthy" : "text-status-breached"}`}>{signedUsd(p.pnlUsd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </CategoryTable>
-  )
-}
-
-function CategoryTable({ title, venue, total, empty, testId, children }: { title: string; venue: string; total: number; empty: string; testId: string; children: React.ReactNode }) {
-  return (
-    <section className="min-w-0 rounded-2xl border border-raised bg-panel/50 p-4 sm:p-5" aria-label={title} data-testid={testId}>
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-base font-semibold">
-          <BrandMark id={venue} className="size-6 rounded-md" />
-          {title}
-        </h2>
-        <span className="font-figure text-sm">{formatUsd(total)}</span>
-      </header>
-      {children || <p className="py-2 text-sm text-muted-foreground">{empty}</p>}
-    </section>
   )
 }

@@ -5,7 +5,7 @@ import { mockInfo } from "./fixtures/mock-info"
 test.use({ timezoneId: "UTC", locale: "en-US" })
 
 
-test("small balances: unpriced and sub-$1 rows hide in Positions and Ungrouped legs under one toggle", async ({ page }) => {
+test("small balances: unpriced and sub-$1 legs hide under one toggle", async ({ page }) => {
   const SMALL = "0x8888888888888888888888888888888888888888"
   const perp = { type: "oneWay", position: { coin: "SOL", szi: "-0.001", entryPx: "100", positionValue: "0.10", unrealizedPnl: "0", leverage: { type: "cross", value: 3 }, liquidationPx: null } }
   await mockInfo(
@@ -28,22 +28,17 @@ test("small balances: unpriced and sub-$1 rows hide in Positions and Ungrouped l
   )
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/app/portfolio?tab=positions&address=${SMALL}`)
-  const toggle = page.getByTestId("small-balances-toggle")
-  await expect(page.getByTestId("position-ETH")).toBeVisible()
-  await expect(page.getByTestId("ungrouped-ETH")).toBeVisible()
-  // Hidden: HYPE, LATINA, RUB (spot-only, small or unpriced) and the dust SOL perp in Ungrouped legs.
-  await expect(toggle).toHaveText("Show small balances (4)")
-  for (const c of ["HYPE", "LATINA", "RUB"]) {
-    await expect(page.getByTestId(`position-${c}`)).toHaveCount(0)
-    await expect(page.getByTestId(`ungrouped-${c}`)).toHaveCount(0)
-  }
-  await expect(page.getByTestId("ungrouped-SOL")).toHaveCount(0)
+  await page.getByTestId("positions-segment-legs").click()
+  const row = (coin: string, kind = "spot") => page.getByTestId(`pf-row-${SMALL}:${kind}:${coin}`)
+  await page.getByTestId("pf-sort-trigger").click()
+  const toggle = page.getByTestId("pf-hide-small")
+  await expect(row("UETH")).toBeVisible()
+  // Hidden: HYPE, LATINA, RUB (spot-only, small or unpriced) and the dust SOL perp.
+  await expect(page.getByText("Hide small balances (4 hidden)")).toBeVisible()
+  for (const c of ["HYPE", "LATINA", "RUB"]) await expect(row(c)).toHaveCount(0)
+  await expect(row("SOL", "perp")).toHaveCount(0)
 
   await toggle.click()
-  await expect(toggle).toHaveText("Hide small balances")
-  for (const c of ["HYPE", "LATINA", "RUB"]) {
-    await expect(page.getByTestId(`position-${c}`)).toBeVisible()
-    await expect(page.getByTestId(`ungrouped-${c}`)).toBeVisible()
-  }
-  await expect(page.getByTestId("ungrouped-SOL")).toBeVisible()
+  for (const c of ["HYPE", "LATINA", "RUB"]) await expect(row(c)).toBeVisible()
+  await expect(row("SOL", "perp")).toBeVisible()
 })
