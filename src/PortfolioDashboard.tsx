@@ -376,7 +376,8 @@ function PnlBreakdown({ rows, by, onBy, complete }: { rows: PortfolioRow[]; by: 
                 <BarRow key={b.key} bar={b} maxPnl={maxPnl} maxCarry={maxCarry} />
               ))}
             </div>
-            <table className="sr-only">
+            <div className="sr-only">
+            <table>
               <caption>Unrealized PnL and funding carry by {by}</caption>
               <thead>
                 <tr>
@@ -395,6 +396,7 @@ function PnlBreakdown({ rows, by, onBy, complete }: { rows: PortfolioRow[]; by: 
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         ))}
     </section>

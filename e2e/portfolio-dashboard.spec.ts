@@ -388,3 +388,11 @@ for (const tab of ["overview", "positions"]) {
   })
 }
 
+
+test("the page background is continuous: the document ends where the layout root ends", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await expect(page.getByTestId("portfolio-hero")).toBeVisible()
+  const [docHeight, rootBottom] = await page.evaluate(() => [document.documentElement.scrollHeight, document.querySelector("#root > div")!.getBoundingClientRect().bottom + window.scrollY])
+  expect(Math.abs(docHeight - rootBottom)).toBeLessThanOrEqual(1)
+})
