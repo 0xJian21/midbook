@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { useSearchParams } from "react-router"
-import { ChevronDown, Wallet, X } from "lucide-react"
+import { useOutletContext, useSearchParams } from "react-router"
+import { ChevronDown, Newspaper, Wallet, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { AuditLog } from "@/AuditLog"
+import type { SignalsContext } from "@/ConsoleLayout"
 import { PortfolioView } from "@/PortfolioView"
 import type { OnDraftEvent } from "@/lib/draft"
 import { DEMO_PORTFOLIO, demoHistory, type DataSource } from "@/lib/demo"
@@ -26,12 +27,14 @@ import {
   type WatchEntry,
 } from "@/lib/watchlist"
 import { AnalysePanel } from "@/AnalysePanel"
-import { PortfolioDashboard, PortfolioSummary } from "@/PortfolioDashboard"
-import { Breakdown, HoldingsTable, Insights, Movers, NewsColumn, PredictionsTable, TopHoldings } from "@/PortfolioSections"
+import { PortfolioDashboard } from "@/PortfolioDashboard"
+import { PortfolioHero } from "@/PortfolioHero"
+import { Breakdown, Insights, Movers, NewsColumn, TopGroups } from "@/PortfolioSections"
 import { movers } from "@/lib/breakdown"
 import { loadPermissions } from "@/lib/permissions"
 import { analysePortfolio, itemsOf } from "@/lib/portfolioModel"
 import { readLinks, rowsOf, summaryOf } from "@/lib/portfolioRows"
+import { groupLegs } from "@/lib/hedge"
 import { fetchPredictionPositions, type PredictionPosition } from "@/lib/predictions"
 
 const LinkMap = lazy(() => import("@/LinkMap"))
@@ -68,6 +71,7 @@ function initialWatchlist(paramAddress: string): WatchEntry[] {
 
 export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const [params, setParams] = useSearchParams()
+  const signals = useOutletContext<SignalsContext | null>()
   const paramAddress = params.get("address") ?? ""
   const demo = !paramAddress && params.get("demo") === "1"
   const [draft, setDraft] = useState(paramAddress)
@@ -304,9 +308,8 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
   const overview = (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-5">
-        {showDashboard && <PortfolioSummary summary={summary} pending={pending} />}
+        {showDashboard && <PortfolioHero summary={summary} pending={pending} updatedAt={updatedAt} />}
         <PortfolioView
-          part="overview"
           p={view}
           history={history}
           range={range}
@@ -315,12 +318,10 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
           showChip={showChip}
           updatedAt={updatedAt}
           loading={loading}
-          scope={demo ? "demo" : liveScope}
-          onDraftEvent={onDraftEvent}
         />
         <Breakdown items={items} predictions={predictionList} />
-        <div className="grid gap-5 lg:grid-cols-2">
-          <TopHoldings items={items} predictions={predictionList} />
+        <div className="grid gap-5 lg:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
+          <TopGroups groups={groupLegs(view.positions, view.balances, view.markets)} />
           <Movers movers={movers(items, view.markets)} />
         </div>
         {loaded.length > 0 && <AnalysePanel items={items} list={loaded} demo={demo} />}
@@ -331,42 +332,30 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
       </div>
     </div>
   )
-  const positionsTab = (
-    <div className="space-y-5">
-      {showDashboard && (
-        <>
-          <PortfolioSummary summary={summary} pending={pending} />
-          <PortfolioDashboard
-            rows={rows}
-            view={view}
-            history={history}
-            range={range}
-            predictionsFailed={predictionsFailed}
-            names={Object.fromEntries(watchlist.map((w, i) => [key(w.address), nameOf(w.address, i)]))}
-          />
-        </>
-      )}
-      <HoldingsTable items={items} />
-      <PortfolioView
-        part="positions"
-        p={view}
+  const account =
+    view.accountValue !== null && view.totalMarginUsed !== null && view.complete
+      ? { accountValue: view.accountValue, totalMarginUsed: view.totalMarginUsed }
+      : null
+  const positionsTab = showDashboard ? (
+    <div className="space-y-4">
+      <PortfolioHero summary={summary} pending={pending} updatedAt={updatedAt} />
+      <PortfolioDashboard
+        rows={rows}
+        view={view}
         history={history}
         range={range}
-        onRange={setRange}
-        source={source}
-        showChip={showChip}
-        updatedAt={updatedAt}
-        loading={loading}
-        scope={demo ? "demo" : liveScope}
-        onDraftEvent={onDraftEvent}
+        predictionsFailed={predictionsFailed}
+        names={Object.fromEntries(watchlist.map((w, i) => [key(w.address), nameOf(w.address, i)]))}
+        hedge={account && { account, source, scope: demo ? "demo" : liveScope, onDraftEvent }}
       />
-      <PredictionsTable predictions={predictionList} failed={predictionsFailed} />
     </div>
+  ) : (
+    <p>No perp positions or spot balances in these wallets.</p>
   )
 
   return (
     <main className="min-w-0 flex-1 space-y-5 p-4 md:p-6">
-      <header className="flex flex-wrap items-center gap-3 md:pr-32">
+      <header className="flex flex-wrap items-center gap-3">
         <span className="grid size-11 place-items-center rounded-full bg-gradient-to-br from-accent/60 to-accent/10 text-lg" aria-hidden="true">
           ◎
         </span>
@@ -404,6 +393,18 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
             <Avatar url={agentEns.avatar} />
             Midbook · {agentEns.name}
           </span>
+        )}
+        {signals && !signals.signalsOpen && (
+          <button
+            type="button"
+            onClick={signals.openSignals}
+            aria-label="Open signals: News and Polymarket"
+            className={`hidden h-8 items-center gap-1.5 rounded-full border border-hairline px-3 text-body text-muted-foreground outline-none transition-colors hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent md:inline-flex ${agentEns ? "" : "ml-auto"}`}
+            data-testid="signals-toggle"
+          >
+            <Newspaper className="size-4 text-accent" aria-hidden="true" />
+            Signals
+          </button>
         )}
       </header>
       <h1 className="sr-only">Portfolio</h1>

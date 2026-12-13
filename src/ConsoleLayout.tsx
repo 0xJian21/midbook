@@ -13,6 +13,9 @@ import { loadFeed } from "@/lib/signals/feed"
 import { warmAaveRates } from "@/lib/marginLoop"
 import { deleteStored, getSessions, renameStored, subscribeSessions, type Session } from "@/lib/chatStore"
 
+// What the portfolio page needs to carry the Signals pill in its own header row.
+export type SignalsContext = { signalsOpen: boolean; openSignals: () => void }
+
 const NAV = [
   { to: "/app/portfolio", label: "Portfolio", icon: PieChart },
   { to: "/app/lp", label: "LP and margin", icon: Droplets },
@@ -82,6 +85,8 @@ export function ConsoleLayout() {
 
   // Signals drop into the chat pages; the portfolio map takes its own drops.
   const chatRoute = location.pathname === "/app" || location.pathname === "/app/" || location.pathname.startsWith("/app/c/")
+  // The portfolio page carries its own in-flow Signals pill in its header row; every other page floats one.
+  const portfolioRoute = location.pathname.startsWith("/app/portfolio")
   const drop = useSignalDrop()
   useEffect(() => {
     warmDemoWallet()
@@ -97,14 +102,16 @@ export function ConsoleLayout() {
 
   return (
     <div className="dark flex min-h-svh bg-background font-brand text-foreground">
-      <aside
-        className={`sticky top-0 hidden h-svh shrink-0 border-r border-raised/70 bg-panel/40 transition-[width] duration-200 md:flex ${collapsed ? "w-16" : "w-64"}`}
-        aria-label="Sidebar"
-        data-collapsed={collapsed}
-        data-testid="sidebar"
-      >
-        <SidebarContent collapsed={collapsed} onToggle={toggle} />
-      </aside>
+      <div className="hidden shrink-0 border-r border-raised/70 bg-panel/40 md:block">
+        <aside
+          className={`sticky top-0 flex h-svh transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}
+          aria-label="Sidebar"
+          data-collapsed={collapsed}
+          data-testid="sidebar"
+        >
+          <SidebarContent collapsed={collapsed} onToggle={toggle} />
+        </aside>
+      </div>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button
@@ -129,7 +136,7 @@ export function ConsoleLayout() {
             {drop.status}
           </p>
         )}
-        {!signals && (
+        {!signals && !portfolioRoute && (
           <button
             type="button"
             onClick={() => setSignals(true)}
@@ -172,7 +179,7 @@ export function ConsoleLayout() {
             <Plus className="size-5" aria-hidden="true" />
           </Link>
         </header>
-        <Outlet />
+        <Outlet context={{ signalsOpen: signals, openSignals: () => setSignals(true) } satisfies SignalsContext} />
       </div>
       {signals && (
         <aside
