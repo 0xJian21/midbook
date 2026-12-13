@@ -131,15 +131,17 @@ test("a denied or rejected intent never shows Execute", async ({ page }) => {
   await expect(page.getByTestId("exec-btn-SOL")).toHaveCount(0)
 })
 
-test("the testnet order size states a small intent that M6 still checks", async ({ page }) => {
+test("the order size states a small intent that the Permissions caps still check", async ({ page }) => {
   await mockAuditPosting(page)
   await page.goto("/app/portfolio?demo=1&tab=positions")
-  await expect(page.getByText("Testnet order size (USD)")).toBeVisible()
-  await page.getByTestId("intent-notional").fill("15")
+  await page.getByTestId("group-SOL").getByTestId("hedge-group-expand").click()
+  await expect(page.getByText("Leave blank to close the full drift. Your Permissions caps still apply.")).toBeVisible()
+  await page.getByTestId("group-SOL").getByTestId("intent-notional").fill("15")
   await page.getByTestId("draft-btn-SOL").click()
   await expect(page.getByTestId("draft-summary-SOL")).toContainText("Sell 0.15 SOL perp, about $15.00")
   await expect(page.getByTestId("draft-rule-SOL")).toHaveText("Allowed by: within caps ($500 per order, $2,000 per day)")
-  await page.getByTestId("intent-notional").fill("900")
+  await page.getByTestId("group-ETH").getByTestId("hedge-group-expand").click()
+  await page.getByTestId("group-ETH").getByTestId("intent-notional").fill("900")
   await page.getByTestId("draft-btn-ETH").click()
   await expect(page.getByTestId("draft-rule-ETH")).toHaveText("Over the per-order cap of $500.00, so Midbook won't put this intent up for approval.")
   await expect(page.getByTestId("draft-approve-ETH")).toHaveCount(0)

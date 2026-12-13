@@ -24,7 +24,8 @@ test("prod server serves the landing page, the SPA fallback and the offline audi
   await expect(page.locator("body")).not.toBeEmpty()
   await page.goto(`${base}/app/portfolio?demo=1&tab=positions`)
   await expect(page.getByTestId("group-SOL")).toBeVisible()
-  // The testnet order size ships in the production build too (#40 item 2).
+  // The order size ships in the production build too (#40 item 2).
+  await page.getByTestId("group-SOL").getByTestId("hedge-group-expand").click()
   await expect(page.getByTestId("intent-notional")).toBeVisible()
   const r = await fetch(`${base}/api/audit`)
   expect(r.status).toBe(200)

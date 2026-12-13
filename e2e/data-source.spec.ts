@@ -28,9 +28,10 @@ test("demo view is labelled, shows demo groups and never calls the info API", as
   await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
   await page.getByTestId("tab-positions").click()
   await expect(page.getByTestId("group-HYPE")).toBeVisible()
-  await expect(page.getByTestId("drift-badge-ETH")).toHaveText("Drifted")
-  await expect(page.getByTestId("liq-badge-SOL")).toHaveText("Near liquidation")
-  await expect(page.getByTestId("drift-badge-HYPE")).toHaveCount(0)
+  await expect(page.getByTestId("status-ETH")).toHaveText("Drifting")
+  await expect(page.getByTestId("status-SOL")).toHaveText("Breached")
+  await expect(page.getByTestId("status-reason-SOL")).toContainText("Near liquidation")
+  await expect(page.getByTestId("status-HYPE")).toHaveText("Healthy")
 
   await page.getByTestId("explain-ETH").click()
   await expect(page.getByTestId("explain-data-source")).toHaveText("Demo data")

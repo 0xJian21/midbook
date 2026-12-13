@@ -34,22 +34,27 @@ test.beforeEach(async ({ page }) => {
   await mockApis(page)
 })
 
-test("overview: breakdown by category and platform, top holdings, insights; positions grouped by category", async ({ page }) => {
+test("overview: breakdown by category and platform, top groups, insights; positions one view at a time", async ({ page }) => {
   await page.goto("/app/portfolio?demo=1")
   await expect(page.getByTestId("breakdown-holdings")).toContainText("$90,300.00")
   await expect(page.getByTestId("breakdown-perps")).toContainText("$81,000.00")
   await page.getByTestId("breakdown-platform").click()
   await expect(page.getByTestId("breakdown-Hyperliquid")).toContainText("$171,300.00")
-  await expect(page.getByTestId("top-holding").first()).toBeVisible()
+  await expect(page.getByTestId("top-group")).toHaveCount(3)
+  await expect(page.getByTestId("top-group").first().getByText(/Healthy|Drifting|Breached/)).toBeVisible()
+  await expect(page.getByTestId("top-holding")).toHaveCount(0)
+  // Never an empty card: the demo has no price moves, so Gainers and losers is not rendered.
+  await expect(page.getByTestId("movers")).toHaveCount(0)
   await expect(page.getByTestId("insight-concentration")).toContainText("HYPE is 58%")
   // No connector status, no "soon" chips.
   await expect(page.locator("main")).not.toContainText(/No connector yet|soon/)
 
   await page.getByTestId("tab-positions").click()
   await expect(page).toHaveURL(/tab=positions/)
-  await expect(page.getByTestId("table-holdings").getByTestId("holding-row").first()).toBeVisible()
-  await expect(page.getByTestId("positions")).toBeVisible()
-  await expect(page.getByTestId("table-predictions")).toContainText("No Polymarket positions in these wallets.")
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(3)
+  await expect(page.getByTestId("table-holdings")).toHaveCount(0)
+  await page.getByTestId("positions-segment-predictions").click()
+  await expect(page.getByTestId("pf-empty")).toHaveText("No Polymarket positions in these wallets.")
 })
 
 test("link map: link a hedge pair from the form and by dragging a bubble; links persist", async ({ page }) => {
@@ -147,7 +152,7 @@ test("390px: the overview, positions, map and analysis fit without sideways scro
   await page.getByTestId("analyse-run").click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByTestId("tab-positions").click()
-  await expect(page.getByTestId("table-holdings")).toBeVisible()
+  await expect(page.getByTestId("hedge-group-card").first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByTestId("tab-map").click()
   await expect(page.getByTestId("link-map")).toBeVisible()

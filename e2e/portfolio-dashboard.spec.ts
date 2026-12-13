@@ -38,97 +38,162 @@ test.afterEach(() => {
 
 const rowIds = (page: Page) => page.locator('[data-testid^="pf-row-"]')
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+const legs = (page: Page) => page.getByTestId("positions-segment-legs").click()
+const predictions = (page: Page) => page.getByTestId("positions-segment-predictions").click()
 
 async function openMocked(page: Page, predictions = true) {
   await mockInfo(page, { metaAndAssetCtxs: dustMeta.metaAndAssetCtxs }, { [WALLET]: wallet })
   if (predictions) await page.route("https://data-api.polymarket.com/**", (route) => route.fulfill(json({ data: [market] })))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/app/portfolio?tab=positions&address=${WALLET}`)
-  await expect(page.getByTestId("pf-count")).toHaveText("Showing 3 of 5")
+  await expect(page.getByTestId("portfolio-hero")).toBeVisible()
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(0)
 }
 
-test("demo: the summary tiles carry the book's figures", async ({ page }) => {
+test("demo: the hero carries the book's figures", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app/portfolio?demo=1&tab=positions")
-  await expect(page.getByTestId("pf-net-worth")).toContainText("$190,300.00")
-  await expect(page.getByTestId("pf-spot-perp")).toContainText("Spot $90.3K · Perp $81K")
-  await expect(page.getByTestId("pf-net-delta")).toContainText("+$9,300.00")
+  await expect(page.getByTestId("portfolio-hero")).toBeVisible()
+  await expect(page.getByTestId("pf-net-worth")).toContainText("$190,300")
+  await expect(page.getByTestId("pf-net-worth")).not.toContainText("$190,300.00")
+  await expect(page.getByTestId("pf-spot-perp")).toContainText("53% / 47%")
+  await expect(page.getByTestId("pf-net-delta")).toContainText("+$9,300")
   await expect(page.getByTestId("pf-net-delta")).toContainText("5.4% of gross exposure · net long")
   await expect(page.getByTestId("pf-upnl")).toContainText("+$400.00")
   await expect(page.getByTestId("pf-carry")).toContainText("+$19.44/day")
-  await expect(page.getByTestId("pf-carry")).toContainText("APR +3.73%")
-  await expect(page.getByTestId("pf-carry")).toContainText(/24h realized [-+]?\$/)
-  await expect(page.getByTestId("pf-margin")).toContainText("20.0% used")
-  await expect(page.getByTestId("pf-margin")).toContainText("Used $20K of $100K · Withdrawable $5K")
-  await expect(page.getByTestId("pf-group-Hyperliquid")).toBeVisible()
+  await expect(page.getByTestId("pf-carry")).toContainText("+3.73% APR")
+  await expect(page.getByTestId("pf-margin")).toContainText("20.0%")
+  await expect(page.getByTestId("pf-margin")).toContainText("$20K of $100K · $5K withdrawable")
   await expect(page.getByTestId("pf-breakdown")).toContainText("Net carry at current rates: +$19.44/day")
   expect(await noSidewaysScroll(page)).toBe(true)
 })
 
-test("demo: the summary also heads the Overview tab", async ({ page }) => {
+test("hero numbers never wrap at 1440 with Signals open, or at 1024", async ({ page }) => {
+  for (const [width, signals] of [[1440, true], [1024, false]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/app/portfolio?demo=1&tab=positions")
+    if (signals) await page.getByTestId("signals-toggle").click()
+    for (const id of ["pf-net-worth", "pf-net-delta", "pf-margin"]) {
+      const value = page.getByTestId(id).locator("p").first()
+      await expect(value).toBeVisible()
+      const box = await value.boundingBox()
+      expect(box!.height).toBeLessThan(48)
+    }
+    // The Signals panel slides in, so the page settles before it is measured.
+    await expect.poll(() => noSidewaysScroll(page)).toBe(true)
+  }
+})
+
+test("demo: the hero also heads the Overview tab", async ({ page }) => {
   await page.goto("/app/portfolio?demo=1")
-  await expect(page.getByTestId("pf-net-worth")).toContainText("$190,300.00")
+  await expect(page.getByTestId("pf-net-worth")).toContainText("$190,300")
   await expect(page.getByTestId("pf-group-Hyperliquid")).toHaveCount(0)
+})
+
+test("one view at a time: each leg is in exactly one list", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await expect(page.getByTestId("positions-segment-groups")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(3)
+  await expect(rowIds(page)).toHaveCount(0)
+  await legs(page)
+  await expect(rowIds(page)).toHaveCount(6)
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(0)
+  await predictions(page)
+  await expect(page.getByTestId("pf-empty")).toHaveText("No Polymarket positions in these wallets.")
+  await expect(rowIds(page)).toHaveCount(0)
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(0)
+  await page.getByTestId("positions-segment-groups").click()
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(3)
+})
+
+test("no internal milestone names are visible on the Positions tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await page.getByTestId("hedge-group-expand").first().click()
+  await expect(page.getByTestId("intent-notional")).toBeVisible()
+  expect(await page.locator("main").innerText()).not.toMatch(/\bM\d\b/)
+})
+
+test("the Signals pill is in the page header row, not floating, and Signals opens at 1440", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  const pill = page.getByTestId("signals-toggle")
+  await expect(pill).toBeVisible()
+  expect(await pill.evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed")
+  const [pillBox, headerBox] = await Promise.all([pill.boundingBox(), page.locator("main > header").boundingBox()])
+  expect(pillBox!.y).toBeGreaterThanOrEqual(headerBox!.y)
+  expect(pillBox!.y + pillBox!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height)
+  expect(pillBox!.height).toBe(32)
+  await pill.click()
+  await expect(page.getByTestId("signals-aside")).toBeVisible()
+})
+
+test("expanding a hedge group shows its legs and Position, Risk and Income facts", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await page.getByTestId("group-ETH").getByTestId("hedge-group-expand").click()
+  const detail = page.getByTestId("group-detail-ETH")
+  for (const title of ["Position", "Risk", "Income"]) await expect(detail.getByRole("heading", { name: title, exact: true })).toBeVisible()
+  await expect(detail.getByTestId("pf-d-entry")).toContainText("$3,100.00 → $3,000.00")
+  await expect(detail.getByTestId("pf-hedge-cta")).toHaveText("Draft hedge")
+  await expect(detail.getByRole("link", { name: "Manage" })).toBeVisible()
+  await expect(detail.getByTestId("pf-hedge-cta")).toHaveCSS("background-color", "rgb(110, 139, 255)")
 })
 
 test("demo: sort reorders the rows and leaves the header alone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app/portfolio?demo=1&tab=positions")
+  await legs(page)
   await expect(rowIds(page)).toHaveCount(6)
   const header = await page.getByTestId("pf-summary").innerText()
   await expect(rowIds(page).last()).toHaveAttribute("data-testid", "pf-row-demo:perp:SOL")
+  await page.getByTestId("pf-sort-trigger").click()
   await page.getByTestId("pf-sort").selectOption("funding")
   await expect(rowIds(page).last()).toHaveAttribute("data-testid", "pf-row-demo:spot:USOL")
   expect(await page.getByTestId("pf-summary").innerText()).toBe(header)
 })
 
-test("filters: venue, search, type and hide-small each change the rows, never the header", async ({ page }) => {
+test("filters: venue, search and hide-small each change the rows, never the header", async ({ page }) => {
   await openMocked(page)
   const header = await page.getByTestId("pf-summary").innerText()
+  await legs(page)
+  await expect(rowIds(page)).toHaveCount(2)
+  await expect(page.getByTestId("pf-count")).toHaveCount(0)
 
+  await page.getByTestId("pf-venue-trigger").click()
   await page.getByTestId("pf-venue-Polymarket").click()
-  await expect(page.getByTestId("pf-count")).toHaveText("Showing 1 of 5")
-  await expect(rowIds(page)).toHaveCount(1)
+  await expect(page.getByTestId("pf-count")).toHaveText("Showing 1 of 5 · Clear")
+  await expect(page.getByTestId("pf-empty")).toContainText("No legs match these filters.")
   await page.getByTestId("pf-venue-Hyperliquid").click()
-  await expect(page.getByTestId("pf-count")).toHaveText("Showing 3 of 5")
+  await expect(page.getByTestId("pf-count")).toHaveText("Showing 3 of 5 · Clear")
   await page.getByTestId("pf-venue-All").click()
+  await expect(page.getByTestId("pf-count")).toHaveCount(0)
 
+  await page.getByTestId("pf-sort-trigger").click()
   await page.getByTestId("pf-hide-small").click()
-  await expect(page.getByTestId("pf-count")).toHaveText("Showing 5 of 5")
+  await expect(page.getByTestId("pf-count")).toHaveText("Showing 5 of 5 · Clear")
+  await expect(rowIds(page)).toHaveCount(4)
   await page.getByTestId("pf-hide-small").click()
-  await expect(page.getByTestId("pf-count")).toHaveText("Showing 3 of 5")
+  await expect(page.getByTestId("pf-count")).toHaveCount(0)
 
   await page.getByTestId("pf-search").fill("eth")
   await expect(rowIds(page)).toHaveCount(1)
   await page.getByTestId("pf-search").press("Escape")
   await expect(page.getByTestId("pf-search")).toHaveValue("")
 
-  await page.getByTestId("pf-type-spot").click()
-  await expect(rowIds(page)).toHaveCount(1)
-  await page.getByTestId("pf-type-short").click()
-  await expect(page.getByTestId("pf-empty")).toContainText("No positions match these filters.")
-  await page.getByTestId("pf-hide-small").click()
-  await expect(rowIds(page)).toHaveCount(1)
-  await page.getByTestId("pf-type-hedged").click()
-  await expect(page.getByTestId("pf-empty")).toBeVisible()
-
+  await page.getByTestId("pf-search").fill("zzz")
+  await expect(page.getByTestId("pf-empty")).toContainText("No legs match these filters.")
   await page.getByTestId("pf-reset").click()
-  await expect(page.getByTestId("pf-count")).toHaveText("Showing 3 of 5")
+  await expect(page.getByTestId("pf-count")).toHaveCount(0)
+  await expect(rowIds(page)).toHaveCount(2)
   expect(await page.getByTestId("pf-summary").innerText()).toBe(header)
 })
 
-test("a venue card collapses", async ({ page }) => {
+test("expanding a perp leg shows entry, mark, liquidation distance, funding and coverage", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app/portfolio?demo=1&tab=positions")
-  await page.getByTestId("pf-group-Hyperliquid").getByRole("button").first().click()
-  await expect(rowIds(page)).toHaveCount(0)
-  await page.getByTestId("pf-group-Hyperliquid").getByRole("button").first().click()
-  await expect(rowIds(page)).toHaveCount(6)
-})
-
-test("expanding a perp row shows entry, mark, liquidation distance, funding and coverage", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await legs(page)
   const row = page.getByTestId("pf-row-demo:perp:ETH")
   await expect(row).toHaveAttribute("aria-expanded", "false")
   await row.click()
@@ -143,11 +208,62 @@ test("expanding a perp row shows entry, mark, liquidation distance, funding and 
   await expect(detail).toHaveCount(0)
 })
 
+test("an unhedged spot leg is tagged, a hedged one is not", async ({ page }) => {
+  await openMocked(page)
+  await legs(page)
+  await expect(page.getByTestId("pf-row-" + WALLET + ":spot:UETH")).toContainText("Not hedged")
+  await expect(page.getByTestId("pf-row-" + WALLET + ":spot:USDC")).toContainText("Cash")
+})
+
 test("a position near liquidation says so", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app/portfolio?demo=1&tab=positions")
+  await legs(page)
   await page.getByTestId("pf-row-demo:perp:SOL").click()
   await expect(page.getByTestId("pf-detail-demo:perp:SOL")).toContainText("Near liquidation")
+})
+
+test("390px: no sideways scroll, groups are cards with a fully visible chip, Carry and PnL starts collapsed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await expect(page.getByTestId("portfolio-hero")).toBeVisible()
+  await expect(page.getByTestId("hedge-group-card")).toHaveCount(3)
+  await expect(page.getByTestId("hedge-group-row")).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  for (const chip of await page.locator('[data-testid^="status-"]:not([data-testid^="status-reason"])').all()) {
+    const box = (await chip.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+  }
+  await expect(page.getByTestId("pf-breakdown-toggle")).toHaveAttribute("aria-expanded", "false")
+  await legs(page)
+  await expect(rowIds(page)).toHaveCount(6)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test("390px: the filter icon opens a sheet with Venue, Sort and Hide small", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await page.getByTestId("positions-filter-open").click()
+  const sheet = page.getByTestId("positions-filter-sheet")
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByTestId("pf-venue-All")).toBeVisible()
+  await expect(sheet.getByTestId("pf-sort")).toBeVisible()
+  await expect(sheet.getByTestId("pf-hide-small")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+})
+
+test("390px: a group card opens the detail sheet with grouped facts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/app/portfolio?demo=1&tab=positions")
+  await page.getByTestId("group-ETH").getByRole("button", { name: "ETH details" }).click()
+  const sheet = page.getByTestId("position-detail-sheet")
+  await expect(sheet).toBeVisible()
+  for (const title of ["Position", "Risk", "Income"]) await expect(sheet.getByRole("heading", { name: title, exact: true })).toBeVisible()
+  expect(await noSidewaysScroll(page)).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
 })
 
 test("390px: the detail opens as a sheet, Escape closes it and focus returns to the row", async ({ page }) => {
@@ -155,6 +271,7 @@ test("390px: the detail opens as a sheet, Escape closes it and focus returns to 
   await page.goto("/app/portfolio?demo=1&tab=positions")
   await expect(page.getByTestId("pf-summary")).toBeVisible()
   expect(await noSidewaysScroll(page)).toBe(true)
+  await legs(page)
   const row = page.getByTestId("pf-row-demo:perp:ETH")
   await row.click()
   const sheet = page.getByRole("dialog", { name: "ETH position details" })
@@ -169,18 +286,20 @@ test("390px: the detail opens as a sheet, Escape closes it and focus returns to 
   await expect(row).toBeFocused()
 })
 
-test("Hedge / Manage fills the chat box and sends nothing", async ({ page }) => {
+test("Draft hedge on a spot leg fills the chat box and sends nothing", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app/portfolio?demo=1&tab=positions")
+  await legs(page)
   await page.getByTestId("pf-row-demo:spot:UETH").click()
   await page.getByTestId("pf-hedge-cta").click()
   await expect(page).toHaveURL(/\/app\?ask=Hedge%20my%20ETH%20spot%20with%20a%20ETH%20perp%20short\./)
   await expect(page.locator("textarea")).toHaveValue("Hedge my ETH spot with a ETH perp short.")
 })
 
-test("Hedge / Manage on a perp asks for a hedge check", async ({ page }) => {
+test("Draft hedge on a perp leg asks for a hedge check", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/app/portfolio?demo=1&tab=positions")
+  await legs(page)
   await page.getByTestId("pf-row-demo:perp:HYPE").click()
   await page.getByTestId("pf-hedge-cta").click()
   await expect(page.locator("textarea")).toHaveValue("Check my HYPE hedge: drift, funding and liquidation distance.")
@@ -188,18 +307,19 @@ test("Hedge / Manage on a perp asks for a hedge check", async ({ page }) => {
 
 test("a Polymarket row is read-only", async ({ page }) => {
   await openMocked(page)
+  await predictions(page)
   const group = page.getByTestId("pf-group-Polymarket")
   await expect(group).toContainText("Will SOL dip to $80?")
   await expect(group).toContainText("+$10.00")
-  await expect(group.getByRole("button").first()).toBeVisible()
   await expect(group.getByTestId("pf-hedge-cta")).toHaveCount(0)
 })
 
-test("a Polymarket outage is stated on its card", async ({ page }) => {
+test("a Polymarket outage is stated on the Predictions view", async ({ page }) => {
   await mockInfo(page, { metaAndAssetCtxs: dustMeta.metaAndAssetCtxs }, { [WALLET]: wallet })
   await page.route("https://data-api.polymarket.com/**", (route) => route.fulfill({ status: 500, body: "boom" }))
   await page.goto(`/app/portfolio?tab=positions&address=${WALLET}`)
-  await expect(page.getByTestId("table-predictions")).toContainText("Polymarket did not answer")
+  await predictions(page)
+  await expect(page.getByTestId("pf-empty")).toContainText("Polymarket did not answer")
   expect(errors.length).toBeGreaterThan(0)
   errors = []
 })
@@ -213,9 +333,10 @@ test("a failed wallet turns the header to dashes while the loaded wallet's rows 
     await page.getByRole("button", { name: "Add" }).click()
   }
   await expect(page.getByTestId("partial-note")).toBeVisible()
+  await legs(page)
   await expect(page.getByTestId("pf-row-" + ONE + ":perp:ETH")).toBeVisible()
-  for (const t of ["pf-net-worth", "pf-net-delta", "pf-upnl", "pf-carry", "pf-margin"])
-    await expect(page.getByTestId(t).locator("p").first()).toHaveText("—")
+  for (const t of ["pf-net-worth", "pf-net-delta", "pf-margin"]) await expect(page.getByTestId(t).locator("p").first()).toHaveText("—")
+  for (const t of ["pf-upnl", "pf-carry"]) await expect(page.getByTestId(t).locator("dd")).toContainText("—")
   await expect(page.getByTestId("pf-breakdown")).toContainText("Net carry at current rates: — · Unrealized PnL: —")
   // Two failed requests are expected: the info API answers 500 for the failed wallet.
   errors = errors.filter((e) => !e.includes("500"))

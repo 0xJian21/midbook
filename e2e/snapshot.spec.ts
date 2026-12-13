@@ -13,6 +13,12 @@ const net = (p: Page) => p.getByTestId("snapshot-net")
 const bars = (p: Page) => p.locator('[data-testid="chart-daily"] [data-testid="bar"]')
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true })
 const tab = (p: Page, id: "overview" | "positions") => p.getByTestId(`tab-${id}`).click()
+// Positions opens on hedge groups: the single legs of the fixtures are in All legs.
+const legsTab = async (p: Page) => {
+  await tab(p, "positions")
+  await p.getByTestId("positions-segment-legs").click()
+}
+const leg = (p: Page, coin: string) => p.locator(`[data-testid^="pf-row-"][data-testid$=":perp:${coin}"]`)
 
 async function open(page: Page, ...addresses: string[]) {
   await mockInfo(page, defaults, perUser)
@@ -107,9 +113,9 @@ test("wallet tick boxes filter the totals, chart and rows, and survive a reload"
   await expect(net(page)).toHaveText("+$518.60")
   await expect(page.getByTestId("snapshot-funding")).toHaveText("+$541.90")
   await expect(page.getByTestId("snapshot-fees")).toHaveText("−$23.30")
-  await tab(page, "positions")
-  await expect(page.getByTestId("position-ETH")).toBeVisible()
-  await expect(page.getByTestId("position-HYPE")).toBeVisible()
+  await legsTab(page)
+  await expect(leg(page, "ETH")).toBeVisible()
+  await expect(leg(page, "HYPE")).toBeVisible()
   await tab(page, "overview")
   await button(page, "Daily").click()
   await expect(bars(page)).toHaveCount(30)
@@ -118,11 +124,12 @@ test("wallet tick boxes filter the totals, chart and rows, and survive a reload"
   await expect(net(page)).toHaveText("+$480.00")
   await expect(page.getByTestId("snapshot-fees")).toHaveText("−$20.00")
   await expect(bars(page)).toHaveCount(10)
-  await tab(page, "positions")
-  await expect(page.getByTestId("position-ETH")).toHaveCount(0)
-  await expect(page.getByTestId("position-HYPE")).toBeVisible()
+  await legsTab(page)
+  await expect(leg(page, "ETH")).toHaveCount(0)
+  await expect(leg(page, "HYPE")).toBeVisible()
   // Per-strategy figure: HYPE funding 500 − fees 20.
-  await expect(page.getByTestId("position-pnl-HYPE")).toHaveText("+$480.00")
+  await leg(page, "HYPE").click()
+  await expect(page.getByTestId("pf-d-net")).toHaveText("+$480.00")
 
   await page.reload()
   await expect(page.getByRole("checkbox", { name: "Include Wallet 1" })).not.toBeChecked()
@@ -132,9 +139,10 @@ test("wallet tick boxes filter the totals, chart and rows, and survive a reload"
   await page.getByRole("checkbox", { name: "Include Wallet 1" }).check()
   await page.getByRole("checkbox", { name: "Include Wallet 2" }).uncheck()
   await expect(net(page)).toHaveText("+$38.60")
-  await tab(page, "positions")
-  await expect(page.getByTestId("position-HYPE")).toHaveCount(0)
-  await expect(page.getByTestId("position-pnl-ETH")).toHaveText("+$38.60")
+  await legsTab(page)
+  await expect(leg(page, "HYPE")).toHaveCount(0)
+  await leg(page, "ETH").click()
+  await expect(page.getByTestId("pf-d-net")).toHaveText("+$38.60")
 })
 
 test("missing data shows a dash with the tooltip, never $0", async ({ page }) => {
@@ -145,9 +153,6 @@ test("missing data shows a dash with the tooltip, never $0", async ({ page }) =>
   await expect(page.getByTestId("snapshot-split")).toContainText("Lending —")
   // Net PnL does not include lending: it is funding − fees only.
   await expect(net(page)).toHaveText("+$38.60")
-  await tab(page, "positions")
-  await page.getByTestId("position-toggle-ETH").click()
-  await expect(page.getByTestId("position-split-ETH").getByTitle(TIP)).toHaveText("—")
 })
 
 test("a failed userFunding makes the headline a dash, not $0", async ({ page }) => {
@@ -161,8 +166,9 @@ test("a failed userFunding makes the headline a dash, not $0", async ({ page }) 
   // The positions themselves still loaded.
   await expect(page.getByTestId("stat-account-value")).toHaveText("$1,000.00")
   await expect(net(page)).not.toContainText("$0")
-  await tab(page, "positions")
-  await expect(page.getByTestId("position-pnl-ETH")).toHaveText("—")
+  await legsTab(page)
+  await leg(page, "ETH").click()
+  await expect(page.getByTestId("pf-d-net")).toHaveText("—")
 })
 
 test("a failed history on one ticked address makes the whole selection a dash", async ({ page }) => {
@@ -317,12 +323,11 @@ test("an unclipped young account is not described as limited", async ({ page }) 
   await expect(page.getByTestId("snapshot-notes")).toHaveCount(0)
 })
 
-test("a row that is not a hedge group says so in the dash tooltip", async ({ page }) => {
+test("a lone perp is not a hedge group, so Hedge groups says so and gives it no status", async ({ page }) => {
   await open(page, ONE)
   await tab(page, "positions")
-  const status = page.getByTestId("status-ETH")
-  await expect(status).toHaveText("—")
-  await expect(status).toHaveAttribute("title", "Not in a hedge group")
+  await expect(page.getByText("No spot + perp short pairs.")).toBeVisible()
+  await expect(page.getByTestId("status-ETH")).toHaveCount(0)
 })
 
 test("the Daily chart labels the $0 baseline as $0", async ({ page }) => {
