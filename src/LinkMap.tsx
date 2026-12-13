@@ -28,12 +28,10 @@ import { clampCoverage, coverageOf, hedgePreview, hedgeWarnings } from "@/lib/he
 import type { Portfolio } from "@/lib/hyperliquid"
 import { loadPermissions } from "@/lib/permissions"
 import { autoPairs, cleanLinks, linkStats, parseLinks, PLATFORM_LABEL, type Item, type Link } from "@/lib/portfolioModel"
+import { linksKey } from "@/lib/portfolioRows"
 import { parseSignal, SIGNAL_MIME, type MarketSignal } from "@/lib/signals/drop"
 import { demoSpotMids, fetchSpotMids } from "@/lib/spotPrices"
-import { readWalletSession } from "@/lib/walletSession"
 
-// Links are kept per wallet (or demo), like chats.
-const linksKey = (demo: boolean) => `midbook.links.v1:${demo ? "demo" : (readWalletSession()?.address.toLowerCase() ?? "guest")}`
 // Set after the first hedge is linked: the how-to line then stays out of the way.
 const SEEN_KEY = "midbook.map.linked.v1"
 
