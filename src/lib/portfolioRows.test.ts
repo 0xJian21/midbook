@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { aggregatePortfolios } from "./aggregate"
 import { DEMO_PORTFOLIO } from "./demo"
+import type { HedgeGroup } from "./hedge"
 import type { History } from "./history"
 import type { PerpPosition, Portfolio } from "./hyperliquid"
 import type { PredictionPosition } from "./predictions"
@@ -10,6 +11,8 @@ import {
   byVenue,
   coverageByAsset,
   DEFAULT_FILTERS,
+  groupStatus,
+  legsText,
   rowsOf,
   sortRows,
   summaryOf,
@@ -311,5 +314,57 @@ describe("byVenue and breakdownOf", () => {
     const bars = breakdownOf(rowsOf(one("0xA", p), []), "asset")
     expect(bars.map((b) => [b.key, b.pnlUsd])).toEqual([["SOL", -50], ["ETH", 30]])
     expect(breakdownOf(rowsOf(one("0xA", p), []), "venue")).toEqual([{ key: "Hyperliquid", pnlUsd: -20, carryPerDayUsd: expect.closeTo(0.72, 9) }])
+  })
+})
+
+const g = (o: Partial<HedgeGroup>): HedgeGroup => ({
+  underlying: "ETH",
+  hedged: true,
+  mark: 3000,
+  spotNotional: 3000,
+  perpShortNotional: 3000,
+  drift: 0,
+  fundingHourlyPct: null,
+  fundingAnnualPct: null,
+  fundingReceivedUsd: null,
+  liqDistance: 50,
+  ...o,
+})
+
+describe("groupStatus", () => {
+  it("healthy when neither alert fires", () => {
+    expect(groupStatus(g({}))?.status).toBe("healthy")
+  })
+  it("drifting on a drift alert", () => {
+    expect(groupStatus(g({ drift: 30 }))?.status).toBe("drifting")
+    expect(groupStatus(g({ drift: -3 }))?.status).toBe("drifting")
+  })
+  it("breached on a liq-distance alert, and it wins over drift", () => {
+    expect(groupStatus(g({ liqDistance: 10 }))?.status).toBe("breached")
+    expect(groupStatus(g({ liqDistance: 10, drift: 30 }))?.status).toBe("breached")
+  })
+  it("explains the status in one reason line", () => {
+    expect(groupStatus(g({ drift: 30, liqDistance: 10 }))?.reason).toBe("Near liquidation · 10% away")
+    expect(groupStatus(g({ drift: 30 }))?.reason).toBe("30% under-hedged vs 2% threshold")
+    expect(groupStatus(g({ drift: -5 }))?.reason).toBe("5% over-hedged vs 2% threshold")
+    expect(groupStatus(g({}))?.reason).toBe("Within 2% drift threshold")
+  })
+  it("a hedge with an unknown liq distance is judged on drift", () => {
+    expect(groupStatus(g({ liqDistance: null }))?.status).toBe("healthy")
+    expect(groupStatus(g({ liqDistance: null, drift: 30 }))?.status).toBe("drifting")
+  })
+  it("null when neither drift nor liq distance can be computed", () => {
+    expect(groupStatus(g({ drift: null, liqDistance: null, hedged: false }))).toBeNull()
+  })
+})
+
+describe("legsText", () => {
+  const spot = { coin: "UETH", total: "1", hold: "0" }
+  const perp = (szi: string) => ({ coin: "ETH", szi, entryPx: null, positionValue: "1", unrealizedPnl: "0", leverage: null, liquidationPx: null })
+  it("names each leg", () => {
+    expect(legsText(g({ spot, perp: perp("-1") }))).toBe("long spot + short perp")
+    expect(legsText(g({ perp: perp("2") }))).toBe("long perp")
+    expect(legsText(g({ perp: perp("-2") }))).toBe("short perp")
+    expect(legsText(g({ spot }))).toBe("long spot")
   })
 })

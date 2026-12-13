@@ -2,7 +2,18 @@
 // per-asset hedge coverage. Pure. A missing number is null (shown as a dash), never $0.
 import type { AggregatedPortfolio } from "./aggregate"
 import { balanceUsd, isSmallBalance, isSmallPerp, SMALL_USD } from "./dust"
-import { annualizedFundingPct, currentFundingPct, groupLegs, liqDistancePct, STABLECOINS, underlyingOf } from "./hedge"
+import {
+  annualizedFundingPct,
+  currentFundingPct,
+  DRIFT_ALERT_PCT,
+  groupLegs,
+  isDriftAlert,
+  isLiqAlert,
+  liqDistancePct,
+  STABLECOINS,
+  underlyingOf,
+  type HedgeGroup,
+} from "./hedge"
 import type { History } from "./history"
 import type { Portfolio } from "./hyperliquid"
 import { cleanLinks, itemsOf, parseLinks, type Link } from "./portfolioModel"
@@ -346,4 +357,25 @@ export function breakdownOf(rows: PortfolioRow[], by: "asset" | "venue"): Breakd
     bars.set(key, bar)
   }
   return [...bars.values()].sort((a, b) => Math.abs(b.pnlUsd) - Math.abs(a.pnlUsd))
+}
+
+// ---- Hedge group status ----
+
+export type GroupStatus = "healthy" | "drifting" | "breached"
+
+// The one status of a hedge group, with the line that explains it. Breached = liquidation-distance alert,
+// drifting = drift alert (and not breached), healthy = neither. null when neither input can be computed.
+// A hedge whose liq price is unknown (cross margin) is still judged on drift.
+export function groupStatus(g: HedgeGroup): { status: GroupStatus; reason: string } | null {
+  if (isLiqAlert(g.liqDistance)) return { status: "breached", reason: `Near liquidation · ${Math.abs(g.liqDistance ?? 0).toFixed(0)}% away` }
+  if (isDriftAlert(g.drift)) return { status: "drifting", reason: `${Math.abs(g.drift ?? 0).toFixed(0)}% ${(g.drift ?? 0) > 0 ? "under" : "over"}-hedged vs ${DRIFT_ALERT_PCT}% threshold` }
+  if (g.drift === null && g.liqDistance === null) return null
+  return { status: "healthy", reason: `Within ${DRIFT_ALERT_PCT}% drift threshold` }
+}
+
+export function legsText(g: HedgeGroup): string {
+  const legs: string[] = []
+  if (g.spot) legs.push(Number(g.spot.total) < 0 ? "borrowed spot" : "long spot")
+  if (g.perp) legs.push(`${Number(g.perp.szi) < 0 ? "short" : "long"} perp`)
+  return legs.join(" + ")
 }
