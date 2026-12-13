@@ -209,7 +209,7 @@ export function HedgePreviewPanel({ spot, perp, preview: p, warnings, coveragePc
           {atTarget ? (
             <p className="flex items-center gap-2 rounded-lg bg-status-healthy-bg px-3 py-2 text-meta text-status-healthy" data-testid="hp-at-target">
               <Check className="size-4 shrink-0" aria-hidden="true" />
-              {fullyHedged ? `Already fully hedged at ${unsignedPct(p.coverageNowPct!, 0)}.` : `Already at ${p.coverageNowPct === null ? dash : unsignedPct(p.coverageNowPct, 0)}, above this target.`}
+              {fullyHedged ? `Already fully hedged at ${unsignedPct(p.coverageNowPct!, 0)}.` : (p.coverageNowPct ?? 0) >= coveragePct ? `Already at ${unsignedPct(p.coverageNowPct!, 0)}, above this target.` : "The gap is smaller than one order step."}
             </p>
           ) : (
             <>
