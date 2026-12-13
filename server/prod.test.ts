@@ -7,6 +7,7 @@ import { generatePrivateKey } from "viem/accounts"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
+import { resetAuditGuardForTests } from "./api/audit-route.ts"
 import { resetExecuteGuardForTests } from "./api/execute-route.ts"
 import { resetNewsForTests } from "./api/news-route.ts"
 import { resetPolymarketForTests } from "./api/polymarket-route.ts"
@@ -96,6 +97,7 @@ const json = (r: Res) => JSON.parse(r.body)
 beforeEach(() => {
   resetExplainGuardForTests()
   resetExecuteGuardForTests()
+  resetAuditGuardForTests()
   resetPolymarketForTests()
   resetNewsForTests()
 })
@@ -395,14 +397,24 @@ describe("/api/audit", () => {
     expect(recorded).toHaveLength(1)
   })
 
-  it("429s post_cap_reached after 25 posts in one process", async () => {
+  it("keeps accepting posts past 25, dropping the oldest from the list", async () => {
     const { audit, recorded } = recordingService()
     await start(online(audit))
-    for (let i = 1; i <= 25; i++) expect((await post(JSON.stringify(draft(i)))).status).toBe(200)
-    const r = await post(JSON.stringify(draft(26)))
+    for (let i = 1; i <= 26; i++) expect((await post(JSON.stringify(draft(i)))).status).toBe(200)
+    expect(recorded).toHaveLength(26)
+    expect((await audit.list()).events).toHaveLength(25)
+  })
+
+  it("429s rate_limited with Retry-After after MIDBOOK_AUDIT_RATE_LIMIT posts from one IP", async () => {
+    const { audit, recorded } = recordingService()
+    await start({ ...online(audit), env: { MIDBOOK_AUDIT_RATE_LIMIT: "2" } })
+    expect((await post(JSON.stringify(draft(1)))).status).toBe(200)
+    expect((await post(JSON.stringify(draft(2)))).status).toBe(200)
+    const r = await post(JSON.stringify(draft(3)))
     expect(r.status).toBe(429)
-    expect(json(r)).toEqual({ ok: false, error: "post_cap_reached" })
-    expect(recorded).toHaveLength(25)
+    expect(json(r)).toEqual({ ok: false, error: "rate_limited" })
+    expect(r.headers["retry-after"]).toBeDefined()
+    expect(recorded).toHaveLength(2)
   })
 
   it("is offline when MIDBOOK_AUDIT_OFFLINE=1: POST 503, GET empty, service untouched", async () => {

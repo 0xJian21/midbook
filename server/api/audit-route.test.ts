@@ -1,11 +1,11 @@
-import type { IncomingMessage } from "node:http"
+import type { IncomingMessage, ServerResponse } from "node:http"
 import { Readable } from "node:stream"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { AuditEvent } from "../../src/lib/audit/audit.ts"
 import { recordingAudit } from "../audit/recording.ts"
 import type { AuditService } from "../audit/service.ts"
 import { createApprovalTokens } from "./approval-tokens.ts"
-import { MAX_BODY_BYTES, handleAudit, handleNodeRequest, type AuditRequest } from "./audit-route.ts"
+import { MAX_BODY_BYTES, handleAudit, handleAuditHttp, handleNodeRequest, resetAuditGuardForTests, type AuditRequest } from "./audit-route.ts"
 
 const draft: AuditEvent = {
   type: "draft_event",
@@ -188,7 +188,6 @@ describe("handleAudit POST", () => {
     const map = {
       invalid_event: 400,
       message_too_large: 413,
-      post_cap_reached: 429,
     } as const
     for (const [error, status] of Object.entries(map)) {
       const s = service({ post: async () => ({ ok: false, error: error as keyof typeof map }) })
@@ -421,5 +420,127 @@ describe("handleNodeRequest", () => {
     const r = await handleNodeRequest(service(), nodeReq(stream, { ...headers, origin: "http://evil.example" }))
     expect(r.status).toBe(403)
     expect(stream.readableDidRead).toBe(false)
+  })
+})
+
+describe("approval tokens stay intact when the audit list evicts", () => {
+  const T0 = Date.parse("2026-12-05T10:00:00.000Z")
+  const approved = { ...draft, eventId: "ETH-1:approved", kind: "approved" }
+  const filler = (n: number) => ({ ...draft, eventId: `F${n}-1:drafted` })
+  const withToken = (token: string | undefined, body: unknown) =>
+    post({ body: JSON.stringify(body), headers: { ...post().headers, ...(token === undefined ? {} : { "x-midbook-approval": token }) } })
+  function setup() {
+    let t = T0
+    const { audit, recorded } = recordingAudit(() => new Date(T0), 3)
+    const tokens = createApprovalTokens(() => t)
+    const send = (req: AuditRequest) => handleAudit(audit, req, { tokens })
+    const issue = async (body: unknown) => ((await send(post({ body: JSON.stringify(body) }))).json as { approvalToken?: string }).approvalToken
+    return { audit, recorded, send, issue, advance: (ms: number) => (t += ms) }
+  }
+  const flood = async (send: (r: AuditRequest) => Promise<{ status: number }>, n: number) => {
+    for (let i = 0; i < n; i++) expect((await send(post({ body: JSON.stringify(filler(i)) }))).status).toBe(200)
+  }
+
+  it("a live token still approves after its drafted event was evicted from the list", async () => {
+    const { audit, send, issue } = setup()
+    const token = await issue(draft)
+    await flood(send, 5)
+    expect((await audit.list()).events.map((e) => (e.envelope.event as { eventId: string }).eventId)).not.toContain(draft.eventId)
+    expect((await send(withToken(token, approved))).status).toBe(200)
+    expect(await audit.recorded(approved.eventId)).toMatchObject({ kind: "approved" })
+  })
+
+  it("a consumed token stays single-use after eviction", async () => {
+    const { send, issue, recorded } = setup()
+    const token = await issue(draft)
+    expect((await send(withToken(token, approved))).status).toBe(200)
+    await flood(send, 5)
+    expect(await send(withToken(token, approved))).toEqual({ status: 403, json: { ok: false, error: "approval_token_invalid" } })
+    expect(recorded.filter((r) => r.includes("ETH-1:approved"))).toHaveLength(1)
+  })
+
+  it("replaying an evicted drafted post is a duplicate: no second token without presenting the first", async () => {
+    const { send, issue } = setup()
+    const token = await issue(draft)
+    await flood(send, 5)
+    const replay = await send(post({ body: JSON.stringify(draft) }))
+    expect(replay.json).toMatchObject({ ok: true, duplicate: true })
+    expect((replay.json as { approvalToken?: string }).approvalToken).toBeUndefined()
+    expect((await send(withToken(token, approved))).status).toBe(200)
+  })
+
+  it("an expired token is still refused after eviction, and the binding to the exact fields holds", async () => {
+    const { send, issue, advance } = setup()
+    const token = await issue(draft)
+    await flood(send, 5)
+    expect((await send(withToken(token, { ...approved, notionalUsd: 91 }))).status).toBe(403)
+    advance(10 * 60_000 + 1)
+    expect(await send(withToken(token, approved))).toEqual({ status: 403, json: { ok: false, error: "approval_token_invalid" } })
+  })
+
+  it("a rejection stays final after eviction: no approval follows it", async () => {
+    const { send, issue } = setup()
+    const token = await issue(draft)
+    await send(post({ body: JSON.stringify({ ...draft, eventId: "ETH-1:rejected", kind: "rejected" }) }))
+    await flood(send, 5)
+    expect((await send(withToken(token, approved))).status).toBe(403)
+  })
+})
+
+describe("handleAuditHttp rate limit", () => {
+  beforeEach(resetAuditGuardForTests)
+  const headers = { host: "localhost:5173", origin: "http://localhost:5173", "content-type": "application/json" }
+  async function call(method: string, ip: string, env: Record<string, string> = {}, now = 1000, extra: Record<string, string> = {}, s = service()) {
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(draft))]), { method, headers: { ...headers, ...extra }, socket: { remoteAddress: ip } }) as unknown as IncomingMessage
+    const out = { status: 0, headers: {} as Record<string, string>, body: "" }
+    const res = {
+      setHeader: (k: string, v: string) => void (out.headers[k.toLowerCase()] = v),
+      end: (b: string) => void (out.body = b),
+      set statusCode(c: number) {
+        out.status = c
+      },
+    } as unknown as ServerResponse
+    await handleAuditHttp(s, req, res, { env, now: () => now })
+    return { out, s }
+  }
+  const env = { MIDBOOK_AUDIT_RATE_LIMIT: "2" }
+
+  it("allows up to the limit, then 429 rate_limited with Retry-After and posts nothing more", async () => {
+    const s = service()
+    expect((await call("POST", "10.0.0.1", env, 1000, {}, s)).out.status).toBe(200)
+    expect((await call("POST", "10.0.0.1", env, 1000, {}, s)).out.status).toBe(200)
+    const { out } = await call("POST", "10.0.0.1", env, 1000, {}, s)
+    expect(out.status).toBe(429)
+    expect(JSON.parse(out.body)).toEqual({ ok: false, error: "rate_limited" })
+    expect(Number(out.headers["retry-after"])).toBeGreaterThanOrEqual(1)
+    expect(s.post).toHaveBeenCalledTimes(2)
+  })
+
+  it("starts a new window after MIDBOOK_AUDIT_RATE_WINDOW_MS", async () => {
+    const e = { ...env, MIDBOOK_AUDIT_RATE_WINDOW_MS: "5000" }
+    await call("POST", "10.0.0.1", e, 1000)
+    await call("POST", "10.0.0.1", e, 1000)
+    expect((await call("POST", "10.0.0.1", e, 5999)).out.status).toBe(429)
+    expect((await call("POST", "10.0.0.1", e, 6000)).out.status).toBe(200)
+  })
+
+  it("counts each IP separately", async () => {
+    await call("POST", "10.0.0.1", env)
+    await call("POST", "10.0.0.1", env)
+    expect((await call("POST", "10.0.0.1", env)).out.status).toBe(429)
+    expect((await call("POST", "10.0.0.2", env)).out.status).toBe(200)
+  })
+
+  it("ignores X-Forwarded-For unless MIDBOOK_TRUST_PROXY=1, then keys on the last hop", async () => {
+    for (let i = 0; i < 2; i++) await call("POST", "10.0.0.1", env, 1000, { "x-forwarded-for": `1.1.1.${i}` })
+    expect((await call("POST", "10.0.0.1", env, 1000, { "x-forwarded-for": "1.1.1.9" })).out.status).toBe(429)
+    const proxied = { ...env, MIDBOOK_TRUST_PROXY: "1" }
+    for (let i = 0; i < 2; i++) await call("POST", "10.0.0.9", proxied, 1000, { "x-forwarded-for": `${i}.0.0.0, 2.2.2.2` })
+    expect((await call("POST", "10.0.0.9", proxied, 1000, { "x-forwarded-for": "9.9.9.9, 2.2.2.2" })).out.status).toBe(429)
+    expect((await call("POST", "10.0.0.9", proxied, 1000, { "x-forwarded-for": "9.9.9.9, 3.3.3.3" })).out.status).toBe(200)
+  })
+
+  it("does not limit GET", async () => {
+    for (let i = 0; i < 5; i++) expect((await call("GET", "10.0.0.1", env)).out.status).toBe(200)
   })
 })

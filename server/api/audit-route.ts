@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { validateEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
 import { isRecordableDraftEvent } from "../../src/lib/audit/draftEvents.ts"
+import { clientIp, rateLimit, type RateWindows } from "../explain-guard.ts"
 import type { AuditService, PostError } from "../audit/service.ts"
 import { createApprovalTokens, type ApprovalTokens } from "./approval-tokens.ts"
 
@@ -13,7 +14,6 @@ export const MAX_BODY_BYTES = 4096
 const POST_STATUS: Record<PostError, number> = {
   invalid_event: 400,
   message_too_large: 413,
-  post_cap_reached: 429,
 }
 
 export type AuditRequest = {
@@ -180,11 +180,30 @@ export function sendReply(req: IncomingMessage, res: ServerResponse, reply: Repl
   }
 }
 
+const DEFAULT_AUDIT_LIMIT = 60
+const auditWindows: RateWindows = new Map()
+export const resetAuditGuardForTests = () => auditWindows.clear()
+
+// POST is rate limited per IP before its body is read, with its own counter: MIDBOOK_AUDIT_RATE_LIMIT (default 60)
+// per MIDBOOK_AUDIT_RATE_WINDOW_MS (default 60 s); keying follows MIDBOOK_TRUST_PROXY (see clientIp).
+// Reads are not limited.
 export async function handleAuditHttp(
   service: AuditService,
   req: IncomingMessage,
   res: ServerResponse,
-  opts: { offline?: boolean } = {},
+  opts: { offline?: boolean; env?: Record<string, string | undefined>; now?: () => number } = {},
 ) {
-  sendReply(req, res, await handleNodeRequest(service, req, opts))
+  const { offline, env = {}, now = Date.now } = opts
+  if (req.method === "POST") {
+    const forwarded = req.headers["x-forwarded-for"]
+    const limited = rateLimit(
+      auditWindows,
+      clientIp(env, Array.isArray(forwarded) ? forwarded[0] : forwarded, req.socket.remoteAddress),
+      { MIDBOOK_EXPLAIN_RATE_LIMIT: env.MIDBOOK_AUDIT_RATE_LIMIT, MIDBOOK_EXPLAIN_RATE_WINDOW_MS: env.MIDBOOK_AUDIT_RATE_WINDOW_MS },
+      now(),
+      DEFAULT_AUDIT_LIMIT,
+    )
+    if (limited) return sendReply(req, res, { status: 429, json: { ok: false, error: "rate_limited" }, headers: limited.headers, close: true })
+  }
+  sendReply(req, res, await handleNodeRequest(service, req, { offline }))
 }

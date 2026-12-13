@@ -21,7 +21,7 @@ const cb = (data: string, from = OWNER, id = "q1"): Update => ({
 function setup(post?: AuditService["post"]) {
   const tg = createFakeTelegram(TOKEN)
   const logs: string[] = []
-  const posted = vi.fn(post ?? (async (): Promise<PostResult> => ({ ok: false, error: "post_cap_reached" })))
+  const posted = vi.fn(post ?? (async (): Promise<PostResult> => ({ ok: false, error: "message_too_large" })))
   const service: AuditService = { list: async () => { throw new Error("unused") }, post: posted, recorded: async () => null }
   // Records every DraftEvent so the expected audit event comes from the shared mapper.
   const seen: { e: DraftEvent; scope: "demo" | "live" }[] = []
@@ -116,7 +116,7 @@ describe("Telegram audit hook", () => {
 
   it.each([
     ["rejects", async (): Promise<PostResult> => { throw new Error("boom with secret-ish text") }, "post_threw"],
-    ["returns post_cap_reached", async (): Promise<PostResult> => ({ ok: false, error: "post_cap_reached" }), "post_cap_reached"],
+    ["returns message_too_large", async (): Promise<PostResult> => ({ ok: false, error: "message_too_large" }), "message_too_large"],
   ])("a post that %s is logged by code only and the decision still lands", async (_n, post, code) => {
     const { tg, bot, logs, buttons, seen } = setup(post)
     await bot.sendDemoAlert()
@@ -176,7 +176,7 @@ describe("Telegram audit hook follow-ups", () => {
 
   it("a hook that cannot map the event does not throw to the caller", async () => {
     const logs: string[] = []
-    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "post_cap_reached" }), recorded: async () => null }, "live", (l) => logs.push(l))
+    const hook = createAuditHook({ list: async () => { throw new Error("unused") }, post: async () => ({ ok: false, error: "message_too_large" }), recorded: async () => null }, "live", (l) => logs.push(l))
     await expect(hook({ type: "drafted", draft: { decision: null } as never })).resolves.toBeUndefined()
     expect(logs).toEqual(["Audit post failed error=post_threw"])
   })

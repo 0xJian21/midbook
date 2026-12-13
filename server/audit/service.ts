@@ -3,7 +3,7 @@ import type { AuditListItem, AuditResponse } from "../../src/lib/audit/client.ts
 import { isRecordableDraftEvent } from "../../src/lib/audit/draftEvents.ts"
 
 // Fixed error set: nothing from env or a thrown error ever reaches a caller.
-export type PostError = "invalid_event" | "message_too_large" | "post_cap_reached"
+export type PostError = "invalid_event" | "message_too_large"
 
 export type PostResult =
   | {
@@ -11,7 +11,7 @@ export type PostResult =
       sequenceNumber: number
       ts: string
       event: AuditEvent
-      // Set when this eventId was already recorded: nothing was added and the cap was not used.
+      // Set when this eventId was already recorded: nothing was added and nothing was evicted.
       duplicate?: true
     }
   | { ok: false; error: PostError }
@@ -25,11 +25,18 @@ export type AuditService = {
   recorded(eventId: string): Promise<AuditEvent | null>
 }
 
-// A per-process convenience against runaway loops: it resets on restart.
+// The list keeps the newest DEFAULT_MAX_POSTS events: when full, the oldest is dropped, so posting never wedges.
 const DEFAULT_MAX_POSTS = 25
+// The dedupe/`recorded` index outlives the list so that an evicted record still counts for execute (an approval,
+// and the denied or rejected marker that blocks one) and a replayed drafted post is still a duplicate, which
+// keeps token issuing as strict as before. It is bounded too, oldest first; a record older than this many
+// distinct keys is forgotten, and execute then needs a fresh approval.
+const MAX_SEEN = 1000
 
-export function createAuditService(deps: { now: () => Date; maxPosts?: number }): AuditService {
+export function createAuditService(deps: { now: () => Date; maxPosts?: number; maxSeen?: number }): AuditService {
   const maxPosts = deps.maxPosts ?? DEFAULT_MAX_POSTS
+  const maxSeen = deps.maxSeen ?? MAX_SEEN
+  let sequence = 0
   const items: AuditListItem[] = []
   const seen = new Map<string, Extract<PostResult, { ok: true }>>()
 
@@ -62,12 +69,15 @@ export function createAuditService(deps: { now: () => Date; maxPosts?: number })
       const earlier = key === null ? undefined : seen.get(key)
       if (earlier) return { ...earlier, duplicate: true }
 
-      if (items.length >= maxPosts) return { ok: false, error: "post_cap_reached" }
       const ts = now.toISOString()
-      const sequenceNumber = items.length + 1
+      const sequenceNumber = ++sequence
+      if (items.length >= maxPosts) items.shift()
       items.push({ sequenceNumber, envelope: { v: 1, ts, event: valid } })
       const result = { ok: true, sequenceNumber, ts, event: valid } as const
-      if (key !== null) seen.set(key, result)
+      if (key !== null) {
+        if (seen.size >= maxSeen) seen.delete(seen.keys().next().value!)
+        seen.set(key, result)
+      }
       return result
     },
 

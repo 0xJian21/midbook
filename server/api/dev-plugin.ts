@@ -23,7 +23,7 @@ export function apiPlugin(): Plugin {
       const freeze = createFreezeStore(path.join(server.config.root, ".midbook", "m7-freeze.json"))
       const deps = { audit: service, ledger, freeze, signer: demoSigner(), fetch, now: Date.now }
 
-      server.middlewares.use("/api/audit", (req, res) => handleAuditHttp(service, req, res, { offline }))
+      server.middlewares.use("/api/audit", (req, res) => handleAuditHttp(service, req, res, { offline, env }))
       server.middlewares.use("/api/execute", (req, res) =>
         handleExecuteHttp(deps, req, res, { offline, env, configured: () => demoSignerConfigured() }),
       )
