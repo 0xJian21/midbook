@@ -55,7 +55,6 @@ describe("funding", () => {
 describe("coverage and size", () => {
   const flat = { ...hypeShort, valueUsd: 0 } // nothing hedged yet
   it.each([
-    [25, 12_500],
     [50, 25_000],
     [75, 37_500],
     [100, 50_000],
@@ -67,6 +66,16 @@ describe("coverage and size", () => {
     expect(p.resultingNetDeltaUsd).toBe(50_000 - short)
     expect(p.coverageNowPct).toBe(0)
     expect(p.coverageAfterPct).toBe(pct)
+  })
+
+  it("reports net delta and drift before and after the proposed short", () => {
+    const half = { ...hypeShort, valueUsd: 35_000 }
+    const p = run({ perp: half })
+    expect([p.netDeltaNowUsd, p.resultingNetDeltaUsd]).toEqual([15_000, 0])
+    expect([p.driftNowPct, p.driftAfterPct]).toEqual([30, 0])
+    // Already hedged: nothing changes.
+    expect(run().netDeltaNowUsd).toBe(0)
+    expect(run().driftAfterPct).toBe(0)
   })
 
   it("only adds the gap to the existing short", () => {

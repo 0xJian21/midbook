@@ -4,7 +4,7 @@ import { annualizedFundingPct, isLiqAlert, type Market } from "./hedge"
 import type { Item } from "./portfolioModel"
 
 export const COVERAGE_MAX = 150
-export const COVERAGE_PRESETS = [25, 50, 75, 100]
+export const COVERAGE_PRESETS = [50, 75, 100]
 const THIN_USD = 100
 
 export const clampCoverage = (v: number) => (Number.isFinite(v) ? Math.min(COVERAGE_MAX, Math.max(0, Math.round(v))) : 100)
@@ -28,7 +28,12 @@ export type HedgePreview = {
   addShortUsd: number
   // Rounded down to the market's size precision, so the order never exceeds the target.
   addShortCoins: number
+  // Net delta before the proposed short, and after it.
+  netDeltaNowUsd: number
   resultingNetDeltaUsd: number
+  // |net delta| as a share of the spot value, before and after. Null without a spot value.
+  driftNowPct: number | null
+  driftAfterPct: number | null
   coverageNowPct: number | null
   coverageAfterPct: number | null
   carryPerDayUsd: number
@@ -69,6 +74,9 @@ export function hedgePreview(input: { spot: Item; perp: Item; market: Market; sp
   const addShortCoins = floorTo(addShortUsd / perpMarkPx, market.szDecimals ?? 0)
 
   // Carry on the position the pair would hold: shorts earn positive funding, a long pays it.
+  const netDeltaNowUsd = spotDeltaUsd + (addsExposure ? perpUsd : -perpUsd)
+  const resultingNetDeltaUsd = netDeltaNowUsd - addShortUsd
+  const driftOf = (net: number) => (spotDeltaUsd > 0 ? (Math.abs(net) / spotDeltaUsd) * 100 : null)
   const carryPerYearUsd = (addsExposure ? -perpUsd : existingShortUsd + addShortUsd) * (annualizedFundingPct(market.funding) / 100)
   return {
     spotPx,
@@ -84,7 +92,10 @@ export function hedgePreview(input: { spot: Item; perp: Item; market: Market; sp
     targetShortUsd,
     addShortUsd,
     addShortCoins,
-    resultingNetDeltaUsd: spotDeltaUsd + (addsExposure ? perpUsd : -perpUsd) - addShortUsd,
+    netDeltaNowUsd,
+    resultingNetDeltaUsd,
+    driftNowPct: driftOf(netDeltaNowUsd),
+    driftAfterPct: driftOf(resultingNetDeltaUsd),
     coverageNowPct: coverageOf(spot, perp),
     coverageAfterPct: spotDeltaUsd > 0 ? ((existingShortUsd + addShortUsd) / spotDeltaUsd) * 100 : null,
     carryPerDayUsd: carryPerYearUsd / 365,
