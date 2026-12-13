@@ -155,6 +155,41 @@ describe("handleFreezeHttp guard", () => {
     expect((await call("POST", ok, env, store(), "10.0.0.2")).out.status).toBe(200)
   })
 
+  it("exhausting the unfreeze limit does not block Freeze, which has its own limit", async () => {
+    const env = { MIDBOOK_FREEZE_ADMIN_TOKEN: "tok", MIDBOOK_UNFREEZE_RATE_LIMIT: "2", MIDBOOK_FREEZE_WRITE_RATE_LIMIT: "3" }
+    const bad = { ...ok, "x-midbook-freeze-token": "wrong" }
+    const off = '{"frozen":false}'
+    for (let i = 0; i < 2; i++) expect((await call("POST", bad, env, store(), "10.0.0.1", off)).out.status).toBe(403)
+    const limited = await call("POST", bad, env, store(), "10.0.0.1", off)
+    expect(limited.out.status).toBe(429)
+    expect(JSON.parse(limited.out.body)).toEqual({ ok: false, error: "rate_limited" })
+    // Not even the right token gets past an exhausted unfreeze bucket.
+    expect((await call("POST", { ...ok, "x-midbook-freeze-token": "tok" }, env, store(), "10.0.0.1", off)).out.status).toBe(429)
+    // Freeze still works, up to its own limit.
+    for (let i = 0; i < 3; i++) {
+      const r = await call("POST", ok, env, store(), "10.0.0.1")
+      expect(r.out.status).toBe(200)
+      expect(r.s.set).toHaveBeenCalledWith(true, 1000)
+    }
+    expect((await call("POST", ok, env, store(), "10.0.0.1")).out.status).toBe(429)
+  })
+
+  it("a flood of freezes does not use up the unfreeze bucket either", async () => {
+    const env = { MIDBOOK_FREEZE_ADMIN_TOKEN: "tok", MIDBOOK_UNFREEZE_RATE_LIMIT: "1", MIDBOOK_FREEZE_WRITE_RATE_LIMIT: "2" }
+    for (let i = 0; i < 3; i++) await call("POST", ok, env)
+    const r = await call("POST", { ...ok, "x-midbook-freeze-token": "tok" }, env, store(), "10.0.0.1", '{"frozen":false}')
+    expect(r.out.status).toBe(200)
+  })
+
+  it("Freeze defaults to a higher limit than unfreeze", async () => {
+    let freezes = 0
+    while (freezes < 100 && (await call("POST", ok, {}, store(), "10.0.0.1")).out.status === 200) freezes++
+    let unfreezes = 0
+    while (unfreezes < 100 && (await call("POST", ok, {}, store(), "10.0.0.2", '{"frozen":false}')).out.status !== 429) unfreezes++
+    expect(freezes).toBe(30)
+    expect(unfreezes).toBe(10)
+  })
+
   it("a flood of GETs does not rate limit the freeze POST", async () => {
     const env = { MIDBOOK_FREEZE_RATE_LIMIT: "2" }
     const get = { host: ok.host, "sec-fetch-site": "same-origin" }
