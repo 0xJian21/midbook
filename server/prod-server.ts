@@ -19,10 +19,12 @@ const BUILD_COMMIT = (() => {
 import { handleConnectorsHttp } from "./api/connectors-route.ts"
 import { handleDefiHttp, handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
+import { handleFreezeHttp } from "./api/freeze-route.ts"
 import { handleExplainHttp } from "./api/explain-route.ts"
 import { handleNewsArticleHttp, handleNewsFeedHttp } from "./api/news-route.ts"
 import { handleTrendingHttp } from "./api/polymarket-route.ts"
 import type { ExecuteDeps } from "./execute/execute.ts"
+import { createFreezeStore, type FreezeStore } from "./execute/freeze.ts"
 import { createLedger, type Ledger } from "./execute/ledger.ts"
 import { createAuditService, type AuditService } from "./audit/service.ts"
 import { demoSigner, demoSignerConfigured } from "./hl/signer.ts"
@@ -45,7 +47,7 @@ function isApiPath(pathname: string): boolean {
   return p === "/api" || p.startsWith("/api/")
 }
 
-// Production server: dist/ plus the same /api/explain, /api/audit, /api/execute, /api/quote, /api/ens, /api/polymarket/trending, /api/news/feed, /api/news/article, /api/mcp, /api/x402/summary and /api/connectors
+// Production server: dist/ plus the same /api/explain, /api/audit, /api/execute, /api/freeze, /api/quote, /api/ens, /api/polymarket/trending, /api/news/feed, /api/news/article, /api/mcp, /api/x402/summary and /api/connectors
 // modules the Vite plugins mount. `env` is read per request for explain and once here for the audit service, like the
 // plugins. X-Forwarded-For is used only when MIDBOOK_TRUST_PROXY=1, and then only its rightmost hop
 // (see clientIp). /api/execute checks approvals against the same AuditService that /api/audit posts
@@ -58,6 +60,7 @@ type ProdOpts = {
   env: Env
   auditService?: AuditService
   ledger?: Ledger
+  freeze?: FreezeStore
   fetch?: typeof globalThis.fetch
   now?: () => Date
 }
@@ -73,10 +76,13 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
   const now = opts.now ?? (() => new Date())
   const offline = env.MIDBOOK_AUDIT_OFFLINE === "1"
   const audit = opts.auditService ?? createAuditService({ now })
+  // MIDBOOK_LEDGER_PATH: where the day cap is kept. The freeze file sits beside it.
+  const ledgerPath = env.MIDBOOK_LEDGER_PATH || path.resolve(".midbook", "m7-daily.json")
+  const freeze = opts.freeze ?? createFreezeStore(path.join(path.dirname(ledgerPath), "m7-freeze.json"))
   const execute: ExecuteDeps = {
     audit,
-    // MIDBOOK_LEDGER_PATH: where the day cap is kept.
-    ledger: opts.ledger ?? createLedger(env.MIDBOOK_LEDGER_PATH || path.resolve(".midbook", "m7-daily.json")),
+    ledger: opts.ledger ?? createLedger(ledgerPath),
+    freeze,
     signer: demoSigner(env),
     fetch: fetchFn,
     now: () => now().getTime(),
@@ -103,6 +109,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
       if (pathname === "/api/tokens/trending") return await handleTokensHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
+      if (pathname === "/api/freeze") return await handleFreezeHttp(freeze, req, res, { env, now: () => now().getTime() })
       if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline, env, now: () => now().getTime() })
       if (pathname === "/api/quote") return await handleQuoteHttp(req, res, ethReadOpts)
       if (pathname === "/api/ens") return await handleEnsHttp(req, res, ethReadOpts)

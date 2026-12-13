@@ -1,7 +1,9 @@
 import path from "node:path"
 import { loadEnv, type Plugin } from "vite"
 import { handleAuditHttp } from "./audit-route.ts"
+import { handleFreezeHttp } from "./freeze-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./execute-route.ts"
+import { createFreezeStore } from "../execute/freeze.ts"
 import { createLedger } from "../execute/ledger.ts"
 import { demoSigner, demoSignerConfigured } from "../hl/signer.ts"
 import { createAuditService } from "../audit/service.ts"
@@ -18,12 +20,14 @@ export function apiPlugin(): Plugin {
       const offline = env.MIDBOOK_AUDIT_OFFLINE === "1"
       const service = createAuditService({ now: () => new Date() })
       const ledger = createLedger(path.join(server.config.root, ".midbook", "m7-daily.json"))
-      const deps = { audit: service, ledger, signer: demoSigner(), fetch, now: Date.now }
+      const freeze = createFreezeStore(path.join(server.config.root, ".midbook", "m7-freeze.json"))
+      const deps = { audit: service, ledger, freeze, signer: demoSigner(), fetch, now: Date.now }
 
       server.middlewares.use("/api/audit", (req, res) => handleAuditHttp(service, req, res, { offline }))
       server.middlewares.use("/api/execute", (req, res) =>
         handleExecuteHttp(deps, req, res, { offline, env, configured: () => demoSignerConfigured() }),
       )
+      server.middlewares.use("/api/freeze", (req, res) => handleFreezeHttp(freeze, req, res, { env }))
       server.middlewares.use("/api/execute-preview", (req, res) => handleExecutePreviewHttp(req, res, { fetch, offline, env }))
     },
   }

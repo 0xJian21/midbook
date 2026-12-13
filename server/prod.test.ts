@@ -11,6 +11,7 @@ import { resetExecuteGuardForTests } from "./api/execute-route.ts"
 import { resetNewsForTests } from "./api/news-route.ts"
 import { resetPolymarketForTests } from "./api/polymarket-route.ts"
 import { resetExplainGuardForTests } from "./explain-guard.ts"
+import { createFreezeStore } from "./execute/freeze.ts"
 import { createLedger } from "./execute/ledger.ts"
 import { recordingAudit } from "./audit/recording.ts"
 import type { AuditService } from "./audit/service.ts"
@@ -491,6 +492,7 @@ describe("/api/execute", () => {
       env,
       auditService,
       ledger: createLedger(path.join(ledgerDir, "m7-daily.json")),
+      freeze: createFreezeStore(path.join(ledgerDir, "m7-freeze.json")),
       fetch: hl as unknown as typeof fetch,
       now: () => NOW,
     })
@@ -518,6 +520,30 @@ describe("/api/execute", () => {
     expect(recorded).toHaveLength(3)
     expect(recorded[2]).toContain('"type":"executed"')
     expect(r.body).not.toContain(key.slice(2))
+  })
+
+  it("a frozen server refuses /api/execute with 423 before Hyperliquid, and unfreezing restores it", async () => {
+    const adminToken = "operator-token-for-test"
+    await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_FREEZE_ADMIN_TOKEN: adminToken })
+    await approve()
+    expect(json(await call("GET", "/api/freeze", { headers: { "sec-fetch-site": "same-origin" } }))).toEqual({ ok: true, frozen: false, updatedAt: null })
+    const f = await postTo("/api/freeze", '{"frozen":true}')
+    expect(f.status).toBe(200)
+    expect(json(f)).toMatchObject({ ok: true, frozen: true })
+    const r = await execute()
+    expect(r.status).toBe(423)
+    expect(json(r)).toEqual({ ok: false, error: "frozen" })
+    expect(hl).not.toHaveBeenCalled()
+    // Without the operator token the server stays frozen.
+    const refused = await postTo("/api/freeze", '{"frozen":false}')
+    expect(refused.status).toBe(403)
+    expect(json(refused)).toEqual({ ok: false, error: "unauthorized" })
+    expect((await execute()).status).toBe(423)
+    const unfrozen = await postTo("/api/freeze", '{"frozen":false}', { "x-midbook-freeze-token": adminToken })
+    expect(unfrozen.status).toBe(200)
+    expect(unfrozen.body).not.toContain(adminToken)
+    expect(json(await execute())).toMatchObject({ ok: true, status: "filled" })
+    expect(exchangeCalls()).toHaveLength(1)
   })
 
   it("refuses approved without a token over HTTP and never records it", async () => {
