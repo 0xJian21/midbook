@@ -36,7 +36,7 @@ Design only, no code. Issue #39, item 1. Context: [SPEC.md](SPEC.md) security mo
 - Nothing in the order path moves. The approval check, M6 re-run, $500 per order (worst-case notional), $2,000 per UTC day (persisted ledger), one execution per intent, testnet pin and the `order`/`cancel`-only builder run before the key signs anything.
 - Order of work in the server: checks first, key generation after. A refused intent never causes a wallet prompt for a key that would be used.
 - The wallet prompt appears only after the M6 allow and the second Confirm, so a denied or capped intent never asks for a signature.
-- The browser-only freeze still does not reach the server (issue #39 item 3). Option C does not fix that.
+- The freeze is now enforced on the server (SA-22). Unfreezing still has no stronger proof than the origin guard, and Option C does not change that.
 
 ## Why chainId 1337 failed and approveAgent differs
 - On 2026-12-04 a spike found that browser wallets reject HL's order typed data. HL's L1 actions are signed over the `Exchange` domain with chainId 1337, which is not a chain the wallet is connected to; wallets require the domain chainId to match the active chain, so they refuse (exact wallet error text: to verify). That is the L1 `Agent` message the server signs in `exchange.ts`.

@@ -28,7 +28,7 @@ test("prod server serves the landing page, the SPA fallback and the offline audi
   await expect(page.getByTestId("intent-notional")).toBeVisible()
   const r = await fetch(`${base}/api/audit`)
   expect(r.status).toBe(200)
-  expect(await r.json()).toEqual({ configured: false, network: "testnet", topicId: null, events: [] })
+  expect(await r.json()).toEqual({ configured: false, events: [] })
 })
 
 test("prod server mounts /api/quote and /api/ens behind the origin guard (offline: no RPC call)", async () => {

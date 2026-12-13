@@ -102,13 +102,13 @@ describe("resolveName and agentIdentity", () => {
     const v = "https://img.example/a.png"
     expect(await agentIdentity({ MIDBOOK_AGENT_ENS: " Midbook.eth " }, deps(f))).toEqual({
       label: "Midbook",
-      ens: { name: "midbook.eth", avatar: v, network: "mainnet", records: { description: v, url: v, "hedera-topic": v, permissions: v }, address: OTHER },
+      ens: { name: "midbook.eth", avatar: v, network: "mainnet", records: { description: v, url: v, permissions: v }, address: OTHER },
     })
   })
   it("reads the agent's testnet subname and its text records on Sepolia", async () => {
-    const f = rpc({ addr: ok(addrReply(OTHER)), text: ok(textReply("0.0.11719294")) })
+    const f = rpc({ addr: ok(addrReply(OTHER)), text: ok(textReply("Watches and hedges basis trades.")) })
     const r = await agentIdentity({ MIDBOOK_AGENT_ENS: "agent.midbook.eth", MIDBOOK_AGENT_ENS_CHAIN: "sepolia" }, deps(f))
-    expect(r.ens).toMatchObject({ name: "agent.midbook.eth", network: "sepolia", records: { "hedera-topic": "0.0.11719294" } })
+    expect(r.ens).toMatchObject({ name: "agent.midbook.eth", network: "sepolia", records: { description: "Watches and hedges basis trades." } })
     expect(f.mock.calls.every(([url]) => url === "https://ethereum-sepolia-rpc.publicnode.com")).toBe(true)
   })
   it("falls back to the label when the name does not resolve or the RPC fails", async () => {

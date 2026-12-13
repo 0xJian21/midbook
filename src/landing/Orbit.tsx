@@ -17,13 +17,12 @@ const RINGS: { r: number; dur: string; dir: "normal" | "reverse"; chips: Chip[];
     r: 0.3,
     dur: "150s",
     dir: "reverse",
-    // All five on one ring, spaced evenly, so no chip crosses the copy beside the orbit.
+    // All four on one ring, spaced evenly, so no chip crosses the copy beside the orbit.
     chips: [
       { id: "hyperliquid", name: "Hyperliquid", angle: -18, live: true },
-      { id: "hedera", name: "Hedera", angle: 54 },
-      { id: "uniswap", name: "Uniswap", angle: 126 },
-      { id: "polymarket", name: "Polymarket", angle: 198 },
-      { id: "ens", name: "ENS", angle: 270 },
+      { id: "uniswap", name: "Uniswap", angle: 72 },
+      { id: "polymarket", name: "Polymarket", angle: 162 },
+      { id: "ens", name: "ENS", angle: 252 },
     ],
     dots: [120, 340],
   },

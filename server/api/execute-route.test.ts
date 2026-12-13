@@ -58,6 +58,7 @@ describe("handleExecute", () => {
     expect((await as("not_approved")).status).toBe(409)
     expect((await as("duplicate")).status).toBe(409)
     expect((await as("signer_unavailable")).status).toBe(503)
+    expect((await as("frozen")).status).toBe(423)
     expect((await as("internal_error")).status).toBe(500)
   })
 })

@@ -26,6 +26,7 @@ export type ExecuteRefusal =
   | "body_too_large"
   | "invalid_request"
   | "not_configured"
+  | "frozen"
   | "not_approved"
   | "denied"
   | "policy_denied"
@@ -63,6 +64,7 @@ const REFUSAL_WORDS: Record<ExecuteRefusal | ExchangeError, string> = {
   body_too_large: "Refused: the request was too large.",
   invalid_request: "Refused: the intent's details were not valid.",
   not_configured: "Execution is not available on this server.",
+  frozen: "Refused: the agent is frozen. Nothing was sent. Unfreeze it in Settings → Permissions to execute.",
   not_approved: "Refused: this server has no recorded approval for this intent. Approve a fresh intent and try again.",
   denied: "Refused: this intent was denied by policy, so it can never execute.",
   policy_denied: "Refused: the policy check on the server denied this intent.",
@@ -107,13 +109,12 @@ export function readReply(status: number, body: unknown): ExecuteReply {
 }
 
 function readAudit(x: unknown): AuditListItem | undefined {
-  const a = x as { sequenceNumber?: unknown; consensusTimestamp?: unknown; envelope?: { ts?: unknown; event?: unknown } } | null
+  const a = x as { sequenceNumber?: unknown; envelope?: { ts?: unknown; event?: unknown } } | null
   const ts = a?.envelope?.ts
   if (typeof a !== "object" || a === null || !Number.isSafeInteger(a.sequenceNumber) || typeof ts !== "string") return undefined
   try {
     return {
       sequenceNumber: a.sequenceNumber as number,
-      consensusTimestamp: typeof a.consensusTimestamp === "string" ? a.consensusTimestamp : null,
       envelope: { v: 1, ts, event: validateEvent(a.envelope?.event) },
     }
   } catch {

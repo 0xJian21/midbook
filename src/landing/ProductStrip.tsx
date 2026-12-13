@@ -3,7 +3,6 @@ import fill from "@/assets/shots/fill.jpg"
 import lp from "@/assets/shots/lp.jpg"
 import permissions from "@/assets/shots/permissions.jpg"
 import positions from "@/assets/shots/positions.jpg"
-import receipt from "@/assets/shots/receipt.jpg"
 
 // A moving strip of real Midbook screens, taken from the app against live data.
 const SHOTS = [
@@ -11,7 +10,6 @@ const SHOTS = [
   { src: positions, label: "Portfolio: every wallet in your book" },
   { src: fill, label: "Hedge: perp plus prediction market, filled on testnet" },
   { src: lp, label: "LP and margin: hedge a Uniswap position" },
-  { src: receipt, label: "Receipts on Hedera, verified" },
   { src: permissions, label: "Permissions: your caps, one approval per order" },
 ]
 

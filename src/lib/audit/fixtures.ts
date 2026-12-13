@@ -1,13 +1,11 @@
 import type { AuditListItem } from "./client.ts"
 
-// Demo events shown when no topic is configured. Invented values, made-up address.
-// Never given HashScan links: they are not on any topic.
+// Demo events shown when the server keeps no trail (offline). Invented values, made-up address.
 const ADDRESS = "0x3333333333333333333333333333333333333333"
 
 export const DEMO_EVENTS: AuditListItem[] = [
   {
     sequenceNumber: 3,
-    consensusTimestamp: null,
     envelope: {
       v: 1,
       ts: "2026-12-05T09:30:00.000Z",
@@ -16,7 +14,6 @@ export const DEMO_EVENTS: AuditListItem[] = [
   },
   {
     sequenceNumber: 2,
-    consensusTimestamp: null,
     envelope: {
       v: 1,
       ts: "2026-12-05T09:15:00.000Z",
@@ -25,7 +22,6 @@ export const DEMO_EVENTS: AuditListItem[] = [
   },
   {
     sequenceNumber: 1,
-    consensusTimestamp: null,
     envelope: {
       v: 1,
       ts: "2026-12-05T09:00:00.000Z",

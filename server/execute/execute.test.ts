@@ -4,11 +4,12 @@ import path from "node:path"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { AuditEvent } from "../../src/lib/audit/audit.ts"
-import type { HcsClient } from "../../src/lib/audit/client.ts"
 import type { ExecuteBody } from "../../src/lib/execute.ts"
-import { createAuditService, type AuditService } from "../hcs/service.ts"
+import { recordingAudit } from "../audit/recording.ts"
+import type { AuditService } from "../audit/service.ts"
 import { FETCH_TIMEOUT_MS, type TypedDataSigner } from "../hl/exchange.ts"
 import { executeIntent, type ExecuteDeps } from "./execute.ts"
+import { createFreezeStore } from "./freeze.ts"
 import { createLedger } from "./ledger.ts"
 
 const NOW = Date.parse("2026-12-05T10:00:00.000Z")
@@ -46,7 +47,7 @@ let file: string
 let key: `0x${string}`
 let signer: TypedDataSigner
 let audit: AuditService
-let client: HcsClient & { submitMessage: ReturnType<typeof vi.fn> }
+let recorded: string[]
 let exchangeReply: unknown
 let fetchMock: ReturnType<typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>>
 
@@ -55,9 +56,7 @@ beforeEach(() => {
   file = path.join(dir, ".midbook", "m7-daily.json")
   key = generatePrivateKey()
   signer = privateKeyToAccount(key)
-  let seq = 0
-  client = { submitMessage: vi.fn(async () => ({ sequenceNumber: ++seq, consensusTimestamp: null })) }
-  audit = createAuditService({ client, fetch: vi.fn() as unknown as typeof fetch, getTopicId: () => "0.0.5", now: () => new Date(NOW) })
+  ;({ audit, recorded } = recordingAudit(() => new Date(NOW)))
   exchangeReply = filled
   fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url === INFO) {
@@ -72,6 +71,7 @@ beforeEach(() => {
 const deps = (over: Partial<ExecuteDeps> = {}): ExecuteDeps => ({
   audit,
   ledger: createLedger(file),
+  freeze: createFreezeStore(`${file}.freeze`),
   signer,
   fetch: fetchMock as unknown as typeof fetch,
   now: () => NOW,
@@ -91,6 +91,74 @@ async function forceApproval(b: ExecuteBody, over = {}): Promise<AuditService> {
   return { ...audit, recorded: async (id) => (id === b.eventId ? approvedEvent(b, over) : null) }
 }
 
+describe("executeIntent: freeze", () => {
+  it("refuses while frozen before any approval, ledger, signer or Hyperliquid call", async () => {
+    const recorded = vi.fn(async () => null)
+    const ledger = { executed: vi.fn(() => false), usedToday: vi.fn(() => 0), reserve: vi.fn(() => null), release: vi.fn() }
+    const signerSpy = { signTypedData: vi.fn() } as unknown as TypedDataSigner
+    const freeze = createFreezeStore(`${file}.freeze`)
+    freeze.set(true, NOW)
+    const r = await executeIntent(body, deps({ audit: { ...audit, recorded }, ledger, signer: signerSpy, freeze }))
+    expect(r).toEqual({ ok: false, error: "frozen" })
+    expect(recorded).not.toHaveBeenCalled()
+    expect(ledger.executed).not.toHaveBeenCalled()
+    expect(ledger.reserve).not.toHaveBeenCalled()
+    expect((signerSpy as unknown as { signTypedData: ReturnType<typeof vi.fn> }).signTypedData).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("a frozen refusal consumes nothing: the same approved intent executes once after unfreeze", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    freeze.set(true, NOW)
+    expect(await executeIntent(body, deps({ freeze }))).toEqual({ ok: false, error: "frozen" })
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+    freeze.set(false, NOW)
+    expect(await executeIntent(body, deps({ freeze }))).toMatchObject({ ok: true, status: "filled" })
+    expect(exchangeCalls()).toHaveLength(1)
+  })
+
+  it("a freeze set while the market is being read stops the order before the ledger and the signer", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    const inner = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === INFO && JSON.parse(init.body as string).type === "allMids") freeze.set(true, NOW)
+      return inner(url, init)
+    })
+    const sign = vi.spyOn(signer, "signTypedData")
+    expect(await executeIntent(body, deps({ freeze }))).toEqual({ ok: false, error: "frozen" })
+    expect(sign).not.toHaveBeenCalled()
+    expect(exchangeCalls()).toHaveLength(0)
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+  })
+
+  it("a freeze set while signing posts nothing and releases the reservation", async () => {
+    await approve()
+    const freeze = createFreezeStore(`${file}.freeze`)
+    const slow: TypedDataSigner = {
+      signTypedData: async (...a: Parameters<TypedDataSigner["signTypedData"]>) => {
+        const sig = await signer.signTypedData(...a)
+        freeze.set(true, NOW)
+        return sig
+      },
+    } as TypedDataSigner
+    expect(await executeIntent(body, deps({ freeze, signer: slow }))).toEqual({ ok: false, error: "frozen" })
+    expect(exchangeCalls()).toHaveLength(0)
+    expect(createLedger(file).executed("SOL-1764928800000")).toBe(false)
+    expect(createLedger(file).usedToday(NOW)).toBe(0)
+  })
+
+  it("stays frozen across a restart, and a corrupt freeze file blocks execution", async () => {
+    await approve()
+    createFreezeStore(`${file}.freeze`).set(true, NOW)
+    expect(await executeIntent(body, deps({ freeze: createFreezeStore(`${file}.freeze`) }))).toEqual({ ok: false, error: "frozen" })
+    fs.writeFileSync(`${file}.freeze`, "{corrupt")
+    expect(await executeIntent(body, deps({ freeze: createFreezeStore(`${file}.freeze`) }))).toEqual({ ok: false, error: "frozen" })
+    expect(exchangeCalls()).toHaveLength(0)
+  })
+})
+
 describe("executeIntent: happy path", () => {
   it("places one marketable IOC sell, returns only the outcome and posts one executed event", async () => {
     await approve()
@@ -102,7 +170,7 @@ describe("executeIntent: happy path", () => {
       orders: [{ a: 2, b: false, p: "99", s: "0.15", r: false, t: { limit: { tif: "Ioc" } } }],
       grouping: "na",
     })
-    const executed = JSON.parse(client.submitMessage.mock.calls.at(-1)![1] as string)
+    const executed = JSON.parse(recorded.at(-1)!)
     expect(executed).toMatchObject({
       type: "executed",
       intentId: "SOL-1764928800000",
@@ -130,7 +198,7 @@ describe("executeIntent: happy path", () => {
     const signedBody = () => JSON.parse((exchangeCalls()[0][1] as RequestInit).body as string)
     const r = JSON.stringify(await executeIntent(body, deps()))
     const { signature } = signedBody()
-    const posted = client.submitMessage.mock.calls.map((c) => c[1]).join()
+    const posted = recorded.join()
     for (const text of [r, posted]) {
       expect(text).not.toContain(key.slice(2))
       expect(text).not.toContain(signature.r.slice(2))
@@ -250,7 +318,7 @@ describe("executeIntent: duplicates", () => {
     exchangeReply = { status: "ok", response: { type: "order", data: { statuses: [{ error: "Order could not immediately match against any resting orders." }] } } }
     expect(await executeIntent(body, deps())).toEqual({ ok: true, status: "error", error: "no_match" })
     expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "duplicate" })
-    expect(client.submitMessage.mock.calls.map((c) => JSON.parse(c[1] as string).type)).not.toContain("executed")
+    expect(recorded.map((m) => JSON.parse(m).type)).not.toContain("executed")
   })
 })
 
