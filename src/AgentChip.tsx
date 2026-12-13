@@ -4,7 +4,7 @@ import { BrandMark } from "@/BrandMark"
 import { ensAppUrl } from "@/lib/ens"
 import { useAgentEns } from "@/lib/useAgentEns"
 
-const RECORD_LABEL = { description: "Description", url: "URL", "hedera-topic": "Hedera topic", permissions: "Permissions" } as const
+const RECORD_LABEL = { description: "Description", url: "URL", permissions: "Permissions" } as const
 
 // The agent's ENS identity in the console header: its name, and its text records on click.
 export function AgentChip({ collapsed = false }: { collapsed?: boolean }) {

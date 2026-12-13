@@ -85,7 +85,7 @@ test("reloading with stored decisions posts nothing and keeps the cards", async 
 test("a failed post shows a small line and does not break the console", async ({ page }) => {
   await page.route("**/api/audit", (route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { configured: true, network: "testnet", topicId: "0.0.7654321", events: [] } })
+      ? route.fulfill({ json: { configured: true, events: [] } })
       : route.fulfill({ status: 503, json: { ok: false, error: "not_configured" } }),
   )
   await page.goto("/app/portfolio?demo=1&tab=positions")
@@ -115,7 +115,7 @@ test("approve sends the server's token in a header, not in the event, and a lost
 test("when the drafted post fails there is no token: the card says to state the intent again", async ({ page }) => {
   await page.route("**/api/audit", (route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { configured: true, network: "testnet", topicId: "0.0.7654321", events: [] } })
+      ? route.fulfill({ json: { configured: true, events: [] } })
       : route.fulfill({ status: 503, json: { ok: false, error: "not_configured" } }),
   )
   await page.goto("/app/portfolio?demo=1&tab=positions")

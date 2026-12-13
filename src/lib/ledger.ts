@@ -1,8 +1,7 @@
 // The agent ledger: a session's decision trail (the news it cited, the markets it read, the tool reads,
-// the intents and the permission in force), hashed. The hash and the counts go on Hedera as one message; the trail
+// the intents and the permission in force), hashed. The hash and the counts go in the audit log as one event; the trail
 // stays in this browser, so anyone holding it can recompute the hash and compare.
 import { sortKeys } from "./audit/audit"
-import { sha256Hex } from "./audit/receipt"
 import type { Session } from "./chatStore"
 import type { Permissions } from "./permissions"
 
@@ -52,9 +51,14 @@ export function trailOf(s: Session, p: Permissions): Trail {
   }
 }
 
+async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("")
+}
+
 export const trailHash = (t: Trail) => sha256Hex(JSON.stringify(sortKeys(t)))
 
-// The message that goes on Hedera: the hash and counts, never the trail itself (it can hold story titles and URLs).
+// The event that goes in the audit log: the hash and counts, never the trail itself (it can hold story titles and URLs).
 export async function ledgerEvent(t: Trail) {
   return {
     type: "session_ledger" as const,

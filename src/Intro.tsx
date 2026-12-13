@@ -7,8 +7,8 @@ const SLIDES = [
   { kicker: "The problem", title: "Your hedge drifts every day.", body: "Long spot, short the perp on Hyperliquid. Funding flips, prices move, and you find out near liquidation." },
   { kicker: "Midbook", title: "An agent for your whole on-chain portfolio.", body: "It reads your wallets, explains what's off in plain dollars, and states every fix as an intent you approve once." },
   { kicker: "In dollars", title: "You hold 103 SOL. A 10% drop costs $1,030.", body: "After one $300 order the perp short pays it back. Net: $0. Inside your $500 cap." },
-  { kicker: "Trust", title: "No keys. Never withdraws. Provable.", body: "One single-use approval per move, one order on Hyperliquid testnet, and every step on Hedera, signed off by midbook.eth." },
-  { kicker: "Built on", title: "Hyperliquid · Uniswap · Hedera · ENS", body: "Live demo next." },
+  { kicker: "Trust", title: "No keys. Never withdraws. Capped.", body: "One single-use approval per move, one order on Hyperliquid testnet, and every step in the audit log." },
+  { kicker: "Built on", title: "Hyperliquid · Uniswap · ENS", body: "Live demo next." },
 ]
 const STEP_MS = 5000
 

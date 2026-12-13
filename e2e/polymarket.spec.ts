@@ -4,7 +4,7 @@ import { mockAuditPosting } from "./fixtures/mock-audit"
 import { mockInfo } from "./fixtures/mock-info"
 
 // Polymarket trends turned into preview-only suggestions. /api/polymarket/trending and the Hyperliquid
-// info API are mocked: nothing here reaches Polymarket, Hyperliquid, Hedera or a chain. Nothing can execute.
+// info API are mocked: nothing here reaches Polymarket, Hyperliquid or a chain. Nothing can execute.
 const market = (id: string, question: string, yes: number, volume24h: number, underlying = "ETH") => ({
   id,
   question,

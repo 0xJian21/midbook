@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, postDraftEvent, subscribePosted } from "@/lib/audit/postEvent"
-import { HederaReceipt } from "@/HederaReceipt"
 import { targetLabel } from "@/lib/chatAgent"
 import type { Session } from "@/lib/chatStore"
 import { decideAndEmit, ruleLine, type Draft } from "@/lib/draft"
@@ -516,7 +515,6 @@ export function PerpLegCard({
               The server has not recorded this approval yet, so Execute is unavailable.
             </p>
           ))}
-        <HederaReceipt id={d.id} />
         <p className="text-sm text-muted-foreground">
           {denied ? "Nothing is sent to the exchange." : d.status === "drafted" ? "Approving records your decision only. Nothing is sent to the exchange." : ""}
         </p>

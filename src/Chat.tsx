@@ -21,7 +21,6 @@ import { getWallet, logIn, subscribeWallet } from "@/lib/wallet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { approvalLost, approvalRecorded, getPosted, subscribePosted } from "@/lib/audit/postEvent"
-import { HederaReceipt } from "@/HederaReceipt"
 import { hedgeImpact } from "@/lib/hedgeImpact"
 import { SessionLedger } from "@/SessionLedger"
 import { targetLabel } from "@/lib/chatAgent"
@@ -743,7 +742,6 @@ function PlanView({ m, s, latest, inlinePanel }: { m: PlanMessage; s: Session; l
               The server has not recorded this approval yet, so Execute is unavailable.
             </p>
           ))}
-        <HederaReceipt id={d.id} />
       </DraftCard>
     </div>
   )

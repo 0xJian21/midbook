@@ -5,7 +5,6 @@ import { BrandMark } from "@/BrandMark"
 import fillShot from "@/assets/shots/fill.jpg"
 import lpShot from "@/assets/shots/lp.jpg"
 import positionsShot from "@/assets/shots/positions.jpg"
-import receiptShot from "@/assets/shots/receipt.jpg"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { fetchConnectors, hasTest, runConnectorTest, type Connector, type ConnectorStatus, type TestResult } from "@/lib/connectors"
@@ -18,7 +17,6 @@ const KIND: Record<string, Kind> = {
   hyperliquid: "connector",
   polymarket: "connector",
   uniswap: "connector",
-  hedera: "connector",
   ens: "connector",
   news: "connector",
   mcp: "skill",
@@ -32,7 +30,6 @@ const SITE: Partial<Record<string, { href: string; label: string }>> = {
   hyperliquid: { href: "https://app.hyperliquid.xyz", label: "Open Hyperliquid" },
   polymarket: { href: "https://polymarket.com", label: "Open Polymarket" },
   uniswap: { href: "https://app.uniswap.org", label: "Open Uniswap" },
-  hedera: { href: "https://hashscan.io/testnet/topic/0.0.11719294", label: "Open on HashScan" },
   ens: { href: "https://sepolia.app.ens.domains/", label: "Open ENS" },
   mcp: { href: "https://github.com/0xJian21/midbook#commands", label: "Install" },
   x402: { href: "https://www.x402.org", label: "About x402" },
@@ -43,7 +40,6 @@ const SCREEN: Partial<Record<string, { src: string; alt: string }>> = {
   hyperliquid: { src: positionsShot, alt: "Midbook Portfolio reading Hyperliquid positions" },
   polymarket: { src: fillShot, alt: "A perp hedged with a Polymarket market in Midbook chat" },
   uniswap: { src: lpShot, alt: "A Uniswap v3 position hedged in Midbook" },
-  hedera: { src: receiptShot, alt: "A Hedera receipt, verified, in Midbook chat" },
 }
 // Venues on the way: listed greyed, never clickable.
 const SOON = ["Lighter", "Aster", "Paradex", "Bybit"]
@@ -232,13 +228,6 @@ const FLOWS: Record<string, Flow> = {
       { text: <>Nothing to connect: quotes are read from <Hi>Uniswap v3</Hi> on Ethereum.</> },
       { text: <>Ask in chat for a quote.</> },
       { text: <>The quote shows the price, the fee tier and the route before anything moves.</> },
-    ],
-  },
-  hedera: {
-    steps: [
-      { text: <>Every intent, approval and fill is posted to a <Hi>Hedera testnet</Hi> topic.</> },
-      { text: <>Open the <Hi>Receipt on Hedera</Hi> on a filled order and press Verify, or check it on HashScan.</> },
-      { text: <>Anyone can read the log; nobody can edit it.</> },
     ],
   },
   ens: {

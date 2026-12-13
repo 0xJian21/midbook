@@ -98,7 +98,7 @@ export function SettingsModal() {
 
 // The agent card (ENS on Sepolia): every value is read live from the name's resolver through /api/ens?agent=1.
 // Nothing here is hard-coded; while asking it says so, and a name that does not resolve says that.
-const AGENT_RECORD_LABEL = { description: "Description", url: "URL", "hedera-topic": "Hedera audit topic", permissions: "Permissions" } as const
+const AGENT_RECORD_LABEL = { description: "Description", url: "URL", permissions: "Permissions" } as const
 function AgentCard() {
   const a = useAgentEns()
   if (a === undefined)
@@ -127,7 +127,7 @@ function AgentCard() {
               to <span className="font-figure text-foreground" data-testid="agent-card-address">{`${a.address.slice(0, 6)}…${a.address.slice(-4)}`}</span>
             </>
           ) : null}
-          . It signs off every Hedera receipt, so anyone can check which agent made a move.
+          .
         </p>
         <a href={ensAppUrl(a)} target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline-offset-4 hover:underline">
           Open {a.name} in the ENS app

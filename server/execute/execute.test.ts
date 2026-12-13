@@ -4,9 +4,9 @@ import path from "node:path"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { AuditEvent } from "../../src/lib/audit/audit.ts"
-import type { HcsClient } from "../../src/lib/audit/client.ts"
 import type { ExecuteBody } from "../../src/lib/execute.ts"
-import { createAuditService, type AuditService } from "../hcs/service.ts"
+import { recordingAudit } from "../audit/recording.ts"
+import type { AuditService } from "../audit/service.ts"
 import { FETCH_TIMEOUT_MS, type TypedDataSigner } from "../hl/exchange.ts"
 import { executeIntent, type ExecuteDeps } from "./execute.ts"
 import { createFreezeStore } from "./freeze.ts"
@@ -47,7 +47,7 @@ let file: string
 let key: `0x${string}`
 let signer: TypedDataSigner
 let audit: AuditService
-let client: HcsClient & { submitMessage: ReturnType<typeof vi.fn> }
+let recorded: string[]
 let exchangeReply: unknown
 let fetchMock: ReturnType<typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>>
 
@@ -56,9 +56,7 @@ beforeEach(() => {
   file = path.join(dir, ".midbook", "m7-daily.json")
   key = generatePrivateKey()
   signer = privateKeyToAccount(key)
-  let seq = 0
-  client = { submitMessage: vi.fn(async () => ({ sequenceNumber: ++seq, consensusTimestamp: null })) }
-  audit = createAuditService({ client, fetch: vi.fn() as unknown as typeof fetch, getTopicId: () => "0.0.5", now: () => new Date(NOW) })
+  ;({ audit, recorded } = recordingAudit(() => new Date(NOW)))
   exchangeReply = filled
   fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url === INFO) {
@@ -172,7 +170,7 @@ describe("executeIntent: happy path", () => {
       orders: [{ a: 2, b: false, p: "99", s: "0.15", r: false, t: { limit: { tif: "Ioc" } } }],
       grouping: "na",
     })
-    const executed = JSON.parse(client.submitMessage.mock.calls.at(-1)![1] as string)
+    const executed = JSON.parse(recorded.at(-1)!)
     expect(executed).toMatchObject({
       type: "executed",
       intentId: "SOL-1764928800000",
@@ -200,7 +198,7 @@ describe("executeIntent: happy path", () => {
     const signedBody = () => JSON.parse((exchangeCalls()[0][1] as RequestInit).body as string)
     const r = JSON.stringify(await executeIntent(body, deps()))
     const { signature } = signedBody()
-    const posted = client.submitMessage.mock.calls.map((c) => c[1]).join()
+    const posted = recorded.join()
     for (const text of [r, posted]) {
       expect(text).not.toContain(key.slice(2))
       expect(text).not.toContain(signature.r.slice(2))
@@ -320,7 +318,7 @@ describe("executeIntent: duplicates", () => {
     exchangeReply = { status: "ok", response: { type: "order", data: { statuses: [{ error: "Order could not immediately match against any resting orders." }] } } }
     expect(await executeIntent(body, deps())).toEqual({ ok: true, status: "error", error: "no_match" })
     expect(await executeIntent(body, deps())).toEqual({ ok: false, error: "duplicate" })
-    expect(client.submitMessage.mock.calls.map((c) => JSON.parse(c[1] as string).type)).not.toContain("executed")
+    expect(recorded.map((m) => JSON.parse(m).type)).not.toContain("executed")
   })
 })
 

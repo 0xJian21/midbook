@@ -4,7 +4,7 @@ import { AuditError, INTENT_ID_RE, validateEvent, type AuditEvent } from "../../
 import type { ExecuteRefusal, ExecuteReply } from "../../src/lib/execute.ts"
 import { DEFAULT_POLICY_CONFIG } from "../../src/lib/policy/config.ts"
 import { evaluateOrder } from "../../src/lib/policy/policy.ts"
-import type { AuditService } from "../hcs/service.ts"
+import type { AuditService } from "../audit/service.ts"
 import {
   HlError,
   buildOrder,
@@ -132,7 +132,7 @@ async function run(body: unknown, deps: ExecuteDeps): Promise<ExecuteReply> {
     scope: "testnet",
   })
   const audit = posted.ok
-    ? { audit: { sequenceNumber: posted.sequenceNumber, consensusTimestamp: posted.consensusTimestamp, envelope: { v: 1, ts: posted.ts, event: posted.event } } }
+    ? { audit: { sequenceNumber: posted.sequenceNumber, envelope: { v: 1, ts: posted.ts, event: posted.event } } }
     : {}
   return { ok: true, ...outcome, ...audit }
 }

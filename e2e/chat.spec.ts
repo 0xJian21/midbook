@@ -4,7 +4,7 @@ import { mockAuditPosting } from "./fixtures/mock-audit"
 import { mockInfo } from "./fixtures/mock-info"
 
 // Everything external is mocked: the Hyperliquid info API, /api/explain, /api/execute-preview, /api/audit,
-// /api/execute and the read-only quote and ENS routes. Nothing here reaches Hyperliquid, Hedera or a chain.
+// /api/execute and the read-only quote and ENS routes. Nothing here reaches Hyperliquid or a chain.
 const explained = {
   whatsOff: "ETH drift is +30.00%, over the 2% threshold, so ETH is under-hedged.",
   whyItMatters: "About $90.00 of ETH is not offset by the short.",
@@ -14,7 +14,6 @@ const explained = {
 
 const executedRow = {
   sequenceNumber: 205,
-  consensusTimestamp: null,
   envelope: {
     v: 1,
     ts: "2026-12-05T10:01:00.000Z",
@@ -122,29 +121,14 @@ test("a fresh chat: address, tool cards, explain, intent, approve, testnet fill,
   expect(executed).toHaveLength(1)
   expect(executed[0]).toMatchObject({ underlying: "ETH", market: "ETH", side: "sell", notionalUsd: 90, scope: "live" })
   expect(exchange).toHaveLength(0)
-  // Receipt on Hedera: the intent and the approval, each with its hash; Verify re-reads them from the mirror node.
-  const receipt = page.getByTestId("hedera-receipt")
-  await expect(receipt.getByTestId("hedera-receipt-row")).toHaveText([/Intent\s*#101\s*[0-9a-f]{8}…/, /Your approval\s*#102/])
-  await expect(receipt.getByTestId("hedera-receipt-link")).toHaveAttribute("href", "https://hashscan.io/testnet/topic/0.0.7654321")
-  await expect(receipt).toContainText("Every move the agent makes is provable on Hedera.")
-  await receipt.getByTestId("hedera-receipt-verify").click()
-  await expect(receipt.getByTestId("hedera-receipt-verified")).toBeVisible()
-  // A message that no longer matches the local record is called out.
-  posts.onChain.set(102, posts.onChain.get(102)!.replace('"notionalUsd":90', '"notionalUsd":9000'))
-  await receipt.getByTestId("hedera-receipt-verify").click()
-  await expect(receipt.getByTestId("hedera-receipt-row").nth(1)).toContainText("Does not match the record on Hedera")
-  await expect(receipt.getByTestId("hedera-receipt-verified")).toHaveCount(0)
-
-  // The agent ledger anchors the session's decision trail as one message: the hash and counts only.
+  // The agent ledger records the session's decision trail as one event: the hash and counts only.
   const ledger = page.getByTestId("session-ledger")
   await expect(ledger.getByTestId("session-ledger-counts")).toContainText("1 intent ·")
   await ledger.getByTestId("session-ledger-anchor").click()
-  await expect(ledger.getByTestId("session-ledger-anchor")).toHaveText("Anchored")
-  const anchored = posts.at(-1)!
-  expect(anchored).toMatchObject({ type: "session_ledger", trailHash: expect.stringMatching(/^[0-9a-f]{64}$/) })
-  expect(JSON.stringify(anchored)).not.toContain("Read Hyperliquid")
-  await ledger.getByTestId("ledger-receipt-verify").click()
-  await expect(ledger.getByTestId("ledger-receipt-verified")).toBeVisible()
+  await expect(ledger.getByTestId("session-ledger-anchor")).toHaveText("Recorded")
+  const recorded = posts.at(-1)!
+  expect(recorded).toMatchObject({ type: "session_ledger", trailHash: expect.stringMatching(/^[0-9a-f]{64}$/) })
+  expect(JSON.stringify(recorded)).not.toContain("Read Hyperliquid")
   await ledger.getByTestId("session-ledger-toggle").click()
   await expect(ledger.getByTestId("session-ledger-trail")).toContainText("Read Hyperliquid positions")
   await expect(panel.getByTestId("result-status")).toHaveText("Filled on testnet")

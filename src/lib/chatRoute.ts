@@ -50,7 +50,7 @@ export const HELP_TEXT =
   "I'm Midbook, an agent for your on-chain portfolio. Add a wallet in Portfolio or paste a Hyperliquid address (0x…) and I'll read its positions, group your spot + perp hedges, check funding, liquidation distance and your caps, explain what's off, and state a fix for you to approve. I don't chat about anything else, and I never ask for keys."
 
 export const TRUST_TEXT =
-  "Midbook is read-only by default and can never withdraw. When a fix is needed I state it as an intent: the size, the drift before and after, and the verdict against your caps ($500 per order, $2,000 per day, Hyperliquid testnet only). You approve each move with a single-use approval that expires; nothing standing is kept. Every intent, approval and fill is written to the Hedera testnet audit log."
+  "Midbook is read-only by default and can never withdraw. When a fix is needed I state it as an intent: the size, the drift before and after, and the verdict against your caps ($500 per order, $2,000 per day, Hyperliquid testnet only). You approve each move with a single-use approval that expires; nothing standing is kept. Every intent, approval and fill is written to the audit log."
 
 export const SECRET_TEXT =
   "I never ask for, accept or store seed phrases or private keys, and you should never paste one here. Midbook reads public data only; when an action is needed you give it a single-use approval."

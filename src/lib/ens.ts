@@ -17,11 +17,11 @@ export const fetchEnsIdentity = (address: string, doFetch: typeof fetch = fetch)
 // The agent's own name: on Sepolia for the testnet subname, with its text records. One read per page.
 export type AgentEns = EnsIdentity & {
   network: "mainnet" | "sepolia"
-  records: Partial<Record<"description" | "url" | "hedera-topic" | "permissions", string>>
+  records: Partial<Record<"description" | "url" | "permissions", string>>
   // The address the name resolves to, read live; null when the read did not return one.
   address?: string | null
 }
-const RECORD_KEYS = ["description", "url", "hedera-topic", "permissions"] as const
+const RECORD_KEYS = ["description", "url", "permissions"] as const
 let agentRequest: Promise<AgentEns | null> | null = null
 export function fetchAgentEns(doFetch?: typeof fetch): Promise<AgentEns | null> {
   // Cached for the page; an injected fetch (tests) always reads afresh.

@@ -1,8 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { HcsConfigError } from "../hcs/config.ts"
 import { validateEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
 import { isRecordableDraftEvent } from "../../src/lib/audit/draftEvents.ts"
-import type { AuditService, PostError } from "../hcs/service.ts"
+import type { AuditService, PostError } from "../audit/service.ts"
 import { createApprovalTokens, type ApprovalTokens } from "./approval-tokens.ts"
 
 // `close` asks the transport to send `Connection: close` and drop the request, because an unread
@@ -15,8 +14,6 @@ const POST_STATUS: Record<PostError, number> = {
   invalid_event: 400,
   message_too_large: 413,
   post_cap_reached: 429,
-  not_configured: 503,
-  hcs_submit_failed: 502,
 }
 
 export type AuditRequest = {
@@ -26,7 +23,7 @@ export type AuditRequest = {
     origin?: string
     "content-type"?: string
     "content-length"?: string
-    // The approval token, sent only with kind "approved". Never part of the HCS message.
+    // The approval token, sent only with kind "approved". Never part of the recorded event.
     "x-midbook-approval"?: string | string[]
     // The operator token, sent only to unfreeze via /api/freeze.
     "x-midbook-freeze-token"?: string | string[]
@@ -39,7 +36,7 @@ export type AuditRequest = {
 export const fail = (status: number, error: string): Reply => ({ status, json: { ok: false, error } })
 const tooLarge = (): Reply => ({ ...fail(413, "body_too_large"), close: true })
 
-// POST can spend testnet HBAR, so a page from another origin must not be able to trigger it.
+// POST records an audit event, so a page from another origin must not be able to trigger it.
 function sameOrigin(h: AuditRequest["headers"]): boolean {
   if (!h?.origin || !h.host) return false
   try {
@@ -114,7 +111,7 @@ async function handlePost(
   if (e.kind === "approved") tokens.consume(e)
   // Issued with the response to the first recorded drafted post for an intent M6 allows. A repeated
   // drafted post gets a fresh one only by presenting the intent's current token (an expired one
-  // counts): the event id is public on the topic once recorded, so it alone proves nothing.
+  // counts): the event id is public in the trail once recorded, so it alone proves nothing.
   const stated = e.kind === "drafted" && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
   const approvalToken = !stated ? undefined : !r.duplicate ? tokens.issue(e) : header && tokens.renew(e, header)
   return { status: 200, json: approvalToken ? { ...r, approvalToken } : r }
@@ -128,14 +125,8 @@ export async function handleAudit(
 ): Promise<Reply> {
   if (req.method === "POST") return handlePost(service, req, offline, tokens)
   if (req.method !== "GET") return fail(405, "method_not_allowed")
-  try {
-    if (offline) return { status: 200, json: { configured: false, network: "testnet", topicId: null, events: [] } }
-    return { status: 200, json: await service.list() }
-  } catch (e) {
-    // Fixed codes only: never echo error text.
-    if (e instanceof HcsConfigError) return fail(503, "not_configured")
-    return fail(502, "mirror_unavailable")
-  }
+  if (offline) return { status: 200, json: { configured: false, events: [] } }
+  return { status: 200, json: await service.list() }
 }
 
 // Buffers at most MAX_BODY_BYTES; null when the body is bigger. Reading stops at the first chunk
