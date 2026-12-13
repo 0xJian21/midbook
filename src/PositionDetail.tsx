@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 import { Link } from "react-router"
 import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -152,8 +153,8 @@ export function DetailSheet({ onClose, extra, ...props }: Props & { onClose: () 
     else return
     e.preventDefault()
   }
-  return (
-    <div className="fixed inset-0 z-50">
+  return createPortal(
+    <div className="dark fixed inset-0 z-50 font-brand text-foreground">
       <button type="button" tabIndex={-1} aria-label="Close details" className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
         ref={ref}
@@ -164,6 +165,7 @@ export function DetailSheet({ onClose, extra, ...props }: Props & { onClose: () 
         className="card absolute inset-x-0 bottom-0 max-h-[85vh] space-y-4 overflow-y-auto rounded-b-none bg-raised p-4"
         data-testid="position-detail-sheet"
       >
+        <span className="mx-auto -mt-1 block h-1 w-10 rounded-full bg-muted-foreground/40" aria-hidden="true" data-testid="sheet-handle" />
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-title font-semibold">{props.row.coin} position</h2>
           <Button type="button" variant="ghost" size="icon" aria-label="Close" data-autofocus onClick={onClose}>
@@ -173,6 +175,7 @@ export function DetailSheet({ onClose, extra, ...props }: Props & { onClose: () 
         <Body {...props} />
         {extra}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

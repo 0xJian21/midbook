@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { dustMeta } from "./fixtures/dust"
 import { mockInfo } from "./fixtures/mock-info"
 import { defaults, ONE, perUser, TWO } from "./fixtures/watchlist"
@@ -37,6 +37,12 @@ test.afterEach(() => {
 })
 
 const rowIds = (page: Page) => page.locator('[data-testid^="pf-row-"]')
+const expectAnchoredToBottom = async (page: Page, sheet: Locator) => {
+  const [box, viewport] = [await sheet.boundingBox(), page.viewportSize()!]
+  expect(Math.abs(box!.y + box!.height - viewport.height)).toBeLessThanOrEqual(1)
+  expect(box!.x).toBe(0)
+  expect(box!.width).toBe(viewport.width)
+}
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 const legs = (page: Page) => page.getByTestId("positions-segment-legs").click()
 const predictions = (page: Page) => page.getByTestId("positions-segment-predictions").click()
@@ -250,6 +256,11 @@ test("390px: the filter icon opens a sheet with Venue, Sort and Hide small", asy
   await expect(sheet.getByTestId("pf-venue-All")).toBeVisible()
   await expect(sheet.getByTestId("pf-sort")).toBeVisible()
   await expect(sheet.getByTestId("pf-hide-small")).toBeVisible()
+  await expectAnchoredToBottom(page, sheet)
+  await expect(sheet.getByTestId("sheet-handle")).toBeVisible()
+  await page.getByRole("button", { name: "Close filters" }).click({ position: { x: 190, y: 40 } })
+  await expect(sheet).toHaveCount(0)
+  await page.getByTestId("positions-filter-open").click()
   await page.keyboard.press("Escape")
   await expect(sheet).toHaveCount(0)
 })
@@ -260,6 +271,8 @@ test("390px: a group card opens the detail sheet with grouped facts", async ({ p
   await page.getByTestId("group-ETH").getByRole("button", { name: "ETH details" }).click()
   const sheet = page.getByTestId("position-detail-sheet")
   await expect(sheet).toBeVisible()
+  await expectAnchoredToBottom(page, sheet)
+  await expect(sheet.getByTestId("sheet-handle")).toBeVisible()
   for (const title of ["Position", "Risk", "Income"]) await expect(sheet.getByRole("heading", { name: title, exact: true })).toBeVisible()
   expect(await noSidewaysScroll(page)).toBe(true)
   await page.keyboard.press("Escape")
@@ -341,6 +354,7 @@ test("a failed wallet turns the header to dashes while the loaded wallet's rows 
   // Two failed requests are expected: the info API answers 500 for the failed wallet.
   errors = errors.filter((e) => !e.includes("500"))
 })
+
 
 // Hero anchors and the secondary stats: no value overflows its box and no two value boxes intersect.
 const heroValues = (page: Page) => page.getByTestId("portfolio-hero").locator("p.num, dd.num")

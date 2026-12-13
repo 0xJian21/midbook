@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { Search, SlidersHorizontal, X } from "lucide-react"
 import { Popover } from "@/Popover"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -193,10 +194,12 @@ export function PositionsToolbar({ segment, onSegment, filters, onFilters, sort,
 function FilterSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus(), [])
-  return (
-    <div className="fixed inset-0 z-50" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+  // Portalled: the sticky toolbar's backdrop blur would otherwise be the containing block of this fixed layer.
+  return createPortal(
+    <div className="dark fixed inset-0 z-50 font-brand text-foreground" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <button type="button" tabIndex={-1} aria-label="Close filters" className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-label="Filters" className="card absolute inset-x-0 bottom-0 space-y-4 rounded-b-none bg-raised p-4" data-testid="positions-filter-sheet">
+        <span className="mx-auto -mt-1 block h-1 w-10 rounded-full bg-muted-foreground/40" aria-hidden="true" data-testid="sheet-handle" />
         <div className="flex items-center justify-between">
           <h2 className="text-title font-semibold">Filters</h2>
           <button type="button" aria-label="Close" data-autofocus onClick={onClose} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-accent focus-visible:ring-2 focus-visible:ring-accent">
@@ -205,6 +208,7 @@ function FilterSheet({ onClose, children }: { onClose: () => void; children: Rea
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
