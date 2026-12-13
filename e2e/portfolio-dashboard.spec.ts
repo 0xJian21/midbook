@@ -341,3 +341,36 @@ test("a failed wallet turns the header to dashes while the loaded wallet's rows 
   // Two failed requests are expected: the info API answers 500 for the failed wallet.
   errors = errors.filter((e) => !e.includes("500"))
 })
+
+// Hero anchors and the secondary stats: no value overflows its box and no two value boxes intersect.
+const heroValues = (page: Page) => page.getByTestId("portfolio-hero").locator("p.num, dd.num")
+async function expectHeroFits(page: Page) {
+  const boxes = await heroValues(page).evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { overflow: el.scrollWidth > el.clientWidth, x: r.x, y: r.y, w: r.width, h: r.height }
+    }),
+  )
+  expect(boxes.length).toBeGreaterThanOrEqual(5)
+  for (const [i, a] of boxes.entries()) {
+    expect(a.overflow).toBe(false)
+    for (const b of boxes.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false)
+  }
+}
+
+for (const tab of ["overview", "positions"]) {
+  test(`hero values never overflow or overlap on ${tab} at 1440 with Signals open, 1024 and 390`, async ({ page }) => {
+    for (const [width, signals] of [[1440, true], [1024, false], [390, false]] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/app/portfolio?demo=1&tab=${tab}`)
+      await expect(page.getByTestId("portfolio-hero")).toBeVisible()
+      if (signals) {
+        await page.getByTestId("signals-toggle").click()
+        await expect(page.getByTestId("signals-aside")).toBeVisible()
+      }
+      await expect.poll(() => noSidewaysScroll(page)).toBe(true)
+      await expectHeroFits(page)
+    }
+  })
+}
+

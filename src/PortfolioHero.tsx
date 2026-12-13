@@ -32,9 +32,9 @@ function DeltaMeter({ pct: p }: { pct: number }) {
 
 function Mini({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 text-meta" data-testid={testId}>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="num text-foreground">{children}</dd>
+    <div className="flex items-center gap-2 text-meta" data-testid={testId}>
+      <dt className="whitespace-nowrap text-muted-foreground">{label}</dt>
+      <dd className="num whitespace-nowrap text-foreground">{children}</dd>
     </div>
   )
 }
@@ -50,12 +50,12 @@ export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Sum
   const drifting = s.netDeltaPct !== null && Math.abs(s.netDeltaPct) > DRIFT_ALERT_PCT
   const time = updatedAt === null ? null : new Date(updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
   return (
-    <section className="card space-y-4 p-4 md:p-6" aria-label="Portfolio summary" data-testid="portfolio-hero">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-12" data-testid="pf-summary">
-        <div className="col-span-2 min-w-0 space-y-1 md:col-span-5" data-testid="pf-net-worth">
+    <section className="card @container space-y-4 p-4 md:p-6" aria-label="Portfolio summary" data-testid="portfolio-hero">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-12" data-testid="pf-summary">
+        <div className="col-span-2 min-w-0 space-y-1 @3xl:col-span-5" data-testid="pf-net-worth">
           <dt className="caps-label">Net worth</dt>
           <dd>
-            <p className="num text-[32px] leading-9 font-semibold md:text-display-xl">
+            <p className="num text-[32px] leading-9 font-semibold whitespace-nowrap @3xl:text-display-xl">
               <Count value={s.netWorthUsd} fmt={heroUsd} />
             </p>
             <p className="text-meta text-muted-foreground">
@@ -64,10 +64,10 @@ export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Sum
             </p>
           </dd>
         </div>
-        <div className="col-span-1 min-w-0 space-y-1 md:col-span-4" data-testid="pf-net-delta">
+        <div className="col-span-1 min-w-0 space-y-1 @3xl:col-span-4" data-testid="pf-net-delta">
           <dt className="caps-label">Net delta</dt>
           <dd className="space-y-2">
-            <p className="num text-[24px] leading-8 font-semibold md:text-display-l">
+            <p className="num text-[24px] leading-8 font-semibold whitespace-nowrap @md:text-display-l">
               <Count value={s.netDeltaUsd} fmt={heroSignedUsd} />
             </p>
             {s.netDeltaPct !== null && <DeltaMeter pct={s.netDeltaPct} />}
@@ -81,10 +81,10 @@ export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Sum
             </p>
           </dd>
         </div>
-        <div className="col-span-1 min-w-0 space-y-1 md:col-span-3" data-testid="pf-margin">
-          <dt className="caps-label">Margin used</dt>
+        <div className="col-span-1 min-w-0 space-y-1 @3xl:col-span-3" data-testid="pf-margin">
+          <dt className="caps-label whitespace-nowrap">Margin used</dt>
           <dd className="space-y-2">
-            <p className="num text-[24px] leading-8 font-semibold md:text-display-l">{s.marginUsedPct === null ? dash : unsignedPct(s.marginUsedPct, 1)}</p>
+            <p className="num text-[24px] leading-8 font-semibold whitespace-nowrap @md:text-display-l">{s.marginUsedPct === null ? dash : unsignedPct(s.marginUsedPct, 1)}</p>
             {s.marginUsedPct !== null && s.marginTone !== null && (
               <div className="h-1.5 overflow-hidden rounded-full bg-raised" role="img" aria-label={`Margin used ${s.marginUsedPct.toFixed(1)}%`}>
                 <span className={`block h-full ${MARGIN_BAR[s.marginTone]}`} style={{ width: `${Math.min(100, s.marginUsedPct)}%` }} />
@@ -97,7 +97,7 @@ export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Sum
           </dd>
         </div>
       </dl>
-      <dl className="flex gap-x-6 overflow-x-auto border-t border-hairline pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="pf-secondary">
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t border-hairline pt-3" data-testid="pf-secondary">
         <Mini label="Spot / Perp" testId="pf-spot-perp">
           {spotShare === null ? (
             dash
