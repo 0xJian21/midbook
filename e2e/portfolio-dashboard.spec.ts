@@ -42,7 +42,7 @@ const settledSummary = async (page: Page) => {
   let last = ""
   await expect
     .poll(async () => {
-      const now = await summary.innerText()
+      const now = (await summary.textContent()) ?? ""
       const settled = now === last
       last = now
       return settled
