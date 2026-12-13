@@ -43,7 +43,7 @@ function Mini({ label, testId, children }: { label: string; testId: string; chil
 export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Summary; pending: boolean; updatedAt: number | null }) {
   if (pending)
     return (
-      <div className="card h-48 animate-pulse" data-testid="pf-summary-loading" aria-busy="true" />
+      <div className="card h-48 animate-pulse motion-reduce:animate-none" data-testid="pf-summary-loading" aria-busy="true" />
     )
   const spotShare = per(s.spotNotionalUsd, s.perpNotionalUsd)
   const bias = s.netDeltaPct === null ? null : Math.abs(s.netDeltaPct) < 1 ? "neutral" : s.netDeltaPct > 0 ? "net long" : "net short"

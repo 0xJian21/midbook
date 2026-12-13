@@ -100,7 +100,7 @@ function Body({ row, coverage, history, range }: { row: PortfolioRow; coverage: 
             </>
           )}
           {hedgeable && (
-            <Fact label={`Funding − fees (${range})`}>
+            <Fact label={`Funding − fees (${range})`} testId="pf-d-net">
               {net === null ? <Unavailable what="Funding minus fees" tip="No funding and fee history for this range." /> : signedUsd(net)}
             </Fact>
           )}

@@ -43,8 +43,13 @@ function LegsBar({ g }: { g: HedgeGroup }) {
         <div className="h-1 rounded-full bg-long" style={{ width: w(spot) }} />
         <div className="h-1 rounded-full bg-short" style={{ width: w(g.perpShortNotional) }} />
       </div>
-      <p className="num text-meta text-muted-foreground">
-        {size(Number(g.spot?.total ?? 0))} · {compactMoney(g.spotNotional)} / {size(Math.abs(Number(g.perp?.szi ?? 0)))} · {compactMoney(g.perpShortNotional)}
+      <p className="num flex flex-wrap gap-x-1 text-meta text-muted-foreground">
+        <span className="whitespace-nowrap">
+          {size(Number(g.spot?.total ?? 0))} · {compactMoney(g.spotNotional)} /
+        </span>
+        <span className="whitespace-nowrap">
+          {size(Math.abs(Number(g.perp?.szi ?? 0)))} · {compactMoney(g.perpShortNotional)}
+        </span>
       </p>
     </div>
   )
@@ -197,10 +202,10 @@ export function HedgeGroups({
   if (groups.length === 0) return null
   return (
     <section className="space-y-4" aria-label="Hedge groups">
-      <div className="card overflow-hidden">
-        <h2 className="px-4 pt-4 pb-2 text-title font-semibold md:px-6 md:pt-5">Hedge groups</h2>
+      <div className={wide ? "card overflow-hidden" : ""}>
+        <h2 className="px-1 pb-2 text-title font-semibold lg:px-6 lg:pt-5">Hedge groups</h2>
         {hedged.length === 0 ? (
-          <p className="px-4 pb-4 text-body text-muted-foreground md:px-6">No spot + perp short pairs.</p>
+          <p className="card p-4 text-body text-muted-foreground">No spot + perp short pairs.</p>
         ) : (
           <div data-testid="hedge-groups-table">
             <div className={`hidden gap-x-3 border-b border-hairline px-4 py-2 caps-label lg:grid ${GRID}`} aria-hidden="true">
@@ -213,7 +218,7 @@ export function HedgeGroups({
               <span>Status</span>
               <span />
             </div>
-            <div className="max-lg:space-y-3 max-lg:p-3">{hedged.map(item)}</div>
+            <div className="max-lg:space-y-3">{hedged.map(item)}</div>
           </div>
         )}
       </div>
