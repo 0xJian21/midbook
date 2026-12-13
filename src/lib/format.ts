@@ -41,9 +41,9 @@ export const signedMoney = (v: number | null) => (v === null ? dash : signedUsd(
 // Short form for sub-lines in narrow tiles: $1.5K, $12.3M.
 const compactFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 })
 export const compactMoney = (v: number | null) => (v === null ? dash : compactFmt.format(v))
-// Hero figures: whole dollars from $10k up, so a number stays short enough to never wrap.
+// Hero figures: whole dollars from $1,000 up, so a number stays short enough to never wrap.
 const wholeUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-export const heroUsd = (v: number) => (Math.abs(v) >= 10_000 ? wholeUsd.format(v) : formatUsd(v))
+export const heroUsd = (v: number) => (Math.abs(v) >= 1_000 ? wholeUsd.format(v) : formatUsd(v))
 export const heroSignedUsd = (v: number) => signed(v) + heroUsd(v)
 
 export const UNAVAILABLE_TIP = "Hyperliquid's public data doesn't include this."

@@ -355,7 +355,6 @@ test("a failed wallet turns the header to dashes while the loaded wallet's rows 
   errors = errors.filter((e) => !e.includes("500"))
 })
 
-
 // Hero anchors and the secondary stats: no value overflows its box and no two value boxes intersect.
 const heroValues = (page: Page) => page.getByTestId("portfolio-hero").locator("p.num, dd.num")
 async function expectHeroFits(page: Page) {
@@ -388,6 +387,14 @@ for (const tab of ["overview", "positions"]) {
   })
 }
 
+test("hero anchors are whole dollars at 1440 and 390", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/app/portfolio?demo=1&tab=positions")
+    await expect(page.getByTestId("pf-net-worth").locator("p").first()).toHaveText("$190,300")
+    await expect(page.getByTestId("pf-net-delta").locator("p").first()).toHaveText("+$9,300")
+  }
+})
 
 test("the page background is continuous: the document ends where the layout root ends", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
