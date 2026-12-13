@@ -227,6 +227,8 @@ function HedgeEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetP
   const { label, kind, drifted, fresh, spotId } = data!
   const pairing = usePairing()
   const zoom = useStore((s) => s.transform[2])
+  // The dashed line already says "suggested"; on a phone the word would push the pill past the edge.
+  const phone = useMedia("(max-width: 767px)")
   const [path, lx, ly] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
   const stroke = kind === "market" ? "var(--color-info)" : kind === "auto" ? "var(--color-snapshot-label)" : drifted ? "var(--color-status-drifting)" : "var(--color-accent)"
   const dashed = kind !== "link"
@@ -247,7 +249,7 @@ function HedgeEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetP
                 {label}
               </button>
             ) : (
-              label
+              `${kind === "auto" && !phone && label !== "—" ? "Suggested · " : ""}${label}`
             )}
           </div>
         </EdgeLabelRenderer>
@@ -259,16 +261,12 @@ function HedgeEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetP
 const nodeTypes = { bubble: BubbleNode, box: BoxNode, market: MarketNode }
 const edgeTypes = { hedge: HedgeEdge }
 
-const hedgeLabel = (kind: ArcData["kind"], coverage: number | null) => {
-  if (coverage === null) return "—"
-  const c = Math.round(coverage)
-  return kind === "auto" ? `Suggested · ${c}%` : c === 100 ? "100%" : `${c}%`
-}
+const hedgeLabel = (coverage: number | null) => (coverage === null ? "—" : `${Math.round(coverage)}%`)
 
 const hedgeEdge = (id: string, spot: Item, perp: Item, kind: "link" | "auto", drifted: boolean, fresh: boolean): Edge<ArcData> => {
   const coverage = coverageOf(spot, perp)
   const gap = coverage === null ? 0 : Math.round(Math.abs(100 - coverage))
-  const label = kind === "link" && drifted && coverage !== null ? `${Math.round(coverage)}% · △ ${gap}% ${coverage < 100 ? "under" : "over"}` : hedgeLabel(kind, coverage)
+  const label = kind === "link" && drifted && coverage !== null ? `${Math.round(coverage)}% · △ ${gap}% ${coverage < 100 ? "under" : "over"}` : hedgeLabel(coverage)
   return { id, type: "hedge", source: spot.id, target: perp.id, data: { label, kind, drifted, fresh, spotId: spot.id } }
 }
 
@@ -641,7 +639,6 @@ function MapView({ items, list, demo, names }: MapProps) {
           fitViewOptions={{ padding }}
           colorMode="dark"
           minZoom={phone ? 0.6 : 0.5}
-          proOptions={{ hideAttribution: true }}
           style={{ "--xy-background-color": "transparent" } as CSSProperties}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="rgba(232,238,246,0.05)" />
