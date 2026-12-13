@@ -21,7 +21,10 @@ import { loadPermissions } from "@/lib/permissions"
 import { autoPairs, cleanLinks, linkStats, parseLinks, PLATFORM_LABEL, type Item, type Link } from "@/lib/portfolioModel"
 import { parseSignal, SIGNAL_MIME, type MarketSignal } from "@/lib/signals/drop"
 import type { AttachedSource } from "@/lib/signals/types"
-import { linksKey } from "@/lib/portfolioRows"
+import { readWalletSession } from "@/lib/walletSession"
+
+// Links are kept per wallet (or demo), like chats.
+const linksKey = (demo: boolean) => `midbook.links.v1:${demo ? "demo" : (readWalletSession()?.address.toLowerCase() ?? "guest")}`
 
 // open: left unhedged by the last Auto-link.
 type Bubble = { item: Item; r: number; linked: boolean; open?: boolean }
