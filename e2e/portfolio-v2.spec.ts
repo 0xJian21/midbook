@@ -56,13 +56,16 @@ test("link map: link a hedge pair from the form and by dragging a bubble; links 
   await page.goto("/app/portfolio?demo=1")
   await page.getByTestId("tab-map").click()
   await expect(page.getByTestId("map-node-demo:spot:USOL")).toBeVisible()
+  await page.getByRole("button", { name: "Add pair" }).click()
   await page.getByTestId("link-spot").selectOption("demo:spot:USOL")
   await page.getByTestId("link-target").selectOption("demo:perp:SOL")
   await page.getByTestId("link-submit").click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: /^Pairs/ }).click()
   await expect(page.getByTestId("map-link-stats")).toHaveText("net exposure $300.00 · drift +2.91% (over 2%)")
+  await page.keyboard.press("Escape")
 
-  // Drag the HYPE spot bubble onto the ETH perp bubble (the form scrolled the page, so bring the map back first).
-  await page.getByTestId("map-canvas").scrollIntoViewIfNeeded()
+  // Drag the HYPE spot bubble onto the ETH perp bubble.
   const from = (await page.getByTestId("map-node-demo:spot:HYPE").boundingBox())!
   const to = (await page.getByTestId("map-node-demo:perp:ETH").boundingBox())!
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
@@ -71,10 +74,12 @@ test("link map: link a hedge pair from the form and by dragging a bubble; links 
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
   await page.mouse.up()
   await expect(page.getByTestId("map-status")).toHaveText("Linked HYPE spot to the ETH perp.")
+  await page.getByRole("button", { name: /^Pairs/ }).click()
   await expect(page.getByTestId("map-link")).toHaveCount(2)
 
   await page.reload()
   await page.getByTestId("tab-map").click()
+  await page.getByRole("button", { name: /^Pairs/ }).click()
   await expect(page.getByTestId("map-link")).toHaveCount(2)
   await page.getByRole("button", { name: "Unlink HYPE" }).click()
   await expect(page.getByTestId("map-link")).toHaveCount(1)
@@ -84,6 +89,7 @@ test("Auto-link pairs offsetting spot and short perps", async ({ page }) => {
   await page.goto("/app/portfolio?demo=1&tab=map")
   await page.getByTestId("auto-link").click()
   await expect(page.getByTestId("map-status")).toContainText(/Linked \d+ hedge pairs?\./)
+  await page.getByRole("button", { name: /^Pairs/ }).click()
   await expect(page.getByTestId("map-link").first()).toBeVisible()
   // The demo book is fully paired, so nothing is outlined as unhedged.
   await expect(page.getByTestId("map-status")).toHaveText("Linked 3 hedge pairs. Everything is paired.")
@@ -97,9 +103,11 @@ test("a Polymarket market dragged from the right panel lands on the map and link
   await page.getByTestId("signals-tab-predictions").click()
   await page.getByTestId("signal-market").dragTo(page.getByTestId("map-canvas"))
   await expect(page.getByTestId("map-market")).toContainText(MARKET.question)
+  await page.getByRole("button", { name: "Add pair" }).click()
   await page.getByTestId("link-spot").selectOption("demo:spot:USOL")
   await page.getByTestId("link-target").selectOption(`m:${MARKET.question}`)
   await page.getByTestId("link-submit").click()
+  await page.getByRole("button", { name: /^Pairs/ }).click()
   await expect(page.getByTestId("map-link")).toContainText(`“${MARKET.question}”`)
   await expect(page.getByTestId("map-link")).toContainText("you place it on Polymarket")
 })
@@ -150,6 +158,6 @@ test("390px: the overview, positions, map and analysis fit without sideways scro
   await expect(page.getByTestId("table-holdings")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByTestId("tab-map").click()
-  await expect(page.getByTestId("link-map")).toBeVisible()
+  await expect(page.getByTestId("map-canvas")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
