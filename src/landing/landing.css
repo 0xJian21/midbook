@@ -2,22 +2,20 @@
    Motion uses transform and opacity only, and stops under prefers-reduced-motion. */
 
 .landing {
-  --l-bg: #060a14;
-  --l-panel: #0e1626;
-  --l-raised: #152138;
+  --l-bg: #0B0F14;
+  --l-panel: #111B2B;
+  --l-raised: #18253A;
   --l-line: rgb(139 153 174 / 0.16);
   --l-line-strong: rgb(139 153 174 / 0.28);
   --l-text: #e8eef6;
   --l-muted: #8b99ae;
-  --l-teal: #2dd4a7;
   --l-accent: #6e8bff;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(1100px 760px at 50% -8%, #13254d 0%, rgb(19 37 77 / 0) 70%),
+    radial-gradient(1100px 760px at 50% -8%, rgb(110 139 255 / 0.10) 0%, rgb(110 139 255 / 0) 70%),
     radial-gradient(900px 600px at 100% 40%, rgb(110 139 255 / 0.07), transparent 70%),
-    radial-gradient(800px 600px at 0% 75%, rgb(45 212 167 / 0.05), transparent 70%),
     var(--l-bg);
   color: var(--l-text);
   color-scheme: dark;
@@ -599,7 +597,9 @@
   width: max-content;
   animation: l-marquee 60s linear infinite;
 }
-.l-marquee:hover .l-marquee-track {
+.l-marquee:hover .l-marquee-track,
+.l-marquee:active .l-marquee-track,
+.l-marquee:focus-within .l-marquee-track {
   animation-play-state: paused;
 }
 @keyframes l-marquee {
@@ -610,8 +610,15 @@
 @media (prefers-reduced-motion: reduce) {
   .l-marquee {
     overflow-x: auto;
+    scroll-snap-type: x mandatory;
   }
   .l-marquee-track {
     animation: none;
+  }
+  .l-marquee-track > li {
+    scroll-snap-align: start;
+  }
+  .l-marquee-track > li[aria-hidden="true"] {
+    display: none;
   }
 }

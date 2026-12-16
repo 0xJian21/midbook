@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
-import { ArrowUp, Check, CircleCheck, ExternalLink, KeyRound, LoaderCircle, MousePointer2, Paperclip, Plus, ShieldCheck, Wallet } from "lucide-react"
+import { ArrowUp, Check, CircleCheck, ExternalLink, Eye, KeyRound, LoaderCircle, MousePointer2, Paperclip, Plus, ShieldCheck, Wallet } from "lucide-react"
 import mascot from "@/assets/midbook-mascot-idle.svg"
 import { BrandMark } from "@/BrandMark"
 import { formatUsd } from "@/lib/hedge"
@@ -41,7 +41,7 @@ const show = (on: boolean) => `transition-all duration-500 ${on ? "translate-y-0
 function Cursor({ at }: { at: { x: string; y: string } }) {
   return (
     <MousePointer2
-      className="pointer-events-none absolute z-20 size-5 fill-white text-[#0b1020] drop-shadow transition-all duration-300 ease-out"
+      className="pointer-events-none absolute z-20 size-5 fill-white text-[#0B0F14] drop-shadow transition-all duration-300 ease-out"
       style={{ left: at.x, top: at.y }}
       aria-hidden="true"
     />
@@ -58,8 +58,8 @@ const VENUES = [
 ]
 
 const BOOK = [
-  { name: "Main book", note: "Hyperliquid · 7 positions" },
-  { name: "LP book", note: "Uniswap v3 · 1 position" },
+  { name: "Main book", address: "0x6e25…9200", badge: "Signed in" },
+  { name: "LP book", address: "0x3254…0cab", badge: "Watch-only" },
 ]
 
 // The cursor points at the element it clicks: its centre is measured from the DOM on every step, at any width.
@@ -101,7 +101,7 @@ export function ConnectFlow() {
           type="button"
           tabIndex={-1}
           data-aim="signin"
-          className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 ${signedIn ? "bg-[#0e2a24] text-[#2dd4a7]" : "bg-[#e8eef6] text-[#0b1020]"} ${pressed(1)}`}
+          className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 ${signedIn ? "bg-[#6E8BFF]/15 text-[#E8EEF6]" : "bg-[#e8eef6] text-[#0B0F14]"} ${pressed(1)}`}
         >
           {signedIn ? (
             <span className="flex items-center gap-1.5">
@@ -116,11 +116,11 @@ export function ConnectFlow() {
 
       {/* The login modal, over the panel while you sign in. */}
       <div
-        className={`absolute inset-0 z-10 grid place-items-center bg-[#060a14]/70 p-5 backdrop-blur-[2px] transition-opacity duration-200 ${step >= 2 && step <= 4 ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`absolute inset-0 z-10 grid place-items-center bg-[#0B0F14]/70 p-5 backdrop-blur-[2px] transition-opacity duration-200 ${step >= 2 && step <= 4 ? "opacity-100" : "pointer-events-none opacity-0"}`}
         aria-hidden={step < 2 || step > 4}
         data-testid="connect-login"
       >
-        <div className="w-full max-w-[320px] rounded-2xl border border-white/15 bg-[#0b1220] p-4 shadow-2xl">
+        <div className="w-full max-w-[320px] rounded-2xl border border-white/15 bg-[#111B2B] p-4 shadow-2xl">
           {step === 4 ? (
             <div data-aim="sign" className="space-y-2 py-2 text-center">
               <LoaderCircle className="mx-auto size-6 animate-spin text-[#6e8bff]" aria-hidden="true" />
@@ -130,8 +130,8 @@ export function ConnectFlow() {
           ) : (
             <>
               <p className="text-center text-sm font-medium">Log in or sign up</p>
-              <p className="mt-3 rounded-lg border border-white/10 px-3 py-2 text-xs text-[#74829a]">your@email.com</p>
-              <p className="my-2 text-center text-[11px] text-[#74829a]">or</p>
+              <p className="mt-3 rounded-lg border border-white/10 px-3 py-2 text-xs text-[#8B99AE]">your@email.com</p>
+              <p className="my-2 text-center text-[11px] text-[#8B99AE]">or</p>
               <span data-aim="wallet" className={`flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-sm transition-transform duration-150 ${pressed(3)}`}>
                 <Wallet className="size-4 text-[#6e8bff]" aria-hidden="true" /> Continue with a wallet
               </span>
@@ -146,13 +146,21 @@ export function ConnectFlow() {
           {BOOK.map((w, i) => (
             <li key={w.name} data-aim={i === 0 ? "book" : undefined} className={`flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 first:mt-4 ${show(signedIn)}`}>
               <span className="flex items-center gap-2 text-sm">
-                <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-[#6e8bff] to-[#2dd4a7] text-xs font-semibold text-[#0b1020]">{w.name[0]}</span>
+                <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-[#6e8bff] to-[#56B4E9] text-xs font-semibold text-[#0B0F14]">{w.name[0]}</span>
                 <span>
                   {w.name}
-                  <span className="block text-[11px] text-[#8b99ae]">{w.note}</span>
+                  <span className="l-mono block text-[11px] text-[#8B99AE]">{w.address}</span>
                 </span>
               </span>
-              <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-xs text-[#b4c0d4]">Watch-only</span>
+              {w.badge === "Signed in" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#6E8BFF]/15 px-2 py-0.5 text-xs text-[#6E8BFF]">
+                  <KeyRound className="size-3" aria-hidden="true" /> Signed in
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#18253A] px-2 py-0.5 text-xs text-[#8B99AE]">
+                  <Eye className="size-3" aria-hidden="true" /> Watch-only
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -164,8 +172,8 @@ export function ConnectFlow() {
             <li key={v.id} className="flex items-center gap-3 rounded-xl border border-white/[0.07] px-3 py-2.5" data-testid="connect-venue" data-on={on}>
               <BrandMark id={v.id} className="size-7 rounded-lg" />
               <span className="flex-1 text-sm">{v.name}</span>
-              <span className={`text-xs ${on ? "text-[#2dd4a7]" : "text-[#74829a]"}`}>{on ? "Active" : "Connect"}</span>
-              <span data-aim={`venue-${i}`} className={`relative h-5 w-9 rounded-full transition-colors ${on ? "bg-[#2dd4a7]" : "bg-white/15"}`} aria-hidden="true">
+              <span className={`text-xs ${on ? "text-[#E8EEF6]" : "text-[#8B99AE]"}`}>{on ? "Active" : "Connect"}</span>
+              <span data-aim={`venue-${i}`} className={`relative h-5 w-9 rounded-full transition-colors ${on ? "bg-[#6E8BFF]" : "bg-white/15"}`} aria-hidden="true">
                 <span className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
               </span>
             </li>
@@ -185,7 +193,7 @@ export function AskFlow() {
   const { ref, step } = useSteps(10, 1000)
   return (
     <div ref={ref} className="l-panel space-y-3 p-4 sm:p-5" data-testid="ask-flow" data-step={step} data-reveal>
-      <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-[#1c2a44] px-4 py-2.5 text-sm">Is my ETH hedge still OK?</p>
+      <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-[#18253A] px-4 py-2.5 text-sm">Is my ETH hedge still OK?</p>
       <div className="flex items-center gap-2 text-sm text-[#8b99ae]">
         <img src={mascot} alt="" className={`h-[18px] w-[30px] ${step === 1 ? "animate-pulse" : ""}`} />
         {step === 1 ? "Thinking…" : "Midbook"}
@@ -193,7 +201,7 @@ export function AskFlow() {
       <ol className={`divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/10 ${show(step >= 2)}`}>
         {TOOLS.map((t, i) => (
           <li key={t} className={`flex items-center gap-2.5 px-3 py-2 text-sm ${show(step >= 2 + i)}`}>
-            {step > 2 + i || step >= 5 ? <CircleCheck className="size-4 text-[#2dd4a7]" aria-hidden="true" /> : <LoaderCircle className="size-4 animate-spin text-[#8b99ae]" aria-hidden="true" />}
+            {step > 2 + i || step >= 5 ? <CircleCheck className="size-4 text-[#6E8BFF]" aria-hidden="true" /> : <LoaderCircle className="size-4 animate-spin text-[#8b99ae]" aria-hidden="true" />}
             {t}
           </li>
         ))}
@@ -204,20 +212,20 @@ export function AskFlow() {
       <div className={`space-y-2.5 rounded-xl border border-[#6e8bff]/30 bg-[#6e8bff]/[0.06] p-3.5 ${show(step >= 6)}`} data-testid="ask-intent">
         <p className="font-medium">Sell 0.10 ETH-PERP</p>
         <p className="flex items-center gap-2 text-xs text-[#b4c0d4]">
-          <ShieldCheck className="size-3.5 text-[#2dd4a7]" aria-hidden="true" /> Permission: Hedge drift ≤ $500 per order, from Settings
+          <ShieldCheck className="size-3.5 text-[#6E8BFF]" aria-hidden="true" /> Permission: Hedge drift ≤ $500 per order, from Settings
         </p>
         <p className="flex items-center gap-2 text-xs text-[#b4c0d4]">
           <KeyRound className="size-3.5 text-[#6e8bff]" aria-hidden="true" /> New session key, single use, expires in 10 min
         </p>
         <div className="flex items-center gap-2 pt-1">
-          <span className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${step >= 8 ? "bg-[#0e2a24] text-[#2dd4a7]" : "bg-[#e8eef6] text-[#0b1020]"} ${step === 7 ? "scale-95" : ""}`}>
+          <span className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${step >= 8 ? "bg-[#6E8BFF]/15 text-[#E8EEF6]" : "bg-[#e8eef6] text-[#0B0F14]"} ${step === 7 ? "scale-95" : ""}`}>
             {step >= 8 ? "Filled on testnet" : step === 7 ? "Approving…" : "Approve"}
           </span>
           <span className="rounded-full bg-[#56b4e9]/12 px-2 py-0.5 text-[11px] text-[#56b4e9]">Testnet</span>
         </div>
       </div>
       <p className={`flex w-fit items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs ${show(step >= 9)}`} data-testid="ask-audit">
-        Recorded in the audit log <Check className="size-3.5 text-[#2dd4a7]" aria-hidden="true" />
+        Recorded in the audit log <Check className="size-3.5 text-[#6E8BFF]" aria-hidden="true" />
       </p>
     </div>
   )
@@ -225,12 +233,12 @@ export function AskFlow() {
 
 function Composer({ chips }: { chips: ReactNode }) {
   return (
-    <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0b1220] p-3">
+    <div className="space-y-2 rounded-2xl border border-white/10 bg-[#111B2B] p-3">
       <div className="flex flex-wrap gap-1.5">{chips}</div>
-      <div className="flex items-center gap-2 text-sm text-[#74829a]">
+      <div className="flex items-center gap-2 text-sm text-[#8B99AE]">
         <Paperclip className="size-4" aria-hidden="true" />
         <span className="flex-1">Ask about these…</span>
-        <span className="grid size-8 place-items-center rounded-full bg-[#e8eef6] text-[#0b1020]">
+        <span className="grid size-8 place-items-center rounded-full bg-[#e8eef6] text-[#0B0F14]">
           <ArrowUp className="size-4" aria-hidden="true" />
         </span>
       </div>
@@ -282,7 +290,7 @@ export function LiveNews() {
                         {n.sourceName} · {timeAgo(n.publishedAt)}
                       </span>
                       <span className="mt-1 line-clamp-3 block text-sm">{n.title}</span>
-                      <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${attached ? "bg-[#e8eef6] text-[#0b1020]" : "bg-white/[0.06] text-[#b4c0d4]"}`}>
+                      <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${attached ? "bg-[#e8eef6] text-[#0B0F14]" : "bg-white/[0.06] text-[#b4c0d4]"}`}>
                         {attached ? <Check className="size-3" aria-hidden="true" /> : <Plus className="size-3" aria-hidden="true" />}
                         {attached ? "Added" : "Add to chat"}
                       </span>
@@ -294,7 +302,7 @@ export function LiveNews() {
                     rel="noopener noreferrer"
                     aria-label={`Open the story: ${n.title}`}
                     title="Open the story"
-                    className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-[#0b1220]/80 text-[#b4c0d4] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
+                    className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-[#111B2B]/80 text-[#b4c0d4] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
                     data-testid="news-live-source"
                   >
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -369,12 +377,12 @@ export function LiveSignals() {
               <li key={m.id} className="flex items-center gap-3 rounded-lg border border-white/[0.07] px-3 py-2 text-sm" data-testid="signals-market">
                 {m.image ? <img src={m.image} alt="" referrerPolicy="no-referrer" className="size-7 rounded-md object-cover" /> : <BrandMark id="polymarket" className="size-7 rounded-md" />}
                 <span className="line-clamp-1 flex-1">{m.question}</span>
-                <span className="font-figure text-[#2dd4a7]">{Math.round((m.outcomes[0]?.price ?? 0) * 100)}%</span>
+                <span className="font-figure text-[#E8EEF6]">{Math.round((m.outcomes[0]?.price ?? 0) * 100)}%</span>
               </li>
             ))}
       </ul>
       {plan && hedge && outcome && (
-        <div className="space-y-2 rounded-xl border border-[#2dd4a7]/30 bg-[#2dd4a7]/[0.06] p-3.5 text-sm" data-testid="signals-suggestion">
+        <div className="space-y-2 rounded-xl border border-[#6E8BFF]/30 bg-[#6E8BFF]/[0.06] p-3.5 text-sm" data-testid="signals-suggestion">
           <p className="flex items-center gap-2 font-medium">
             <img src={mascot} alt="" className="h-[14px] w-[24px]" /> The hedge, in dollars
           </p>
@@ -384,13 +392,13 @@ export function LiveSignals() {
             <dt>
               BTC drops {plan.dropPct.toFixed(1)}% to {whole(plan.threshold)}: you lose
             </dt>
-            <dd className="font-figure text-right text-[#ff6b81]">−{formatUsd(plan.loss)}</dd>
+            <dd className="font-figure text-right text-[#E8EEF6]">−{formatUsd(plan.loss)}</dd>
             <dt>Short {plan.perpCoins.toFixed(4)} BTC perp on Hyperliquid pays</dt>
-            <dd className="font-figure text-right text-[#2dd4a7]">+{formatUsd(plan.perpPays)}</dd>
+            <dd className="font-figure border-r-2 border-[#6E8BFF] pr-2 text-right text-[#E8EEF6]">+{formatUsd(plan.perpPays)}</dd>
             <dt>
               {whole(plan.stake)} {outcome.toUpperCase()} at {Math.round(odds! * 100)}¢ on “dip to {whole(plan.threshold)}” pays
             </dt>
-            <dd className="font-figure text-right text-[#2dd4a7]">+{formatUsd(plan.yesPays)}</dd>
+            <dd className="font-figure border-r-2 border-[#6E8BFF] pr-2 text-right text-[#E8EEF6]">+{formatUsd(plan.yesPays)}</dd>
             <dt className="border-t border-white/10 pt-1 font-medium text-[#e8eef6]">Net at {whole(plan.threshold)}</dt>
             <dd className="font-figure border-t border-white/10 pt-1 text-right font-medium text-[#e8eef6]" data-testid="signals-net">
               {plan.net >= 0 ? "+" : "−"}
