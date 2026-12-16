@@ -205,7 +205,7 @@ function Row({ row, onToggle, onRename, onRemove, onRetry }: RowProps) {
               {row.name}
             </p>
           )}
-          <p className="truncate font-mono text-xs text-[#8B99AE]" data-testid="wallet-address-short">
+          <p className={`font-mono text-[#8B99AE] ${row.demo ? "text-[11px]" : "truncate text-xs"}`} data-testid="wallet-address-short">
             {row.demo ? "Demo book · invented numbers" : shortAddress(row.address)}
           </p>
         </div>
