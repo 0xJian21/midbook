@@ -46,7 +46,7 @@ test("submitting an address updates the URL and loads", async ({ page }) => {
   await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot, metaAndAssetCtxs: meta })
   await page.goto("/app/portfolio")
   await page.getByLabel("Wallet address").fill(ADDRESS)
-  await page.getByRole("button", { name: "Add" }).click()
+  await page.getByRole("button", { name: "Add", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`address=${ADDRESS}`))
   await expect(page.getByText("$12,345.67")).toBeVisible()
 })
@@ -64,7 +64,7 @@ test("empty portfolio", async ({ page }) => {
 test("API error", async ({ page }) => {
   await mockInfo(page, "fail")
   await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
-  await expect(page.getByRole("alert")).toContainText("HTTP 500")
+  await expect(page.getByTestId("status-strip")).toContainText("HTTP 500")
 })
 
 test("invalid address makes no request", async ({ page }) => {
@@ -75,7 +75,7 @@ test("invalid address makes no request", async ({ page }) => {
   })
   await page.goto("/app/portfolio?tab=positions")
   await page.getByLabel("Wallet address").fill("0x123")
-  await page.getByRole("button", { name: "Add" }).click()
+  await page.getByRole("button", { name: "Add", exact: true }).click()
   await expect(page.getByRole("alert")).toContainText("Invalid address")
   expect(calls).toEqual([])
 })

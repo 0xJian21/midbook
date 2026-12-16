@@ -2,7 +2,7 @@ import { addDays, dayStart, type FeeEvent, type FundingEvent, type History } fro
 import type { Portfolio } from "./hyperliquid"
 
 export type DataSource = "demo" | "live"
-export const DATA_SOURCE_LABEL: Record<DataSource, string> = { demo: "Demo data", live: "Live" }
+export const DATA_SOURCE_LABEL: Record<DataSource, string> = { demo: "Demo", live: "Live" }
 
 const perp = (
   coin: string,

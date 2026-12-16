@@ -28,10 +28,10 @@ const DEMO_LP = "0x325444763a6c569c53e20a39c7426d2890710cab"
 test("signed out, Portfolio opens on the demo wallet with its live value and Link your wallet", async ({ page }) => {
   await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spot, metaAndAssetCtxs: meta })
   await page.goto("/app/portfolio")
-  await expect(page.getByTestId("demo-wallet-banner")).toContainText("Demo wallet")
+  await expect(page.getByTestId("demo-wallet-banner")).toContainText("You're viewing a demo book")
   await expect(page.getByTestId("link-your-wallet")).toBeVisible()
   await expect(page.getByTestId("stat-account-value")).toHaveText("$98,765.43")
-  await expect(page.getByText("No wallets yet.")).toHaveCount(0)
+  await expect(page.getByTestId("wallets-empty")).toHaveCount(0)
   // An empty list left by an earlier visit still opens on the demo book.
   await page.evaluate(() => localStorage.setItem("midbook.watchlist", "[]"))
   await page.reload()

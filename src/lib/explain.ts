@@ -158,7 +158,7 @@ export function displayOf(i: ExplainInput) {
   }
 }
 
-export const SYSTEM_PROMPT = `You explain a Hyperliquid basis-trade hedge group (spot long plus perp short) to a solo trader in plain words.
+export const SYSTEM_PROMPT = `You explain a Hyperliquid basis-trade hedge group (spot long plus perp short) to a trader in plain words.
 Output ONLY a JSON object with string fields "whatsOff", "whyItMatters" and "safeToIgnore". No other text.
 - whatsOff: what is off right now. whyItMatters: why that matters. safeToIgnore: what is safe to ignore.
 - Each of the three fields is at most three short sentences, so the whole reply stays under 160 words.

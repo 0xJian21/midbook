@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-const SECTIONS = ["connect", "ask", "news", "signals", "hedge", "trust"]
+const SECTIONS = ["connect", "map", "ask", "news", "signals", "hedge", "trust"]
 
 function collectErrors(page: Page) {
   const errors: string[] = []
@@ -82,6 +82,7 @@ async function expectLanding(page: Page) {
 
   const titles: Record<string, string> = {
     connect: "Connect your wallets and venues.",
+    map: "See what hedges what.",
     ask: "Ask. It shows its work, then asks for your yes.",
     news: "Today's news, read against your book.",
     signals: "Prices, odds and news, turned into a hedge.",
@@ -94,8 +95,22 @@ async function expectLanding(page: Page) {
     await expect(section.getByRole("heading", { level: 2 })).toHaveText(titles[id])
   }
 
-  // A strip of real app screens under the hero.
-  await expect(page.getByTestId("product-strip").getByRole("img")).toHaveCount(5)
+  // A strip of app screens under the hero: five, in this order, with these labels.
+  const shots = page.getByTestId("product-strip").getByRole("img")
+  await expect(shots).toHaveCount(5)
+  expect(await shots.evaluateAll((els) => els.map((e) => e.getAttribute("alt")))).toEqual([
+    "Portfolio: hedge groups, drift and margin in one strip",
+    "Link map: drag a leg onto what it hedges",
+    "Chat: it reads your positions, then answers",
+    "Approval: one single-use key, in the app or Telegram",
+    "Permissions: your caps and allowed coins",
+  ])
+
+  // Link map: its own section (a static shot, not the React Flow bundle), kickers run 01 to 07.
+  await expect(page.getByTestId("map").getByTestId("map-shot")).toBeVisible()
+  const kickers = await page.locator(".l-kicker").evaluateAll((els) => els.map((e) => e.textContent?.slice(0, 2)))
+  expect(kickers.filter((k) => /^0\d$/.test(k ?? ""))).toEqual(["01", "02", "03", "04", "05", "06", "07"])
+  await expect(page.getByTestId("connect-shot")).toHaveAttribute("alt", "Midbook portfolio: hedge groups and net delta across your wallets")
 
   // Connect plays the app's flow: Sign in, the login modal, then your wallets appear, then venues turn Active.
   const connect = page.getByTestId("connect-flow")
@@ -105,7 +120,11 @@ async function expectLanding(page: Page) {
   await playUntil(page, async () => (await connect.getByTestId("connect-venue").last().getAttribute("data-on")) === "true")
   await expect(connect.getByTestId("connect-book")).toHaveAttribute("data-open", "true")
   await expect(connect.getByText("Main book")).toBeVisible()
-  await expect(connect).not.toContainText("0x")
+  // The rows mirror the app's switcher: alias, short mono address (never a full one), a signed-in or watch-only badge.
+  await expect(connect.getByText("0x6e25…9200")).toBeVisible()
+  await expect(connect.getByTestId("connect-book").getByText("Signed in")).toBeVisible()
+  await expect(connect.getByTestId("connect-book").getByText("Watch-only")).toBeVisible()
+  await expect(connect).not.toContainText(/0x[0-9a-f]{40}/i)
 
   // Ask: tool cards, the answer, the intent with its permission and session key, Approve, filled, the audit record.
   const ask = page.getByTestId("ask-flow")
@@ -155,14 +174,17 @@ async function expectLanding(page: Page) {
   await expect(hedge.getByRole("button", { name: /state|approve/i })).toHaveCount(0)
 
   const trust = page.getByTestId("trust")
-  for (const title of ["One approval per action", "Never asks for your keys", "Can't withdraw", "Caps you set"]) {
+  for (const title of ["One key per move", "Never asks for your keys", "Caps and an allowlist", "You approve every move"]) {
     await expect(trust.getByRole("heading", { name: title })).toBeVisible()
   }
   await expect(trust.getByText(/option [BC]/)).toHaveCount(0)
+  await expect(trust).toContainText("single-use, trade-only key")
+  await expect(trust).toContainText("only the coins you allow")
+  await expect(trust).toContainText("In the app or Telegram")
   const footer = page.getByTestId("footer")
   await expect(footer.getByText("An agent for your whole on-chain portfolio")).toBeVisible()
   await expect(footer.getByRole("navigation", { name: "Footer" }).getByRole("link")).toHaveCount(3)
-  await expect(footer.getByTestId("built-on").getByRole("listitem")).toHaveCount(4)
+  await expect(footer.getByTestId("built-on")).toHaveText("Hyperliquid · Polymarket · Uniswap · ENS")
   await expect(footer.getByText(/not audited/)).toBeVisible()
 
   // No preview or example labels, and no claims that would not be true today.
@@ -180,7 +202,7 @@ test("landing at 1440x900: hero, sections and presenter keys", async ({ page }) 
   await page.goto("/")
   const box = await page.getByTestId("cta-app").boundingBox()
   expect(box!.y + box!.height).toBeLessThanOrEqual(900)
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveCount(7)
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveCount(8)
   // Desktop snaps one section per wheel or swipe.
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType)).toBe("y mandatory")
 
@@ -194,6 +216,9 @@ test("landing at 1440x900: hero, sections and presenter keys", async ({ page }) 
   await page.keyboard.press("PageDown")
   await expect(page).toHaveURL(/#connect$/)
   await expect.poll(() => sectionTop(page, "connect")).toBe(0)
+  await page.keyboard.press("ArrowRight")
+  await expect(page).toHaveURL(/#map$/)
+  await expect.poll(() => sectionTop(page, "map")).toBe(0)
   await page.keyboard.press("ArrowRight")
   await expect(page).toHaveURL(/#ask$/)
   await expect.poll(() => sectionTop(page, "ask")).toBe(0)
@@ -220,8 +245,13 @@ test("landing at 390x844 has no horizontal overflow", async ({ page }) => {
   const errors = collectErrors(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await expectLanding(page)
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow).toBeLessThanOrEqual(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  // Hero: the three features show under a full-width CTA; the Link map shot fits.
+  await expect(page.getByTestId("hero-features").getByRole("listitem")).toHaveCount(3)
+  await expect(page.getByTestId("hero-features")).toBeVisible()
+  expect((await page.getByTestId("cta-app").boundingBox())!.width).toBeGreaterThan(300)
+  const mapBox = await page.getByTestId("map-shot").boundingBox()
+  expect(mapBox!.x + mapBox!.width).toBeLessThanOrEqual(390)
   // Nothing in a section spills past the screen edge (the orbit is decorative and clipped by the hero).
   for (const id of ["connect-flow", "ask-flow", "news-live", "signals-live", "hedge-live"]) {
     const box = await page.getByTestId(id).boundingBox()

@@ -1,3 +1,4 @@
+import { addWallet } from "./fixtures/wallets"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { dustMeta } from "./fixtures/dust"
 import { mockInfo } from "./fixtures/mock-info"
@@ -356,16 +357,14 @@ test("a failed wallet turns the header to dashes while the loaded wallet's rows 
   await mockInfo(page, defaults, { [ONE]: perUser[ONE], [TWO]: "fail" })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app/portfolio?tab=positions")
-  for (const a of [ONE, TWO]) {
-    await page.getByLabel("Wallet address").fill(a)
-    await page.getByRole("button", { name: "Add" }).click()
-  }
-  await expect(page.getByTestId("partial-note")).toBeVisible()
+  for (const a of [ONE, TWO]) await addWallet(page, a)
+  // The wallet that answered still counts: totals show, with a neutral Partial chip and a Retry strip.
+  await expect(page.getByTestId("partial-chip")).toContainText("Partial · 1 of 2 wallets")
+  await expect(page.getByTestId("status-strip")).toContainText("Hyperliquid didn't answer")
+  await expect(page.getByTestId("status-strip").getByRole("button", { name: "Retry" })).toBeVisible()
   await legs(page)
   await expect(page.getByTestId("pf-row-" + ONE + ":perp:ETH")).toBeVisible()
-  for (const t of ["pf-net-worth", "pf-net-delta", "pf-margin"]) await expect(page.getByTestId(t).locator("p").first()).toHaveText("—")
-  for (const t of ["pf-upnl", "pf-carry"]) await expect(page.getByTestId(t).locator("dd")).toContainText("—")
-  await expect(page.getByTestId("pf-breakdown")).toContainText("Net carry at current rates: — · Unrealized PnL: —")
+  await expect(page.getByTestId("pf-net-worth").locator("p").first()).not.toHaveText("—")
   // Two failed requests are expected: the info API answers 500 for the failed wallet.
   errors = errors.filter((e) => !e.includes("500"))
 })

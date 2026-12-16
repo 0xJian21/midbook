@@ -111,7 +111,7 @@ export function DraftCard({
         </div>
       )}
       <p className="text-sm text-muted-foreground" data-testid={`draft-footer-${u}`}>
-        {denied ? "Nothing is sent to the exchange." : "Approving records your decision and unlocks one testnet order; nothing is sent until you place it."}
+        {denied ? "Nothing is sent to the exchange." : "Approve in the app or Telegram. One single-use key unlocks one testnet order; nothing is sent until you place it."}
       </p>
       {children}
     </div>

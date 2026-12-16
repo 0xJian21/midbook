@@ -30,7 +30,7 @@ export default function Intro() {
   const s = SLIDES[i]
   return (
     <main
-      className="dark relative grid min-h-svh cursor-pointer place-items-center overflow-hidden bg-[#070b16] px-8 font-brand text-foreground"
+      className="dark relative grid min-h-svh cursor-pointer place-items-center overflow-hidden bg-[#0B0F14] px-8 font-brand text-foreground"
       onClick={() => setI((x) => Math.min(SLIDES.length - 1, x + 1))}
       data-testid="intro"
       data-slide={i}

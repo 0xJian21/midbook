@@ -115,7 +115,7 @@ export function HedgePreviewPanel({ spot, perp, preview: p, warnings, coveragePc
                   {spot.coin} spot ↔ {perp.coin} perp {perp.side}
                 </h4>
                 <p className="mt-0.5 flex items-center gap-2 text-meta text-muted-foreground">
-                  Hyperliquid{demo ? " · Demo data" : ""}
+                  Hyperliquid{demo ? " · Demo" : ""}
                   {p.driftNowPct !== null && <StatusChip drifting={driftingNow} />}
                 </p>
               </div>

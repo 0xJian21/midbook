@@ -4,13 +4,13 @@ import { niceTicks } from "@/lib/predictionHedge"
 import { profitZones, type PayoffPoint } from "@/lib/signals/payoff"
 
 // Brand data-viz rules (design/brand-kit/sheets/dataviz-sheet.png): the legs are neutral greys (never
-// green/red), the combined series is the accent, colour means risk only (a faint red wash under $0).
+// green/red), the combined series is the accent, money is never green or red (the profit zone is a faint accent band, the loss side a faint grey wash under $0).
 const LEG_PERP = "#5E6E88"
 const LEG_PREDICTION = "#B4C0D4"
 const ACCENT = "var(--color-accent)"
 const LABEL = "#8B99AE"
-const LOSS = "var(--color-status-breached)"
-const PROFIT = "var(--color-status-healthy)"
+const LOSS = LABEL
+const PROFIT = "#6E8BFF"
 
 const SERIES = [
   { key: "perp", name: "Perp leg", color: LEG_PERP, width: 1.6, dash: "5 4" },
@@ -63,7 +63,7 @@ export function PayoffChart({ points, threshold, entry, height = 240, glow = fal
                 fillOpacity={glow ? 0.22 : 0.1}
                 className={glow ? "profit-glow" : undefined}
                 ifOverflow="hidden"
-                label={i === 0 ? { value: "profit zone", position: "insideBottom", fill: PROFIT, fontSize: 11 } : undefined}
+                label={i === 0 ? { value: "profit zone", position: "insideBottom", fill: LABEL, fontSize: 11 } : undefined}
               />
             ))}
             <XAxis
@@ -125,7 +125,7 @@ export function PayoffChart({ points, threshold, entry, height = 240, glow = fal
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-4 rounded-sm bg-status-healthy/25" aria-hidden="true" />
+          <span className="h-2.5 w-4 rounded-sm bg-[#6E8BFF]/25" aria-hidden="true" />
           Profit zone{zones.length ? `: ${zones.map(([a, b]) => `${tick(a)} to ${tick(b)}`).join(", ")}` : ": none at these sizes"}
         </span>
         <span className="text-subtle">P&L at expiry vs terminal price · dotted line: entry</span>

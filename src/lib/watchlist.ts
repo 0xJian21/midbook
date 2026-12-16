@@ -38,6 +38,14 @@ export const removeAddress = (list: WatchEntry[], address: string) =>
 export const setIncluded = (list: WatchEntry[], address: string, included: boolean) =>
   list.map((e) => (same(e.address, address) ? { ...e, included } : e))
 
+// Saves an alias (at most 24 characters). A blank one clears it, so the ENS name or "Wallet N" shows again.
+export const setLabel = (list: WatchEntry[], address: string, label: string) =>
+  list.map((e) => {
+    if (!same(e.address, address)) return e
+    const next = label.trim().slice(0, 24)
+    return { address: e.address, included: e.included, ...(next ? { label: next } : {}) }
+  })
+
 // Anything unreadable in storage is dropped rather than repaired.
 export function parseWatchlist(raw: string | null): WatchEntry[] {
   if (raw === null) return []
@@ -76,4 +84,8 @@ export function initialList(): WatchEntry[] {
 }
 
 const DEMOS = new Set([DEMO_WALLET, DEMO_LP_WALLET])
-export const isDemoList = (list: WatchEntry[]) => list.length > 0 && list.some((e) => e.address.toLowerCase() === DEMO_WALLET) && list.every((e) => DEMOS.has(e.address.toLowerCase()))
+export const isDemoAddress = (address: string) => DEMOS.has(address.toLowerCase())
+export const isDemoList = (list: WatchEntry[]) => list.length > 0 && list.some((e) => e.address.toLowerCase() === DEMO_WALLET) && list.every((e) => isDemoAddress(e.address))
+
+// The demo wallets stay in the list but stop counting once a wallet of the user's own is ticked.
+export const hideDemos = (list: WatchEntry[]) => list.map((e) => (isDemoAddress(e.address) ? { ...e, included: false } : e))

@@ -61,7 +61,7 @@ export function AuditLog() {
         <Badge variant="outline">Testnet</Badge>
         {state.status === "ok" && (
           <Badge variant={state.data.configured ? "default" : "secondary"}>
-            {state.data.configured ? "Live" : "Demo data"}
+            {state.data.configured ? "Live" : "Demo"}
           </Badge>
         )}
       </div>

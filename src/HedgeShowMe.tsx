@@ -69,7 +69,7 @@ export function HedgeShowMe({ underlying, side }: { underlying: string; side: "l
             <line x1="0" y1="55" x2="300" y2="55" stroke="#8B99AE" strokeOpacity="0.5" />
             <rect x={band.x} y="8" width={band.w} height="84" rx="4" className={`band ${step >= 3 ? "is-lit" : ""}`} />
             <path d={path} fill="none" stroke="var(--color-accent)" strokeWidth="2.4" className={`draw ${step >= 2 ? "is-drawn" : ""}`} pathLength={1} />
-            <text x={band.x + band.w / 2} y="96" textAnchor="middle" fontSize="9" fill="var(--color-status-healthy)" className={`band-label ${step >= 3 ? "is-lit" : ""}`}>
+            <text x={band.x + band.w / 2} y="96" textAnchor="middle" fontSize="9" fill="#8B99AE" className={`band-label ${step >= 3 ? "is-lit" : ""}`}>
               profit zone
             </text>
           </svg>

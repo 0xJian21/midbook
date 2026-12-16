@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { addWallet, expectCounted, setCounted } from "./fixtures/wallets"
 import { mockInfo } from "./fixtures/mock-info"
 import { busyUser, cappedUser, defaults, NOW, noCapital, FOUR, ONE, perUser, THREE, TWO } from "./fixtures/snapshot"
 
@@ -24,8 +25,7 @@ async function open(page: Page, ...addresses: string[]) {
   await mockInfo(page, defaults, perUser)
   await page.goto(`/app/portfolio?address=${addresses[0]}`)
   for (const a of addresses.slice(1)) {
-    await page.getByLabel("Wallet address").fill(a)
-    await page.getByRole("button", { name: "Add" }).click()
+    await addWallet(page, a)
   }
 }
 
@@ -137,7 +137,7 @@ test("no APR toggle when capital is unknown", async ({ page }) => {
 
 test("empty state", async ({ page }) => {
   await page.goto("/app/portfolio")
-  await expect(page.getByText("No wallets yet.", { exact: true })).toBeVisible()
+  await expect(page.getByTestId("wallets-empty")).toContainText("Add a wallet to see its positions")
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
   await expect(page.getByTestId("snapshot")).toHaveCount(0)
 })
@@ -154,7 +154,7 @@ test("wallet tick boxes filter the totals, chart and rows, and survive a reload"
   await button(page, "Daily").click()
   await expect(bars(page)).toHaveCount(30)
 
-  await page.getByRole("checkbox", { name: "Include Wallet 1" }).uncheck()
+  await setCounted(page, "Wallet 1", false)
   await expect(net(page)).toHaveText("+$480.00")
   await expect(page.getByTestId("snapshot-fees")).toHaveText("−$20.00")
   await expect(bars(page)).toHaveCount(10)
@@ -166,12 +166,12 @@ test("wallet tick boxes filter the totals, chart and rows, and survive a reload"
   await expect(page.getByTestId("pf-d-net")).toHaveText("+$480.00")
 
   await page.reload()
-  await expect(page.getByRole("checkbox", { name: "Include Wallet 1" })).not.toBeChecked()
+  await expectCounted(page, "Wallet 1", false)
   await tab(page, "overview")
   await expect(net(page)).toHaveText("+$480.00")
 
-  await page.getByRole("checkbox", { name: "Include Wallet 1" }).check()
-  await page.getByRole("checkbox", { name: "Include Wallet 2" }).uncheck()
+  await setCounted(page, "Wallet 1", true)
+  await setCounted(page, "Wallet 2", false)
   await expect(net(page)).toHaveText("+$38.60")
   await legsTab(page)
   await expect(leg(page, "HYPE")).toHaveCount(0)
@@ -192,7 +192,7 @@ test("missing data shows a dash with the tooltip, never $0", async ({ page }) =>
 test("a failed userFunding makes the headline a dash, not $0", async ({ page }) => {
   await mockInfo(page, defaults, { [ONE]: { ...perUser[ONE], userFunding: "fail" } })
   await page.goto(`/app/portfolio?address=${ONE}`)
-  await expect(page.getByRole("alert")).toContainText("HTTP 500")
+  await expect(page.getByTestId("status-strip")).toContainText("HTTP 500")
   await expect(net(page)).toHaveText("—")
   await expect(page.getByTestId("snapshot-funding")).toHaveText("—")
   await expect(page.getByTestId("snapshot-fees")).toHaveText("—")
@@ -208,11 +208,10 @@ test("a failed userFunding makes the headline a dash, not $0", async ({ page }) 
 test("a failed history on one ticked address makes the whole selection a dash", async ({ page }) => {
   await mockInfo(page, defaults, { [ONE]: perUser[ONE], [TWO]: { ...perUser[TWO], userFills: "fail" } })
   await page.goto(`/app/portfolio?address=${ONE}`)
-  await page.getByLabel("Wallet address").fill(TWO)
-  await page.getByRole("button", { name: "Add" }).click()
-  await expect(page.getByRole("alert")).toContainText("HTTP 500")
+  await addWallet(page, TWO)
+  await expect(page.getByTestId("status-strip")).toContainText("HTTP 500")
   await expect(net(page)).toHaveText("—")
-  await page.getByRole("checkbox", { name: "Include Wallet 2" }).uncheck()
+  await setCounted(page, "Wallet 2", false)
   await expect(net(page)).toHaveText("+$38.60")
 })
 
@@ -272,14 +271,14 @@ test("1440px: 160px chart, chart type left, range and unit toggles on one row on
   expect(unit!.x).toBeGreaterThanOrEqual(range!.x + range!.width)
 })
 
-test("demo view: Demo data chip, populated series, no info API calls", async ({ page }) => {
+test("demo view: Demo chip, populated series, no info API calls", async ({ page }) => {
   const calls: string[] = []
   await page.route("https://api.hyperliquid.xyz/info", (route) => {
     calls.push(route.request().url())
     return route.abort()
   })
   await page.goto("/app/portfolio?demo=1")
-  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
+  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo")
   await expect(page.getByTestId("data-source-badge")).toHaveCount(1)
   await expect(net(page)).toHaveText(/^[+−]\$\d/)
   await expect(page.locator('[data-testid="chart-cumulative"] path.recharts-area-curve')).toHaveAttribute("d", /^M/)

@@ -401,7 +401,7 @@ function Thread({ s }: { s: Session }) {
           {s.target && (
             <span
               className={`ml-auto shrink-0 rounded-full border px-2.5 py-0.5 text-xs ${
-                source === "demo" ? "border-status-drifting/40 text-status-drifting" : "border-raised text-muted-foreground"
+                source === "demo" ? "border-[#6E8BFF]/40 text-[#6E8BFF]" : "border-raised text-muted-foreground"
               }`}
               data-testid="chat-source"
             >

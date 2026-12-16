@@ -129,10 +129,11 @@ export function HedgeBuilder() {
                 setLegs(null)
               }}
               className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors ${
-                side === s ? (s === "long" ? "bg-[#2dd4a7] text-[#04131a]" : "bg-[#ff6b81] text-[#1a0409]") : "text-[#8b99ae] hover:text-white"
+                side === s ? "bg-[#18253A] text-[#E8EEF6] ring-1 ring-[#6E8BFF]" : "text-[#8B99AE] hover:text-white"
               }`}
               data-testid={`hb-${s}`}
             >
+              <span className={`size-[3px] rounded-full ${s === "long" ? "bg-[#B4C0D4]" : "bg-[#5E6E88]"}`} aria-hidden="true" />
               {s === "long" ? <ArrowUpRight className="size-4" aria-hidden="true" /> : <ArrowDownRight className="size-4" aria-hidden="true" />}
               {s === "long" ? "Long" : "Short"}
             </button>
@@ -185,7 +186,7 @@ export function HedgeBuilder() {
                         onClick={() => toggleMarket(hm)}
                         aria-pressed={!!leg}
                         aria-label={leg ? `Remove: ${hm.market.question}` : `Add: ${hm.market.question}`}
-                        className={`grid size-7 shrink-0 place-items-center rounded-full ${leg ? "bg-[#e8eef6] text-[#0b1020]" : "bg-white/[0.08] text-[#b4c0d4] hover:text-white"}`}
+                        className={`grid size-7 shrink-0 place-items-center rounded-full ${leg ? "bg-[#e8eef6] text-[#0B0F14]" : "bg-white/[0.08] text-[#b4c0d4] hover:text-white"}`}
                         data-testid="hb-market-toggle"
                       >
                         {leg ? <Check className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
@@ -199,7 +200,7 @@ export function HedgeBuilder() {
                             type="button"
                             aria-pressed={leg.outcome === o.name}
                             onClick={() => setLeg(hm.market.id, { outcome: o.name })}
-                            className={`rounded-full px-2.5 py-1 font-figure ${leg.outcome === o.name ? (o.name === "Yes" ? "bg-[#2dd4a7]/20 text-[#2dd4a7]" : "bg-[#ff6b81]/20 text-[#ff6b81]") : "bg-white/[0.05] text-[#8b99ae]"}`}
+                            className={`rounded-full px-2.5 py-1 font-figure ${leg.outcome === o.name ? "bg-[#6E8BFF]/15 text-[#E8EEF6] ring-1 ring-[#6E8BFF]/50" : "bg-white/[0.05] text-[#8b99ae]"}`}
                           >
                             {o.name.toUpperCase()} {Math.round(o.price * 100)}¢
                           </button>
@@ -238,8 +239,8 @@ export function HedgeBuilder() {
             </p>
             {pays && (
               <p className="font-figure text-[13px]">
-                {pays.direction === "below" ? "Below" : "Above"} {short(t)}: <span className={atInside >= 0 ? "text-[#2dd4a7]" : "text-[#ff6b81]"}>{signedWhole(atInside)}</span>.{" "}
-                {pays.direction === "below" ? "Above" : "Below"}: <span className={atOutside >= 0 ? "text-[#2dd4a7]" : "text-[#ff6b81]"}>{signedWhole(atOutside)}</span>.
+                {pays.direction === "below" ? "Below" : "Above"} {short(t)}: <span className="text-[#E8EEF6]">{signedWhole(atInside)}</span>.{" "}
+                {pays.direction === "below" ? "Above" : "Below"}: <span className="text-[#E8EEF6]">{signedWhole(atOutside)}</span>.
               </p>
             )}
             {pays && (
@@ -252,7 +253,7 @@ export function HedgeBuilder() {
                     <Info className="size-3.5" aria-hidden="true" />
                   </Popover.Trigger>
                   <Popover.Portal>
-                    <Popover.Content sideOffset={6} className="z-50 max-w-[280px] rounded-xl border border-white/15 bg-[#0b1220] p-3 text-xs leading-relaxed text-[#b4c0d4] shadow-2xl">
+                    <Popover.Content sideOffset={6} className="z-50 max-w-[280px] rounded-xl border border-white/15 bg-[#111B2B] p-3 text-xs leading-relaxed text-[#b4c0d4] shadow-2xl">
                       Polymarket settles on its own rules: some markets pay on a touch, not the close. The chart assumes the price at expiry.
                       <Popover.Close className="absolute top-1.5 right-1.5 text-[#8b99ae] hover:text-white" aria-label="Close">
                         <X className="size-3.5" aria-hidden="true" />
@@ -267,7 +268,7 @@ export function HedgeBuilder() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-4">
-        <a href={`/app?ask=${encodeURIComponent(ask)}`} className="rounded-full bg-[#e8eef6] px-5 py-2.5 text-sm font-medium text-[#0b1020] hover:bg-white" data-testid="hb-cta">
+        <a href={`/app?ask=${encodeURIComponent(ask)}`} className="rounded-full bg-[#e8eef6] px-5 py-2.5 text-sm font-medium text-[#0B0F14] hover:bg-white" data-testid="hb-cta">
           Do it in Midbook
         </a>
         <span className="flex items-center gap-1.5 text-xs text-[#8b99ae]">

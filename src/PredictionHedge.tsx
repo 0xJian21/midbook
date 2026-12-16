@@ -161,7 +161,7 @@ export function PredictionHedge({ session, initial, readOnly = false }: { sessio
         {session?.target ? (
           <>
             Pre-filled from <span className="font-medium text-foreground">{targetLabel(session.target)}</span>
-            {scope === "demo" && <Badge className="bg-status-drifting-bg text-status-drifting">Demo data</Badge>}
+            {scope === "demo" && <Badge className="bg-[#6E8BFF]/15 text-[#6E8BFF]">Demo</Badge>}
           </>
         ) : (
           readOnly ? "Live Hyperliquid price and Polymarket odds. Change the legs and the size." : "Pick the legs below. Ask me to check your hedge first to pre-fill them from your positions."

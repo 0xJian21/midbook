@@ -25,7 +25,7 @@ test("demo view is labelled, shows demo groups and never calls the info API", as
   const bodies = await mockExplain(page)
   await page.goto("/app/portfolio?demo=1")
 
-  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
+  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo")
   await page.getByTestId("tab-positions").click()
   await expect(page.getByTestId("group-HYPE")).toBeVisible()
   await expect(page.getByTestId("status-ETH")).toHaveText("Drifting")
@@ -34,15 +34,15 @@ test("demo view is labelled, shows demo groups and never calls the info API", as
   await expect(page.getByTestId("status-HYPE")).toHaveText("Healthy")
 
   await page.getByTestId("explain-ETH").click()
-  await expect(page.getByTestId("explain-data-source")).toHaveText("Demo data")
+  await expect(page.getByTestId("explain-data-source")).toHaveText("Demo")
   expect(JSON.parse(bodies[0]).input).toMatchObject({ underlying: "ETH", spotNotionalUsd: 30000 })
 })
 
 test("the idle state shows no badge and no sample data", async ({ page }) => {
   await page.goto("/app/portfolio")
-  await expect(page.getByText("No wallets yet.")).toBeVisible()
+  await expect(page.getByTestId("wallets-empty")).toBeVisible()
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
-  await expect(page.getByRole("link", { name: /demo/i })).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "View demo" })).toHaveCount(1)
 })
 
 test("live data is labelled Live in the badge and the panel", async ({ page }) => {
@@ -62,6 +62,6 @@ test("invalid address and error states show no badge", async ({ page }) => {
 
   await mockInfo(page, "fail")
   await page.goto(`/app/portfolio?tab=positions&address=${ADDRESS}`)
-  await expect(page.getByRole("alert")).toContainText("HTTP 500")
+  await expect(page.getByTestId("status-strip")).toContainText("HTTP 500")
   await expect(page.getByTestId("data-source-badge")).toHaveCount(0)
 })

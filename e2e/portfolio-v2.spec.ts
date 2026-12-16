@@ -1,3 +1,4 @@
+import { openWallets, setCounted } from "./fixtures/wallets"
 import { expect, test, type Page } from "@playwright/test"
 
 // Portfolio v2 on the demo portfolio. Every /api route and the Hyperliquid info API are mocked or
@@ -140,16 +141,18 @@ test("cluster: name it, add an ENS name, tick which addresses count", async ({ p
   await page.goto("/app/portfolio")
   await page.getByTestId("cluster-name").fill("Basis book")
   await page.getByLabel("Wallet address").fill("nobody.eth")
-  await page.getByRole("button", { name: "Add" }).click()
+  await page.getByRole("button", { name: "Add", exact: true }).click()
   await expect(page.getByText("nobody.eth does not point to an address.")).toBeVisible()
   await page.getByLabel("Wallet address").fill("vitalik.eth")
-  await page.getByRole("button", { name: "Add" }).click()
-  await expect(page.getByTestId("address-row")).toHaveText("vitalik.eth")
+  await page.getByRole("button", { name: "Add", exact: true }).click()
   await expect(page.getByText("1 wallet · 1 counted")).toBeVisible()
-  await page.getByLabel("Include vitalik.eth").click()
+  await openWallets(page)
+  await expect(page.getByTestId("address-row")).toHaveText("vitalik.eth")
+  await setCounted(page, "vitalik.eth", false)
   await expect(page.getByText("1 wallet · 0 counted")).toBeVisible()
   await page.reload()
   await expect(page.getByTestId("cluster-name")).toHaveValue("Basis book")
+  await openWallets(page)
   await expect(page.getByTestId("address-row")).toHaveText("vitalik.eth")
 })
 

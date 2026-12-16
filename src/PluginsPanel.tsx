@@ -2,8 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { Link } from "react-router"
 import { ArrowLeft, BadgeCheck, CircleCheck, ExternalLink, CircleX, LoaderCircle, Newspaper, Plug, Search, TriangleAlert } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
-import fillShot from "@/assets/shots/fill.jpg"
-import lpShot from "@/assets/shots/lp.jpg"
+import chatShot from "@/assets/shots/chat.jpg"
+import linkmapShot from "@/assets/shots/linkmap.jpg"
 import positionsShot from "@/assets/shots/positions.jpg"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -38,8 +38,8 @@ const SITE: Partial<Record<string, { href: string; label: string }>> = {
 // The plugin at work inside Midbook: real screens from the app.
 const SCREEN: Partial<Record<string, { src: string; alt: string }>> = {
   hyperliquid: { src: positionsShot, alt: "Midbook Portfolio reading Hyperliquid positions" },
-  polymarket: { src: fillShot, alt: "A perp hedged with a Polymarket market in Midbook chat" },
-  uniswap: { src: lpShot, alt: "A Uniswap v3 position hedged in Midbook" },
+  polymarket: { src: chatShot, alt: "A perp hedged with a Polymarket market in Midbook chat" },
+  uniswap: { src: linkmapShot, alt: "The Midbook link map: legs across wallets and venues, hedges previewed" },
 }
 // Venues on the way: listed greyed, never clickable.
 const SOON = ["Lighter", "Aster", "Paradex", "Bybit"]

@@ -11,6 +11,8 @@ import { useAgentEns } from "@/lib/useAgentEns"
 import { ensAppUrl } from "@/lib/ens"
 import { clearStored, getSessions, subscribeSessions } from "@/lib/chatStore"
 import { formatUsd } from "@/lib/hedge"
+import { shortAddress } from "@/lib/format"
+import { WalletBadge } from "@/WalletSwitcher"
 import { DEFAULT_POLICY_CONFIG } from "@/lib/policy/config"
 import { getWallet, logIn, signOut, subscribeWallet } from "@/lib/wallet"
 import { parseWatchlist, watchlistKey } from "@/lib/watchlist"
@@ -205,16 +207,23 @@ function Account() {
         ) : (
           <ul className="space-y-1 text-sm" data-testid="settings-watchlist">
             {watchlist.map((w, i) => (
-              <li key={w.address}>
-                {w.label ?? `Wallet ${i + 1}`}
-                <span className="text-muted-foreground"> · {w.included ? "counted" : "not counted"} · watch-only</span>
+              <li key={w.address} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-medium">{w.label ?? `Wallet ${i + 1}`}</span>
+                <span className="font-mono text-xs text-muted-foreground">{shortAddress(w.address)}</span>
+                <WalletBadge signed={!!wallet && wallet.address.toLowerCase() === w.address.toLowerCase()} />
+                <span className="text-muted-foreground">{w.included ? "counted" : "not counted"}</span>
               </li>
             ))}
           </ul>
         )}
-        <Link to="/app/portfolio" className="text-sm text-accent underline-offset-4 hover:underline">
-          Manage in Portfolio
-        </Link>
+        <div className="flex gap-4 text-sm">
+          <Link to="/app/portfolio" className="text-accent underline-offset-4 hover:underline">
+            Manage in Portfolio
+          </Link>
+          <Link to="/app/portfolio?demo=1" className="text-accent underline-offset-4 hover:underline" data-testid="settings-view-demo">
+            View demo
+          </Link>
+        </div>
       </Card>
 
       {ens && (
