@@ -529,6 +529,12 @@ export function xTickLabels(labels: string[], every: number): string[] {
   return idxs.map((i) => labels[i])
 }
 
+// Smallest `every` that keeps adjacent x labels at least `minGap` px apart across `plotWidth`. Pure: no text measurement.
+export function labelEvery(count: number, plotWidth: number, minGap = 48): number {
+  if (count < 2 || plotWidth <= 0) return 1
+  return Math.max(1, Math.ceil((minGap * (count - 1)) / plotWidth))
+}
+
 // ---- Chart data ----
 
 export type Unit = "usd" | "apr"

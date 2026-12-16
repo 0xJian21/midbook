@@ -28,6 +28,7 @@ import {
   sumPoints,
   tickLabel,
   xTickLabels,
+  labelEvery,
   yDomain,
   yTicks,
   type History,
@@ -665,5 +666,16 @@ describe("historyNotes", () => {
   })
   it("is empty for a complete history", () => {
     expect(historyNotes(hist(), false)).toEqual([])
+  })
+})
+
+describe("labelEvery", () => {
+  it("keeps labels at least 48px apart and widens the step as the plot narrows", () => {
+    expect(labelEvery(30, 1400)).toBe(1)
+    expect(labelEvery(30, 560)).toBe(3)
+    expect(labelEvery(30, 280)).toBe(5)
+    expect(labelEvery(30, 140)).toBe(10)
+    expect(labelEvery(1, 300)).toBe(1)
+    expect(labelEvery(30, 0)).toBe(1)
   })
 })
