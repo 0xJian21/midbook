@@ -7,7 +7,7 @@ import { handleMcpHttp, handleX402Http, resetMcpRateLimitForTests } from "./http
 import { handleMcpRequest } from "./rpc.ts"
 import { encodeFrame, readFrames, serveStdio } from "./stdio.ts"
 import { callTool, summarise, TOOLS, viewGroup } from "./tools.ts"
-import { DEMO_PORTFOLIO } from "../../src/lib/demo.ts"
+import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO } from "../../src/lib/demo.ts"
 import { groupLegs } from "../../src/lib/hedge.ts"
 
 const demoGroups = groupLegs(DEMO_PORTFOLIO.positions, DEMO_PORTFOLIO.balances, DEMO_PORTFOLIO.markets)
@@ -34,7 +34,7 @@ describe("group_summary and explain_group", () => {
     if (!r.ok) return
     const data = r.data as { source: string; sourceLabel: string; address: null; groups: { underlying: string; driftPct: number | null }[] }
     expect(data.source).toBe("demo")
-    expect(data.sourceLabel).toBe("Demo data")
+    expect(data.sourceLabel).toBe(DATA_SOURCE_LABEL.demo)
     expect(data.address).toBeNull()
     const eth = data.groups.find((g) => g.underlying === "ETH")
     const live = viewGroup(demoGroups.find((g) => g.underlying === "ETH")!)

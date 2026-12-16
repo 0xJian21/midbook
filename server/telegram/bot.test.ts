@@ -3,7 +3,7 @@ import type { Update } from "./api"
 import { createTelegramApi } from "./api"
 import { createBot } from "./bot"
 import { createFakeTelegram } from "./fakeTelegram"
-import { DEMO_PORTFOLIO } from "../../src/lib/demo"
+import { DATA_SOURCE_LABEL, DEMO_PORTFOLIO } from "../../src/lib/demo"
 import { groupLegs } from "../../src/lib/hedge"
 import { chunkText, formatStatus } from "./status"
 import { ADDRESS, bigPortfolio, demoPortfolio } from "./fixtures"
@@ -407,7 +407,7 @@ describe("demo alert", () => {
     expect(calls).toHaveLength(1)
     const { text, chat_id, reply_markup } = calls[0].body
     expect(chat_id).toBe(OWNER)
-    expect(text).toContain("Demo data")
+    expect(text).toContain(DATA_SOURCE_LABEL.demo)
     expect(text).not.toContain("Live")
     expect(text).toContain("Intent: Sell 3 SOL perp, about $300.00")
     expect(text).toContain("Allowed by: within caps")
