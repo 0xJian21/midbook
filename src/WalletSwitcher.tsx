@@ -205,8 +205,8 @@ function Row({ row, onToggle, onRename, onRemove, onRetry }: RowProps) {
               {row.name}
             </p>
           )}
-          <p className={`font-mono text-[#8B99AE] ${row.demo ? "text-[11px]" : "truncate text-xs"}`} data-testid="wallet-address-short">
-            {row.demo ? "Demo book · invented numbers" : shortAddress(row.address)}
+          <p className="truncate font-mono text-xs text-[#8B99AE]" data-testid="wallet-address-short">
+            {row.demo ? "Invented numbers" : shortAddress(row.address)}
           </p>
         </div>
         <span className="flex shrink-0 items-center gap-1">
