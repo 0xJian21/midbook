@@ -1,16 +1,16 @@
+import approval from "@/assets/shots/approval.jpg"
 import chat from "@/assets/shots/chat.jpg"
-import fill from "@/assets/shots/fill.jpg"
-import lp from "@/assets/shots/lp.jpg"
+import linkmap from "@/assets/shots/linkmap.jpg"
 import permissions from "@/assets/shots/permissions.jpg"
 import positions from "@/assets/shots/positions.jpg"
 
-// A moving strip of real Midbook screens, taken from the app against live data.
+// A moving strip of Midbook screens, taken from the app on the demo book.
 const SHOTS = [
+  { src: positions, label: "Portfolio: hedge groups, drift and margin in one strip" },
+  { src: linkmap, label: "Link map: drag a leg onto what it hedges" },
   { src: chat, label: "Chat: it reads your positions, then answers" },
-  { src: positions, label: "Portfolio: every wallet in your book" },
-  { src: fill, label: "Hedge: perp plus prediction market, filled on testnet" },
-  { src: lp, label: "LP and margin: hedge a Uniswap position" },
-  { src: permissions, label: "Permissions: your caps, one approval per order" },
+  { src: approval, label: "Approval: one single-use key, in the app or Telegram" },
+  { src: permissions, label: "Permissions: your caps and allowed coins" },
 ]
 
 export function ProductStrip() {
@@ -20,9 +20,9 @@ export function ProductStrip() {
       <div className="l-marquee mt-6">
         <ul className="l-marquee-track">
           {[...SHOTS, ...SHOTS].map((s, i) => (
-            <li key={i} aria-hidden={i >= SHOTS.length ? true : undefined} className="w-[300px] shrink-0 sm:w-[420px]">
+            <li key={i} aria-hidden={i >= SHOTS.length ? true : undefined} className="w-[82vw] shrink-0 sm:w-[420px]">
               <img src={s.src} alt={i < SHOTS.length ? s.label : ""} loading="lazy" className="aspect-[1.6] w-full rounded-xl border border-white/10 object-cover object-top shadow-2xl" />
-              <p className="mt-2.5 text-sm text-[#8b99ae]">{s.label}</p>
+              <p className="mt-2.5 text-sm text-[#8B99AE]">{s.label}</p>
             </li>
           ))}
         </ul>
