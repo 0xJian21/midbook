@@ -558,7 +558,8 @@
 
 /* Below lg the copy sits on the illustration, so the illustration recedes behind it. */
 @media (max-width: 1023px) {
-  .landing #top .orbit-field {
+  .landing #top .orbit-field,
+  .landing #top .mascot-stage {
     opacity: 0.18;
   }
 }

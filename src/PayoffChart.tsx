@@ -125,7 +125,7 @@ export function PayoffChart({ points, threshold, entry, height = 240, glow = fal
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-4 rounded-sm bg-status-healthy/25" aria-hidden="true" />
+          <span className="h-2.5 w-4 rounded-sm bg-[#6E8BFF]/25" aria-hidden="true" />
           Profit zone{zones.length ? `: ${zones.map(([a, b]) => `${tick(a)} to ${tick(b)}`).join(", ")}` : ": none at these sizes"}
         </span>
         <span className="text-subtle">P&L at expiry vs terminal price · dotted line: entry</span>
