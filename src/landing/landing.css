@@ -556,6 +556,13 @@
   }
 }
 
+/* Below lg the copy sits on the illustration, so the illustration recedes behind it. */
+@media (max-width: 1023px) {
+  .landing #top .orbit-field {
+    opacity: 0.18;
+  }
+}
+
 @media (min-width: 1024px) {
   .landing #top .orbit-field {
     --fade: linear-gradient(to right, transparent 30%, rgb(0 0 0 / 0.6) 42%, #000 52%, #000 70%, rgb(0 0 0 / 0.35) 82%);
