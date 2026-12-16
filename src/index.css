@@ -335,3 +335,16 @@
 .hp-range::-webkit-slider-thumb { appearance: none; margin-top: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--color-accent); border: 2px solid #fff; }
 .hp-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--color-accent); border: 2px solid #fff; }
 .hp-range:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 4px; }
+
+/* React Flow's attribution stays (its licence asks for it), but quiet on the dark canvas: muted text, no white box,
+   tucked bottom-right and out of the way of pills, controls and the legend. */
+.react-flow .react-flow__attribution {
+  background: transparent;
+  color: var(--color-subtle);
+  font-size: 10px;
+  padding: 0 6px;
+  opacity: 0.7;
+}
+.react-flow .react-flow__attribution a {
+  color: inherit;
+}

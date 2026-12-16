@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { validateEvent, type AuditEvent } from "../../src/lib/audit/audit.ts"
 import { isRecordableDraftEvent } from "../../src/lib/audit/draftEvents.ts"
+import { clientIp, rateLimit, type RateWindows } from "../explain-guard.ts"
 import type { AuditService, PostError } from "../audit/service.ts"
 import { createApprovalTokens, type ApprovalTokens } from "./approval-tokens.ts"
 
@@ -13,7 +14,6 @@ export const MAX_BODY_BYTES = 4096
 const POST_STATUS: Record<PostError, number> = {
   invalid_event: 400,
   message_too_large: 413,
-  post_cap_reached: 429,
 }
 
 export type AuditRequest = {
@@ -100,6 +100,11 @@ async function handlePost(
   if (e.type !== "draft_event") return fail(400, "invalid_event")
   const sent = req.headers?.["x-midbook-approval"]
   const header = typeof sent === "string" && sent ? sent : undefined
+  // A denied or rejected intent stays refused: no approval record and no token, however much was posted since.
+  const intent = e.eventId.slice(0, e.eventId.lastIndexOf(":"))
+  const refused =
+    (await service.recorded(`${intent}:denied`)) !== null || (await service.recorded(`${intent}:rejected`)) !== null
+  if (e.kind === "approved" && refused) return fail(403, "approval_token_invalid")
   if (e.kind === "approved") {
     const check = tokens.check(e, header)
     if (check !== "ok") return fail(403, check)
@@ -113,7 +118,7 @@ async function handlePost(
   // drafted post gets a fresh one only by presenting the intent's current token (an expired one
   // counts): the event id is public in the trail once recorded, so it alone proves nothing.
   const stated = e.kind === "drafted" && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
-  const approvalToken = !stated ? undefined : !r.duplicate ? tokens.issue(e) : header && tokens.renew(e, header)
+  const approvalToken = !stated || refused ? undefined : !r.duplicate ? tokens.issue(e) : header && tokens.renew(e, header)
   return { status: 200, json: approvalToken ? { ...r, approvalToken } : r }
 }
 
@@ -180,11 +185,30 @@ export function sendReply(req: IncomingMessage, res: ServerResponse, reply: Repl
   }
 }
 
+const DEFAULT_AUDIT_LIMIT = 60
+const auditWindows: RateWindows = new Map()
+export const resetAuditGuardForTests = () => auditWindows.clear()
+
+// POST is rate limited per IP before its body is read, with its own counter: MIDBOOK_AUDIT_RATE_LIMIT (default 60)
+// per MIDBOOK_AUDIT_RATE_WINDOW_MS (default 60 s); keying follows MIDBOOK_TRUST_PROXY (see clientIp).
+// Reads are not limited.
 export async function handleAuditHttp(
   service: AuditService,
   req: IncomingMessage,
   res: ServerResponse,
-  opts: { offline?: boolean } = {},
+  opts: { offline?: boolean; env?: Record<string, string | undefined>; now?: () => number } = {},
 ) {
-  sendReply(req, res, await handleNodeRequest(service, req, opts))
+  const { offline, env = {}, now = Date.now } = opts
+  if (req.method === "POST") {
+    const forwarded = req.headers["x-forwarded-for"]
+    const limited = rateLimit(
+      auditWindows,
+      clientIp(env, Array.isArray(forwarded) ? forwarded[0] : forwarded, req.socket.remoteAddress),
+      { MIDBOOK_EXPLAIN_RATE_LIMIT: env.MIDBOOK_AUDIT_RATE_LIMIT, MIDBOOK_EXPLAIN_RATE_WINDOW_MS: env.MIDBOOK_AUDIT_RATE_WINDOW_MS },
+      now(),
+      DEFAULT_AUDIT_LIMIT,
+    )
+    if (limited) return sendReply(req, res, { status: 429, json: { ok: false, error: "rate_limited" }, headers: limited.headers, close: true })
+  }
+  sendReply(req, res, await handleNodeRequest(service, req, { offline }))
 }

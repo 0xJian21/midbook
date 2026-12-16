@@ -7,6 +7,7 @@ import { generatePrivateKey } from "viem/accounts"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildExplainInput } from "../src/lib/explain"
 import { groupLegs } from "../src/lib/hedge"
+import { resetAuditGuardForTests } from "./api/audit-route.ts"
 import { resetExecuteGuardForTests } from "./api/execute-route.ts"
 import { resetNewsForTests } from "./api/news-route.ts"
 import { resetPolymarketForTests } from "./api/polymarket-route.ts"
@@ -96,6 +97,7 @@ const json = (r: Res) => JSON.parse(r.body)
 beforeEach(() => {
   resetExplainGuardForTests()
   resetExecuteGuardForTests()
+  resetAuditGuardForTests()
   resetPolymarketForTests()
   resetNewsForTests()
 })
@@ -395,14 +397,24 @@ describe("/api/audit", () => {
     expect(recorded).toHaveLength(1)
   })
 
-  it("429s post_cap_reached after 25 posts in one process", async () => {
+  it("keeps accepting posts past 25, dropping the oldest from the list", async () => {
     const { audit, recorded } = recordingService()
     await start(online(audit))
-    for (let i = 1; i <= 25; i++) expect((await post(JSON.stringify(draft(i)))).status).toBe(200)
-    const r = await post(JSON.stringify(draft(26)))
+    for (let i = 1; i <= 26; i++) expect((await post(JSON.stringify(draft(i)))).status).toBe(200)
+    expect(recorded).toHaveLength(26)
+    expect((await audit.list()).events).toHaveLength(25)
+  })
+
+  it("429s rate_limited with Retry-After after MIDBOOK_AUDIT_RATE_LIMIT posts from one IP", async () => {
+    const { audit, recorded } = recordingService()
+    await start({ ...online(audit), env: { MIDBOOK_AUDIT_RATE_LIMIT: "2" } })
+    expect((await post(JSON.stringify(draft(1)))).status).toBe(200)
+    expect((await post(JSON.stringify(draft(2)))).status).toBe(200)
+    const r = await post(JSON.stringify(draft(3)))
     expect(r.status).toBe(429)
-    expect(json(r)).toEqual({ ok: false, error: "post_cap_reached" })
-    expect(recorded).toHaveLength(25)
+    expect(json(r)).toEqual({ ok: false, error: "rate_limited" })
+    expect(r.headers["retry-after"]).toBeDefined()
+    expect(recorded).toHaveLength(2)
   })
 
   it("is offline when MIDBOOK_AUDIT_OFFLINE=1: POST 503, GET empty, service untouched", async () => {
@@ -520,6 +532,54 @@ describe("/api/execute", () => {
     expect(recorded).toHaveLength(3)
     expect(recorded[2]).toContain('"type":"executed"')
     expect(r.body).not.toContain(key.slice(2))
+  })
+
+  describe("finality survives an audit flood", () => {
+    const post = (e: object, headers: Record<string, string> = {}) => postTo("/api/audit", JSON.stringify(e), headers)
+    const intentEvent = (kind: string, over: object = {}) => ({ ...approved, kind, eventId: `${body.eventId.split(":")[0]}:${kind}`, ...over })
+    const denied = intentEvent("denied", { decision: "deny", reason: "over_order_cap" })
+    const other = (n: number, kind = "drafted") => ({ ...approved, kind, eventId: `FLD-${n}:${kind}` })
+    const floodEnv = () => ({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_AUDIT_RATE_LIMIT: "100000" })
+
+    it("flood 1: an intent denied after its approval stays refused after 1001 later distinct posts", async () => {
+      await startExecute(floodEnv())
+      expect((await approve()).status).toBe(200)
+      expect((await post(denied)).status).toBe(200)
+      expect(json(await execute())).toMatchObject({ ok: false, error: "denied" })
+      for (let i = 0; i < 1001; i++) expect((await post(other(i))).status).toBe(200)
+      const r = await execute()
+      expect(r.status).toBe(409)
+      expect(json(r)).toMatchObject({ ok: false, error: "denied" })
+      expect(exchangeCalls()).toHaveLength(0)
+    })
+
+    it("flood 1b: a denied intent gets no token and no approval record, and cannot execute", async () => {
+      await startExecute(floodEnv())
+      expect((await post(denied)).status).toBe(200)
+      const d = await post({ ...approved, kind: "drafted", eventId: "SOL-1764928800000:drafted" })
+      expect(json(d).approvalToken).toBeUndefined()
+      expect((await post(approved, { "x-midbook-approval": "0".repeat(64) })).status).toBeGreaterThanOrEqual(400)
+      for (let i = 0; i < 1001; i++) await post(other(i))
+      expect((await execute()).status).toBe(409)
+      expect(exchangeCalls()).toHaveLength(0)
+    })
+
+    it("flood 2: a rejected intent cannot be re-approved after 501 other rejections and 600 drafted posts", async () => {
+      await startExecute(floodEnv())
+      const drafted = { ...approved, kind: "drafted", eventId: "SOL-1764928800000:drafted" }
+      const first = json(await post(drafted)).approvalToken as string
+      expect((await post({ ...approved, kind: "rejected", eventId: "SOL-1764928800000:rejected" })).status).toBe(200)
+      for (let i = 0; i < 501; i++) expect((await post(other(i, "rejected"))).status).toBe(200)
+      for (let i = 0; i < 600; i++) expect((await post(other(10_000 + i))).status).toBe(200)
+      const replay = await post(drafted, { "x-midbook-approval": first })
+      expect(json(replay).approvalToken).toBeUndefined()
+      const a = await post(approved, { "x-midbook-approval": first })
+      expect(a.status).toBeGreaterThanOrEqual(400)
+      const r = await execute()
+      expect(r.status).toBe(409)
+      expect(json(r)).toMatchObject({ ok: false, error: "not_approved" })
+      expect(exchangeCalls()).toHaveLength(0)
+    })
   })
 
   it("a frozen server refuses /api/execute with 423 before Hyperliquid, and unfreezing restores it", async () => {

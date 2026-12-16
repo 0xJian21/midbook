@@ -56,8 +56,7 @@ test("on load the canvas is full-bleed with no drawer, no React Flow branding an
   await openMap(page)
   await expect(page.getByTestId("hedge-preview")).toHaveCount(0)
   await expect(page.getByTestId("hedge-preview-empty")).toHaveCount(0)
-  await expect(page.locator(".react-flow__controls, .react-flow__attribution")).toHaveCount(0)
-  await expect(page.getByText("React Flow")).toHaveCount(0)
+  await expect(page.locator(".react-flow__controls")).toHaveCount(0)
   const canvas = (await page.getByTestId("map-canvas").boundingBox())!
   const nav = (await page.getByRole("navigation", { name: "Portfolio sections" }).boundingBox())!
   expect(canvas.width).toBeGreaterThanOrEqual(nav.width * 0.9)
@@ -71,6 +70,14 @@ test("on load the canvas is full-bleed with no drawer, no React Flow branding an
   await expect(page.getByTestId("map-arc-demo:perp:HYPE")).not.toHaveAttribute("data-drifted")
   await expect(page.getByTestId("map-arc-demo:spot:UETH")).toHaveAttribute("data-drifted", "true")
   await expect(page.getByTestId("map-status")).toHaveText("Drag a spot onto a perp to preview a hedge.")
+  // React Flow's attribution is present, but quiet: muted text on no background, not a white box.
+  const attribution = page.locator(".react-flow__attribution")
+  await expect(attribution).toHaveCount(1)
+  await expect(attribution).toContainText("React Flow")
+  await expect(attribution).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  const rgb = (await attribution.evaluate((e) => getComputedStyle(e).color)).match(/\d+(\.\d+)?/g)!.map(Number)
+  expect(Math.max(rgb[0], rgb[1], rgb[2])).toBeLessThan(180)
+  expect(errors.filter((e) => /pro|licen[sc]e|attribution/i.test(e))).toEqual([])
   expect(errors).toEqual([])
 })
 
@@ -355,6 +362,26 @@ test("Auto-link: a new link marches for 3 s and then rests; the provenance toggl
   await page.getByTestId("map-provenance-toggle").click()
   await expect(page.locator(".react-flow__node-box")).toHaveCount(0)
   await expect(page.getByTestId("map-provenance-toggle")).toHaveText("Show provenance")
+})
+
+test("a suggested pair's pill reads 'Suggested · NN%' on desktop and only 'NN%' at 390px, clear of the right edge", async ({ page }) => {
+  await setup(page)
+  const pill = page.locator('[data-testid="map-arc-label"][data-arc="auto"]').first()
+  await openMap(page)
+  await expect(pill).toBeVisible()
+  await expect(pill).toHaveText(/^Suggested · \d+%$/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openMap(page)
+  await expect(pill).toBeVisible()
+  await expect(pill).toHaveText(/^\d+%$/)
+  for (const b of await page.getByTestId("map-arc-label").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right))) {
+    expect(b).toBeLessThanOrEqual(390)
+  }
+  const attribution = (await page.locator(".react-flow__attribution").boundingBox())!
+  for (const box of await page.getByTestId("map-arc-label").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+    const apart = box.right <= attribution.x || box.left >= attribution.x + attribution.width || box.bottom <= attribution.y || box.top >= attribution.y + attribution.height
+    expect(apart).toBe(true)
+  }
 })
 
 test("reduced motion: no marching edge, no pulse, no shake", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react"
+import { useState, useSyncExternalStore, type ReactNode } from "react"
 import { Area, AreaChart, Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Button } from "@/components/ui/button"
 import { Unavailable } from "@/Unavailable"
@@ -20,6 +20,7 @@ import {
   sumPoints,
   tickLabel,
   xTickLabels,
+  labelEvery,
   yDomain,
   yTicks,
   type ChartKind,
@@ -114,7 +115,14 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   const domain = yDomain(values)
   const labels = data.map((d) => d.label)
   // About 5 labels at 390 (every 7 days on 30D) and about 10 at 1440 (every 3 days on 30D).
-  const every = Math.max(weekly ? (mobile ? 4 : 2) : mobile ? 7 : 3, Math.ceil(data.length / (mobile ? 5 : 10)))
+  // Never closer than ~48px: the step also follows the real plot width (container minus the 64px Y axis and 28px right margin).
+  const [width, setWidth] = useState(600)
+  const plotWidth = width - 64 - 28
+  const every = Math.max(
+    weekly ? (mobile ? 4 : 2) : mobile ? 7 : 3,
+    Math.ceil(data.length / (mobile ? 5 : 10)),
+    labelEvery(data.length, plotWidth),
+  )
   const common = {
     data,
     // 28px on the right keeps the last x-axis date (sitting on the last point) from being clipped.
@@ -122,7 +130,7 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   }
   const axes = (
     <>
-      <XAxis dataKey="label" interval={0} domain={labels} ticks={xTickLabels(labels, every)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
+      <XAxis dataKey="label" interval={0} domain={labels} ticks={xTickLabels(labels, every, plotWidth)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
       <YAxis
         width={64}
         ticks={ticks}
@@ -140,7 +148,7 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   const height = mobile ? 120 : 160
   return (
     <div data-testid={`chart-${kind}`} style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height }}>
+      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height }} onResize={(w) => setWidth(w)}>
         {kind === "cumulative" ? (
           <AreaChart {...common}>
             {axes}

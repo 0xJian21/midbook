@@ -107,7 +107,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
         return res.end(JSON.stringify({ ok: true, commit: BUILD_COMMIT }))
       }
       if (pathname === "/api/tokens/trending") return await handleTokensHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
-      if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline })
+      if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline, env, now: () => now().getTime() })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
       if (pathname === "/api/freeze") return await handleFreezeHttp(freeze, req, res, { env, now: () => now().getTime() })
       if (pathname === "/api/execute-preview") return await handleExecutePreviewHttp(req, res, { fetch: fetchFn, offline, env, now: () => now().getTime() })
