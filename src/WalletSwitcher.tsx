@@ -156,7 +156,7 @@ function Row({ row, onToggle, onRename, onRemove, onRetry }: RowProps) {
   }
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget) return
-    const rows = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("[data-wallet-row]") ?? [])]
+    const rows = [...(e.currentTarget.closest("ul")?.querySelectorAll<HTMLElement>("[data-wallet-row]") ?? [])]
     const at = rows.indexOf(e.currentTarget)
     if (e.key === "ArrowDown") rows[Math.min(rows.length - 1, at + 1)]?.focus()
     else if (e.key === "ArrowUp") rows[Math.max(0, at - 1)]?.focus()
@@ -400,6 +400,8 @@ export function WalletSwitcher({ rows, counted, demo, open, onOpenChange, focusA
           sideOffset={8}
           collisionPadding={16}
           aria-label="Wallets in your book"
+          // Escape in the rename box cancels the rename only.
+          onEscapeKeyDown={(e) => document.activeElement?.matches("[data-testid='rename-input']") && e.preventDefault()}
           onOpenAutoFocus={(e) => {
             if (!focusAdd) return
             e.preventDefault()

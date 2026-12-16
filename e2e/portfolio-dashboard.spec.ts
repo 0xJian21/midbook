@@ -163,6 +163,8 @@ test("demo: sort reorders the rows and leaves the header alone", async ({ page }
 
 test("filters: venue, search and hide-small each change the rows, never the header", async ({ page }) => {
   await openMocked(page)
+  // The hero shows as soon as the first wallet answers; let predictions and history land before taking its text.
+  await page.waitForLoadState("networkidle")
   const header = await page.getByTestId("pf-summary").innerText()
   await legs(page)
   await expect(rowIds(page)).toHaveCount(2)
