@@ -32,7 +32,10 @@ const DEFAULT_MAX_POSTS = 25
 // this many distinct keys is forgotten, and execute then needs a fresh approval.
 const MAX_SEEN = 1000
 // Finality markers (kind "denied" or "rejected") are never evicted: forgetting one would let a refused intent run.
-// They live in their own map, generously bounded for memory, and a full map refuses new markers (fail closed).
+// They live in their own map, generously bounded for memory. A full map seals the service until restart: forgetting
+// a finality marker must never let a refused intent run, and a restart already forgets every approval, so sealing is
+// the fail-closed choice. Sealed, no new keyed post is recorded and `recorded` answers from pinned markers only, so
+// execute finds no approval for any intent.
 const MAX_PINNED = 10_000
 
 type Recorded = Extract<PostResult, { ok: true }>
@@ -75,7 +78,7 @@ export function createAuditService(deps: { now: () => Date; maxPosts?: number; m
       const earlier = key === null ? undefined : (pinned.get(key) ?? seen.get(key))
       if (earlier) return { ...earlier, duplicate: true }
       const final = valid.type === "draft_event" && (valid.kind === "denied" || valid.kind === "rejected")
-      if (final && pinned.size >= maxPinned) return { ok: false, error: "invalid_event" }
+      if (key !== null && pinned.size >= maxPinned) return { ok: false, error: "invalid_event" }
 
       const ts = now.toISOString()
       const sequenceNumber = ++sequence
@@ -92,7 +95,9 @@ export function createAuditService(deps: { now: () => Date; maxPosts?: number; m
     },
 
     async recorded(eventId) {
-      return (pinned.get(eventId) ?? seen.get(eventId))?.event ?? null
+      const marker = pinned.get(eventId)
+      if (marker || pinned.size >= maxPinned) return marker?.event ?? null
+      return seen.get(eventId)?.event ?? null
     },
   }
 }

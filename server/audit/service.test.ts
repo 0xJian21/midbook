@@ -176,13 +176,21 @@ describe("finality markers are never evicted", () => {
     expect(await svc.recorded("F-3:drafted")).not.toBeNull()
   })
 
-  it("fails closed when the pinned set is full: no marker is dropped, new ones are refused", async () => {
+  it("seals when the pinned set is full: approvals stop counting and nothing new is recorded", async () => {
     const svc = createAuditService({ now: () => NOW, maxPinned: 2 })
+    const approved = { ...(draftOf("X-1:approved") as Extract<AuditEvent, { type: "draft_event" }>), kind: "approved" as const }
+    expect((await svc.post(draftOf("X-1:drafted"))).ok).toBe(true)
+    expect((await svc.post(approved)).ok).toBe(true)
+    expect(await svc.recorded("X-1:approved")).not.toBeNull()
     await svc.post(final("A-1", "denied"))
     await svc.post(final("B-1", "rejected"))
-    expect(await svc.post(final("C-1", "denied"))).toEqual({ ok: false, error: "invalid_event" })
+    expect(await svc.recorded("X-1:approved")).toBeNull()
+    expect(await svc.recorded("X-1:drafted")).toBeNull()
     expect(await svc.recorded("A-1:denied")).not.toBeNull()
     expect(await svc.recorded("B-1:rejected")).not.toBeNull()
-    expect(await svc.post(draftOf("D-1:drafted"))).toMatchObject({ ok: true })
+    expect(await svc.post(final("X-1", "rejected"))).toEqual({ ok: false, error: "invalid_event" })
+    expect(await svc.post(draftOf("D-1:drafted"))).toEqual({ ok: false, error: "invalid_event" })
+    expect(await svc.post({ ...approved, eventId: "D-1:approved" })).toEqual({ ok: false, error: "invalid_event" })
+    expect(await svc.post(final("A-1", "denied"))).toMatchObject({ ok: true, duplicate: true })
   })
 })
