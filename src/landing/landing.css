@@ -201,10 +201,6 @@
     --size: 118vw;
   }
   .orbit-chip {
-    padding: 0.3rem;
-    gap: 0;
-  }
-  .orbit-chip .orbit-name {
     display: none;
   }
   .orbit-mono {
