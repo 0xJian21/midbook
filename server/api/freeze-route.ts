@@ -49,10 +49,11 @@ export async function handleFreeze(
   if (req.method === "GET") return { status: 200, json: { ok: true, ...store.get() } }
   if (req.method !== "POST") return fail(405, "method_not_allowed")
   const g = await guardedJson(req, false, "invalid_request")
-  if ("reply" in g) return g.reply
+  // A malformed body counts against the stricter Unfreeze bucket, never the Freeze one.
+  if ("reply" in g) return g.reply.status === 400 ? (admit(false) ?? g.reply) : g.reply
   const b = g.json
   if (typeof b !== "object" || b === null || Array.isArray(b) || Object.keys(b).join() !== "frozen" || typeof (b as { frozen: unknown }).frozen !== "boolean") {
-    return fail(400, "invalid_request")
+    return admit(false) ?? fail(400, "invalid_request")
   }
   const frozen = (b as { frozen: boolean }).frozen
   const refused = admit(frozen)

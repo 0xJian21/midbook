@@ -534,6 +534,54 @@ describe("/api/execute", () => {
     expect(r.body).not.toContain(key.slice(2))
   })
 
+  describe("finality survives an audit flood", () => {
+    const post = (e: object, headers: Record<string, string> = {}) => postTo("/api/audit", JSON.stringify(e), headers)
+    const intentEvent = (kind: string, over: object = {}) => ({ ...approved, kind, eventId: `${body.eventId.split(":")[0]}:${kind}`, ...over })
+    const denied = intentEvent("denied", { decision: "deny", reason: "over_order_cap" })
+    const other = (n: number, kind = "drafted") => ({ ...approved, kind, eventId: `FLD-${n}:${kind}` })
+    const floodEnv = () => ({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_AUDIT_RATE_LIMIT: "100000" })
+
+    it("flood 1: an intent denied after its approval stays refused after 1001 later distinct posts", async () => {
+      await startExecute(floodEnv())
+      expect((await approve()).status).toBe(200)
+      expect((await post(denied)).status).toBe(200)
+      expect(json(await execute())).toMatchObject({ ok: false, error: "denied" })
+      for (let i = 0; i < 1001; i++) expect((await post(other(i))).status).toBe(200)
+      const r = await execute()
+      expect(r.status).toBe(409)
+      expect(json(r)).toMatchObject({ ok: false, error: "denied" })
+      expect(exchangeCalls()).toHaveLength(0)
+    })
+
+    it("flood 1b: a denied intent gets no token and no approval record, and cannot execute", async () => {
+      await startExecute(floodEnv())
+      expect((await post(denied)).status).toBe(200)
+      const d = await post({ ...approved, kind: "drafted", eventId: "SOL-1764928800000:drafted" })
+      expect(json(d).approvalToken).toBeUndefined()
+      expect((await post(approved, { "x-midbook-approval": "0".repeat(64) })).status).toBeGreaterThanOrEqual(400)
+      for (let i = 0; i < 1001; i++) await post(other(i))
+      expect((await execute()).status).toBe(409)
+      expect(exchangeCalls()).toHaveLength(0)
+    })
+
+    it("flood 2: a rejected intent cannot be re-approved after 501 other rejections and 600 drafted posts", async () => {
+      await startExecute(floodEnv())
+      const drafted = { ...approved, kind: "drafted", eventId: "SOL-1764928800000:drafted" }
+      const first = json(await post(drafted)).approvalToken as string
+      expect((await post({ ...approved, kind: "rejected", eventId: "SOL-1764928800000:rejected" })).status).toBe(200)
+      for (let i = 0; i < 501; i++) expect((await post(other(i, "rejected"))).status).toBe(200)
+      for (let i = 0; i < 600; i++) expect((await post(other(10_000 + i))).status).toBe(200)
+      const replay = await post(drafted, { "x-midbook-approval": first })
+      expect(json(replay).approvalToken).toBeUndefined()
+      const a = await post(approved, { "x-midbook-approval": first })
+      expect(a.status).toBeGreaterThanOrEqual(400)
+      const r = await execute()
+      expect(r.status).toBe(409)
+      expect(json(r)).toMatchObject({ ok: false, error: "not_approved" })
+      expect(exchangeCalls()).toHaveLength(0)
+    })
+  })
+
   it("a frozen server refuses /api/execute with 423 before Hyperliquid, and unfreezing restores it", async () => {
     const adminToken = "operator-token-for-test"
     await startExecute({ HL_TESTNET_AGENT_KEY: key, MIDBOOK_FREEZE_ADMIN_TOKEN: adminToken })

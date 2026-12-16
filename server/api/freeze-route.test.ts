@@ -174,6 +174,15 @@ describe("handleFreezeHttp guard", () => {
     expect((await call("POST", ok, env, store(), "10.0.0.1")).out.status).toBe(429)
   })
 
+  it("malformed bodies count against the unfreeze bucket: limit+1 garbage posts get 429 and Freeze still works", async () => {
+    const env = { MIDBOOK_UNFREEZE_RATE_LIMIT: "3" }
+    for (const bad of ["{not json", '{"frozen":"yes"}', "[]"]) expect((await call("POST", ok, env, store(), "10.0.0.1", bad)).out.status).toBe(400)
+    expect((await call("POST", ok, env, store(), "10.0.0.1", "{not json")).out.status).toBe(429)
+    const r = await call("POST", ok, env, store(), "10.0.0.1")
+    expect(r.out.status).toBe(200)
+    expect(r.s.set).toHaveBeenCalledWith(true, 1000)
+  })
+
   it("a flood of freezes does not use up the unfreeze bucket either", async () => {
     const env = { MIDBOOK_FREEZE_ADMIN_TOKEN: "tok", MIDBOOK_UNFREEZE_RATE_LIMIT: "1", MIDBOOK_FREEZE_WRITE_RATE_LIMIT: "2" }
     for (let i = 0; i < 3; i++) await call("POST", ok, env)
