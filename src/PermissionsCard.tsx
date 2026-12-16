@@ -175,7 +175,7 @@ export function FreezeCard() {
         </div>
       </div>
       <form className="flex flex-wrap items-center gap-3" onSubmit={submit}>
-        <span role="status" className={`text-sm ${frozen ? "text-destructive" : "text-status-healthy"}`} data-testid="freeze-state">
+        <span role="status" className={`text-sm ${frozen ? "text-destructive" : "text-[#8B99AE]"}`} data-testid="freeze-state">
           {state}
         </span>
         {unfreeze && (
