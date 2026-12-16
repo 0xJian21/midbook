@@ -497,7 +497,7 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
       </header>
       <h1 className="sr-only">Portfolio</h1>
       {(demo || (isDemoList(watchlist) && !watchlist.some((e) => e.included && !isDemoAddress(e.address)))) && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#6E8BFF]/40 bg-[#6E8BFF]/10 px-4 py-3 text-sm lg:min-h-12 lg:flex-row lg:items-center" data-testid="demo-wallet-banner">
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#6E8BFF]/40 bg-[#6E8BFF]/10 px-4 py-3 text-sm lg:min-h-12 lg:py-2 lg:flex-row lg:items-center" data-testid="demo-wallet-banner">
           <span className="w-fit rounded-full bg-[#6E8BFF]/20 px-2 py-0.5 text-xs font-medium text-[#6E8BFF]">Demo</span>
           <span className="min-w-0 flex-1 text-[#8B99AE]">You're viewing a demo book. Add your wallet to see your own.</span>
           <Button
