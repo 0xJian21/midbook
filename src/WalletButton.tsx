@@ -32,7 +32,7 @@ export function WalletButton({ collapsed = false }: { collapsed?: boolean }) {
     return (
       <div className="flex items-center gap-1" data-testid="wallet-session">
         <span className={`${row} min-w-0 flex-1 text-foreground`} title={`Signed in as ${name}`}>
-          <span className="size-2 shrink-0 rounded-full bg-status-healthy" aria-hidden="true" />
+          <span className="size-2 shrink-0 rounded-full bg-[#6E8BFF]" aria-hidden="true" />
           {!collapsed && <span className="truncate" data-testid="wallet-address">{name}</span>}
           {collapsed && <span className="sr-only">Signed in as {name}</span>}
         </span>

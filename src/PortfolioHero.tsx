@@ -1,5 +1,5 @@
 import { StatusChip } from "@/StatusChip"
-import { TriangleAlert } from "lucide-react"
+import { LoaderCircle, TriangleAlert } from "lucide-react"
 import { compactMoney, dash, heroSignedUsd, heroUsd, pct, signedMoney, unsignedPct } from "@/lib/format"
 import { DRIFT_ALERT_PCT } from "@/lib/hedge"
 import type { Summary } from "@/lib/portfolioRows"
@@ -40,7 +40,23 @@ function Mini({ label, testId, children }: { label: string; testId: string; chil
 }
 
 // Net worth, net delta and margin are the anchors; the rest is one quiet row. Every figure is a dash while a ticked wallet is missing.
-export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Summary; pending: boolean; updatedAt: number | null }) {
+export type Partial = { loaded: number; counted: number; waiting: string[]; loading: boolean }
+
+// Some ticked wallets have not answered. Neutral, not an error: it fades in after 400ms so a fast load never flashes it.
+function PartialChip({ p }: { p: Partial }) {
+  return (
+    <span
+      className="ml-2 inline-flex animate-chip-in items-center gap-1.5 rounded-full bg-[#18253A] px-2 py-0.5 text-xs text-[#8B99AE]"
+      title={`Waiting on ${p.waiting.join(", ")}`}
+      data-testid="partial-chip"
+    >
+      {p.loading && <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+      Partial · {p.loaded} of {p.counted} wallets
+    </span>
+  )
+}
+
+export function PortfolioHero({ summary: s, pending, updatedAt, partial }: { summary: Summary; pending: boolean; updatedAt: number | null; partial: Partial | null }) {
   if (pending)
     return (
       <div className="card h-48 animate-pulse motion-reduce:animate-none" data-testid="pf-summary-loading" aria-busy="true" />
@@ -61,6 +77,7 @@ export function PortfolioHero({ summary: s, pending, updatedAt }: { summary: Sum
             <p className="text-meta text-muted-foreground">
               {s.unpricedCount > 0 ? `${s.unpricedCount} unpriced ${s.unpricedCount === 1 ? "balance" : "balances"} not valued` : "Perp equity + spot + predictions"}
               {time !== null && ` · Updated ${time}`}
+              {partial && <PartialChip p={partial} />}
             </p>
           </dd>
         </div>
