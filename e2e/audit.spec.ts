@@ -9,7 +9,7 @@ test("live trail: badges and events, no external links", async ({ page }) => {
   const panel = page.getByRole("region", { name: "Audit log" })
   await expect(panel.getByText("Testnet", { exact: true })).toBeVisible()
   await expect(panel.getByText("Live", { exact: true })).toBeVisible()
-  await expect(panel.getByText("Demo data")).toHaveCount(0)
+  await expect(panel.getByText("Demo", { exact: true })).toHaveCount(0)
 
   const newest = panel.getByTestId("audit-event-12")
   await expect(newest).toContainText("Drift alert")
@@ -30,7 +30,7 @@ test("offline: demo data and no links", async ({ page }) => {
   await mockAudit(page, unconfiguredAudit)
   await page.goto("/app/portfolio?tab=activity")
   const panel = page.getByRole("region", { name: "Audit log" })
-  await expect(panel.getByText("Demo data", { exact: true })).toBeVisible()
+  await expect(panel.getByText("Demo", { exact: true })).toBeVisible()
   await expect(panel.getByText("The server keeps no audit log here: showing demo events")).toBeVisible()
   await expect(panel.getByText("Live", { exact: true })).toHaveCount(0)
   await expect(panel.getByTestId(/^audit-event-/).first()).toBeVisible()

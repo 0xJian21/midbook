@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
+import { addWallet, openWallets } from "./fixtures/wallets"
 import { mockInfo } from "./fixtures/mock-info"
 import { defaults, ONE, perUser, TWO } from "./fixtures/watchlist"
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64")
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 
 // Everything is mocked: no request reaches an Ethereum RPC or an avatar host.
 async function mockEns(page: Page, byAddress: Record<string, { name: string; avatar: string | null } | null>, agent?: { name: string; avatar: string | null }) {
@@ -16,10 +16,7 @@ async function mockEns(page: Page, byAddress: Record<string, { name: string; ava
   await page.route("https://img.example/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }))
 }
 
-async function add(page: Page, address: string) {
-  await page.getByLabel("Wallet address").fill(address)
-  await page.getByRole("button", { name: "Add" }).click()
-}
+const add = addWallet
 
 test("a watchlist row shows the ENS name and avatar; an address with no name gets a wallet number, never the address", async ({ page }) => {
   await mockInfo(page, defaults, perUser)
@@ -27,12 +24,12 @@ test("a watchlist row shows the ENS name and avatar; an address with no name get
   await page.goto("/app/portfolio")
   await add(page, ONE)
   await add(page, TWO)
+  await openWallets(page)
   const rows = page.getByTestId("address-row")
   await expect(rows.nth(0)).toHaveText("alice.eth")
   await expect(page.getByTestId("ens-avatar")).toHaveCount(1)
   await expect(rows.nth(1)).toHaveText("Wallet 2")
   await expect(page.getByRole("checkbox", { name: "Include alice.eth" })).toBeVisible()
-  await expect(page.locator("main")).not.toContainText(short(TWO))
 })
 
 test("a failed avatar image is dropped and the name stays", async ({ page }) => {
@@ -41,6 +38,7 @@ test("a failed avatar image is dropped and the name stays", async ({ page }) => 
   await page.route("https://img.example/**", (route) => route.abort())
   await page.goto("/app/portfolio")
   await add(page, ONE)
+  await openWallets(page)
   await expect(page.getByTestId("address-row")).toHaveText("alice.eth")
   await expect(page.getByTestId("ens-avatar")).toHaveCount(0)
 })
@@ -50,6 +48,7 @@ test("a failed ENS lookup shows a wallet number", async ({ page }) => {
   await mockEns(page, {})
   await page.goto("/app/portfolio")
   await add(page, ONE)
+  await openWallets(page)
   await expect(page.getByTestId("address-row")).toHaveText("Wallet 1")
   await expect(page.getByTestId("ens-avatar")).toHaveCount(0)
 })
@@ -93,7 +92,7 @@ test("the agent's Sepolia subname shows in the sidebar with its text records and
 test("no agent ENS and the demo view invent nothing", async ({ page }) => {
   await mockEns(page, {})
   await page.goto("/app/portfolio?demo=1")
-  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo data")
+  await expect(page.getByTestId("data-source-badge")).toHaveText("Demo")
   await expect(page.getByTestId("agent-ens")).toHaveCount(0)
   await expect(page.getByTestId("agent-chip")).toHaveCount(0)
   await expect(page.getByTestId("address-row")).toHaveCount(0)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addAddress, DUPLICATE_ADDRESS, parseWatchlist, removeAddress, setIncluded } from "./watchlist"
+import { addAddress, DEMO_LP_WALLET, DEMO_WALLET, DUPLICATE_ADDRESS, hideDemos, isDemoAddress, parseWatchlist, removeAddress, setIncluded, setLabel } from "./watchlist"
 
 const A = "0x" + "a".repeat(40)
 const B = "0x" + "b".repeat(40)
@@ -66,5 +66,21 @@ describe("parseWatchlist", () => {
     expect(parseWatchlist(JSON.stringify([{ address: ` ${A}\n`, included: false }]))).toEqual([
       { address: A, included: false },
     ])
+  })
+})
+
+describe("aliases and demo hiding", () => {
+  const list = [{ address: "0x" + "1".repeat(40), included: true, label: "alice.eth" }]
+  it("setLabel saves at most 24 characters and a blank label clears it", () => {
+    expect(setLabel(list, list[0].address, "Main book")[0].label).toBe("Main book")
+    expect(setLabel(list, list[0].address, "x".repeat(40))[0].label).toHaveLength(24)
+    expect(setLabel(list, list[0].address, "  ")[0]).toEqual({ address: list[0].address, included: true })
+  })
+  it("hideDemos unticks the demo wallets and keeps the rest", () => {
+    const mixed = [{ address: DEMO_WALLET, included: true }, { address: DEMO_LP_WALLET, included: true }, { address: list[0].address, included: true }]
+    const hidden = hideDemos(mixed)
+    expect(hidden.filter((e) => isDemoAddress(e.address)).every((e) => !e.included)).toBe(true)
+    expect(hidden.at(-1)?.included).toBe(true)
+    expect(hidden).toHaveLength(mixed.length)
   })
 })
