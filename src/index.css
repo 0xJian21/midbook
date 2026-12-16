@@ -262,7 +262,7 @@
 .leg-in.is-in { opacity: 1; transform: none; }
 .draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 900ms ease; }
 .draw.is-drawn { stroke-dashoffset: 0; }
-.band { fill: var(--color-status-healthy); fill-opacity: 0; transition: fill-opacity 500ms ease; }
+.band { fill: #6e8bff; fill-opacity: 0; transition: fill-opacity 500ms ease; }
 .band.is-lit { fill-opacity: 0.18; animation: mb-band 1.6s ease-in-out 500ms infinite; }
 .band-label { opacity: 0; transition: opacity 400ms ease; }
 .band-label.is-lit { opacity: 1; }
