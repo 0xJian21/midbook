@@ -100,6 +100,11 @@ async function handlePost(
   if (e.type !== "draft_event") return fail(400, "invalid_event")
   const sent = req.headers?.["x-midbook-approval"]
   const header = typeof sent === "string" && sent ? sent : undefined
+  // A denied or rejected intent stays refused: no approval record and no token, however much was posted since.
+  const intent = e.eventId.slice(0, e.eventId.lastIndexOf(":"))
+  const refused =
+    (await service.recorded(`${intent}:denied`)) !== null || (await service.recorded(`${intent}:rejected`)) !== null
+  if (e.kind === "approved" && refused) return fail(403, "approval_token_invalid")
   if (e.kind === "approved") {
     const check = tokens.check(e, header)
     if (check !== "ok") return fail(403, check)
@@ -113,7 +118,7 @@ async function handlePost(
   // drafted post gets a fresh one only by presenting the intent's current token (an expired one
   // counts): the event id is public in the trail once recorded, so it alone proves nothing.
   const stated = e.kind === "drafted" && isRecordableDraftEvent({ ...e, kind: "approved" }, Date.now())
-  const approvalToken = !stated ? undefined : !r.duplicate ? tokens.issue(e) : header && tokens.renew(e, header)
+  const approvalToken = !stated || refused ? undefined : !r.duplicate ? tokens.issue(e) : header && tokens.renew(e, header)
   return { status: 200, json: approvalToken ? { ...r, approvalToken } : r }
 }
 

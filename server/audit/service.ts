@@ -27,18 +27,24 @@ export type AuditService = {
 
 // The list keeps the newest DEFAULT_MAX_POSTS events: when full, the oldest is dropped, so posting never wedges.
 const DEFAULT_MAX_POSTS = 25
-// The dedupe/`recorded` index outlives the list so that an evicted record still counts for execute (an approval,
-// and the denied or rejected marker that blocks one) and a replayed drafted post is still a duplicate, which
-// keeps token issuing as strict as before. It is bounded too, oldest first; a record older than this many
-// distinct keys is forgotten, and execute then needs a fresh approval.
+// The dedupe/`recorded` index outlives the list so that an evicted record still counts for execute (an approval)
+// and a replayed drafted post is still a duplicate. Ordinary keys are bounded, oldest first: a record older than
+// this many distinct keys is forgotten, and execute then needs a fresh approval.
 const MAX_SEEN = 1000
+// Finality markers (kind "denied" or "rejected") are never evicted: forgetting one would let a refused intent run.
+// They live in their own map, generously bounded for memory, and a full map refuses new markers (fail closed).
+const MAX_PINNED = 10_000
 
-export function createAuditService(deps: { now: () => Date; maxPosts?: number; maxSeen?: number }): AuditService {
+type Recorded = Extract<PostResult, { ok: true }>
+
+export function createAuditService(deps: { now: () => Date; maxPosts?: number; maxSeen?: number; maxPinned?: number }): AuditService {
   const maxPosts = deps.maxPosts ?? DEFAULT_MAX_POSTS
   const maxSeen = deps.maxSeen ?? MAX_SEEN
   let sequence = 0
   const items: AuditListItem[] = []
-  const seen = new Map<string, Extract<PostResult, { ok: true }>>()
+  const maxPinned = deps.maxPinned ?? MAX_PINNED
+  const seen = new Map<string, Recorded>()
+  const pinned = new Map<string, Recorded>()
 
   return {
     async list() {
@@ -66,15 +72,19 @@ export function createAuditService(deps: { now: () => Date; maxPosts?: number; m
       // Draft events are recorded once per eventId, and a session's ledger once per trail (per process).
       const key =
         valid.type === "draft_event" ? valid.eventId : valid.type === "session_ledger" ? `ledger:${valid.sessionId}:${valid.trailHash}` : null
-      const earlier = key === null ? undefined : seen.get(key)
+      const earlier = key === null ? undefined : (pinned.get(key) ?? seen.get(key))
       if (earlier) return { ...earlier, duplicate: true }
+      const final = valid.type === "draft_event" && (valid.kind === "denied" || valid.kind === "rejected")
+      if (final && pinned.size >= maxPinned) return { ok: false, error: "invalid_event" }
 
       const ts = now.toISOString()
       const sequenceNumber = ++sequence
       if (items.length >= maxPosts) items.shift()
       items.push({ sequenceNumber, envelope: { v: 1, ts, event: valid } })
       const result = { ok: true, sequenceNumber, ts, event: valid } as const
-      if (key !== null) {
+      if (key !== null && final) {
+        pinned.set(key, result)
+      } else if (key !== null) {
         if (seen.size >= maxSeen) seen.delete(seen.keys().next().value!)
         seen.set(key, result)
       }
@@ -82,7 +92,7 @@ export function createAuditService(deps: { now: () => Date; maxPosts?: number; m
     },
 
     async recorded(eventId) {
-      return seen.get(eventId)?.event ?? null
+      return (pinned.get(eventId) ?? seen.get(eventId))?.event ?? null
     },
   }
 }

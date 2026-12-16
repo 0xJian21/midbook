@@ -148,3 +148,41 @@ describe("recorded", () => {
     expect(await s.recorded("SOL-1764928800000:denied")).toBeNull()
   })
 })
+
+describe("finality markers are never evicted", () => {
+  const final = (id: string, kind: "denied" | "rejected"): AuditEvent => ({
+    ...(draftOf(`${id}:${kind}`) as Extract<AuditEvent, { type: "draft_event" }>),
+    kind,
+    ...(kind === "denied" ? { decision: "deny", reason: "over_order_cap" } : {}),
+  })
+  const flood = async (svc: ReturnType<typeof make>, n: number) => {
+    for (let i = 0; i < n; i++) expect((await svc.post(draftOf(`F-${i}:drafted`))).ok).toBe(true)
+  }
+
+  it.each(["denied", "rejected"] as const)("a %s marker survives 2000 later distinct posts, with the real bounds", async (kind) => {
+    const svc = make()
+    expect((await svc.post(final("DN-1", kind))).ok).toBe(true)
+    await flood(svc, 2000)
+    expect(await svc.recorded(`DN-1:${kind}`)).toMatchObject({ kind })
+    expect((await svc.list()).events).toHaveLength(25)
+    expect(await svc.post(final("DN-1", kind))).toMatchObject({ ok: true, duplicate: true })
+  })
+
+  it("still evicts non-final keys oldest first at the bound", async () => {
+    const svc = createAuditService({ now: () => NOW, maxSeen: 3 })
+    await flood(svc, 4)
+    expect(await svc.recorded("F-0:drafted")).toBeNull()
+    expect(await svc.recorded("F-1:drafted")).not.toBeNull()
+    expect(await svc.recorded("F-3:drafted")).not.toBeNull()
+  })
+
+  it("fails closed when the pinned set is full: no marker is dropped, new ones are refused", async () => {
+    const svc = createAuditService({ now: () => NOW, maxPinned: 2 })
+    await svc.post(final("A-1", "denied"))
+    await svc.post(final("B-1", "rejected"))
+    expect(await svc.post(final("C-1", "denied"))).toEqual({ ok: false, error: "invalid_event" })
+    expect(await svc.recorded("A-1:denied")).not.toBeNull()
+    expect(await svc.recorded("B-1:rejected")).not.toBeNull()
+    expect(await svc.post(draftOf("D-1:drafted"))).toMatchObject({ ok: true })
+  })
+})
