@@ -569,17 +569,27 @@ describe("yTicks", () => {
 describe("xTickLabels", () => {
   const labels = Array.from({ length: 30 }, (_, i) => `Dec ${i + 1}`)
   it("keeps the cadence and always includes the last label", () => {
-    const three = xTickLabels(labels, 3)
+    const three = xTickLabels(labels, 3, 1300)
     expect(three.slice(0, 3)).toEqual(["Dec 1", "Dec 4", "Dec 7"])
-    expect(three[three.length - 1]).toBe("Dec 30")
-    const seven = xTickLabels(labels, 7)
-    // Dec 29 is the day before the end, so it is dropped rather than overlapping Dec 30.
-    expect(seven).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 30"])
-    expect(xTickLabels(labels, 3).slice(-2)).toEqual(["Dec 28", "Dec 30"])
+    expect(three.slice(-2)).toEqual(["Dec 28", "Dec 30"])
+    // 298px plot (390 wide): Dec 29 is the day before the end, so it is dropped rather than overlapping Dec 30.
+    expect(xTickLabels(labels, 7, 298)).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 30"])
   })
   it("does not repeat the last label when the cadence already lands on it", () => {
-    expect(xTickLabels(labels.slice(0, 29), 7)).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29"])
-    expect(xTickLabels([], 3)).toEqual([])
+    expect(xTickLabels(labels.slice(0, 29), 7, 298)).toEqual(["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 29"])
+    expect(xTickLabels([], 3, 298)).toEqual([])
+  })
+  it("drops a last cadence tick closer than the min gap, even 2+ days before the end", () => {
+    for (const w of [320, 330, 340, 350, 360, 390]) {
+      const plot = w - 64 - 28
+      const out = xTickLabels(labels, Math.max(7, labelEvery(30, plot)), plot)
+      const px = plot / 29
+      const idx = out.map((l) => labels.indexOf(l))
+      expect(out[out.length - 1]).toBe("Dec 30")
+      idx.forEach((i, k) => k > 0 && expect((i - idx[k - 1]) * px).toBeGreaterThanOrEqual(48))
+    }
+    // 228px plot (320 wide): Dec 28 is 2 days (~16px) before the end, so it is dropped too.
+    expect(xTickLabels(labels, 9, 228)).toEqual(["Dec 1", "Dec 10", "Dec 19", "Dec 30"])
   })
 })
 

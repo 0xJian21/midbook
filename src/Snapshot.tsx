@@ -117,10 +117,11 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   // About 5 labels at 390 (every 7 days on 30D) and about 10 at 1440 (every 3 days on 30D).
   // Never closer than ~48px: the step also follows the real plot width (container minus the 64px Y axis and 28px right margin).
   const [width, setWidth] = useState(600)
+  const plotWidth = width - 64 - 28
   const every = Math.max(
     weekly ? (mobile ? 4 : 2) : mobile ? 7 : 3,
     Math.ceil(data.length / (mobile ? 5 : 10)),
-    labelEvery(data.length, width - 64 - 28),
+    labelEvery(data.length, plotWidth),
   )
   const common = {
     data,
@@ -129,7 +130,7 @@ function Chart({ kind, data, unit, weekly, mobile }: { kind: ChartKind; data: Da
   }
   const axes = (
     <>
-      <XAxis dataKey="label" interval={0} domain={labels} ticks={xTickLabels(labels, every)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
+      <XAxis dataKey="label" interval={0} domain={labels} ticks={xTickLabels(labels, every, plotWidth)} tickLine={false} axisLine={false} tick={{ fill: LABEL, fontSize: 11 }} />
       <YAxis
         width={64}
         ticks={ticks}
