@@ -279,7 +279,7 @@ export default function Landing() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0B0F14] via-[#0B0F14]/70 to-transparent"
           />
-          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1320px] gap-10 px-6 pb-10 sm:px-10 sm:pb-14 lg:my-auto lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:pb-0">
+          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1320px] gap-10 px-6 pt-24 pb-10 sm:px-10 sm:pb-14 lg:my-auto lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:pt-0 lg:pb-0">
             <div className="lg:max-w-[470px]">
               <a
                 href="#map"

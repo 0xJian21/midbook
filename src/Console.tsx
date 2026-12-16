@@ -538,26 +538,26 @@ export function Console({ onDraftEvent }: { onDraftEvent?: OnDraftEvent }) {
       {failures.length > 0 && (
         <div className="space-y-1.5" data-testid="status-strip" role="status">
           {failures.length > 1 && !showFailures ? (
-            <p className="flex min-h-9 items-center gap-2 rounded-lg border border-[#18253A] bg-[#111B2B] px-3 text-sm">
+            <div className="flex min-h-9 items-center gap-2 rounded-lg border border-[#18253A] bg-[#111B2B] px-3 text-sm">
               <BrandMark id="hyperliquid" className="size-4 rounded-md" />
               {failures.length} sources didn't answer ·
               <button type="button" className="text-accent underline-offset-4 hover:underline" onClick={() => setShowFailures(true)}>
                 Show
               </button>
-            </p>
+            </div>
           ) : (
             failures.map((f) => (
-              <p key={f.address} title={f.raw} className="flex min-h-9 flex-wrap items-center gap-x-2 rounded-lg border border-[#18253A] bg-[#111B2B] px-3 text-sm">
+              <div key={f.address} title={f.raw} className="flex min-h-9 flex-wrap items-center gap-x-2 rounded-lg border border-[#18253A] bg-[#111B2B] px-3 text-sm">
                 <BrandMark id="hyperliquid" className="size-4 rounded-md" />
                 <span className="min-w-0 flex-1">Hyperliquid didn't answer for {f.name}</span>
                 <button type="button" className="text-accent underline-offset-4 hover:underline" onClick={() => retry(f.address)}>
                   Retry
                 </button>
-                <details className="basis-full pb-1.5 text-xs text-muted-foreground">
+                <details className="text-xs text-muted-foreground">
                   <summary className="cursor-pointer">Details</summary>
                   {f.raw}
                 </details>
-              </p>
+              </div>
             ))
           )}
         </div>

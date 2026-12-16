@@ -28,10 +28,10 @@ function hues(address: string) {
   return [n % 360, (n >> 3) % 360]
 }
 
-export function WalletAvatar({ address, url, className = "size-6" }: { address: string; url?: string | null; className?: string }) {
+export function WalletAvatar({ address, url, className = "size-6", testId = "ens-avatar" }: { address: string; url?: string | null; className?: string; testId?: string }) {
   const [failed, setFailed] = useState(false)
   if (url && !failed)
-    return <img src={url} alt="" aria-hidden="true" referrerPolicy="no-referrer" className={`${className} shrink-0 rounded-full object-cover`} data-testid="ens-avatar" onError={() => setFailed(true)} />
+    return <img src={url} alt="" aria-hidden="true" referrerPolicy="no-referrer" className={`${className} shrink-0 rounded-full object-cover`} data-testid={testId} onError={() => setFailed(true)} />
   const [a, b] = hues(address)
   return <span aria-hidden="true" className={`${className} shrink-0 rounded-full`} style={{ background: `linear-gradient(135deg, hsl(${a} 40% 58%), hsl(${b} 40% 38%))` }} />
 }
@@ -42,8 +42,8 @@ export function AvatarStack({ wallets }: { wallets: { address: string; avatar?: 
   return (
     <span className="flex shrink-0 items-center" aria-hidden="true" data-testid="avatar-stack">
       {shown.map((w, i) => (
-        <span key={w.address} className={`rounded-full ring-2 ring-background ${i > 0 ? "-ml-2.5" : ""}`}>
-          <WalletAvatar address={w.address} url={w.avatar} className="size-8" />
+        <span key={w.address} className={`flex rounded-full ring-2 ring-background ${i > 0 ? "-ml-2.5" : ""}`}>
+          <WalletAvatar address={w.address} url={w.avatar} className="size-8" testId="stack-avatar" />
         </span>
       ))}
       {wallets.length > shown.length && <span className="-ml-2.5 grid size-8 place-items-center rounded-full bg-[#18253A] text-xs text-[#8B99AE] ring-2 ring-background">+{wallets.length - shown.length}</span>}
