@@ -96,7 +96,7 @@ export function ResultPanel({ plan, onClose }: { plan: PlanMessage; onClose?: ()
       <p className={`text-xs leading-5 ${d.decision.kind === "deny" ? "text-status-breached" : "text-muted-foreground"}`}>{ruleLine(d.decision)}</p>
       <p className="flex items-center justify-between gap-2 border-t border-raised pt-4 text-xs text-subtle">
         <span data-testid="result-status">{status}</span>
-        <span>{plan.source === "demo" ? "Demo data · " : ""}Hyperliquid testnet</span>
+        <span>{plan.source === "demo" ? "Demo · " : ""}Hyperliquid testnet</span>
       </p>
     </section>
   )

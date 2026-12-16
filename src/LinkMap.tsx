@@ -359,7 +359,7 @@ function layout({ items, list, markets, links, demo, names, vertical, provenance
           id: wid,
           type: "box",
           position: { x: 0, y: mid },
-          data: { title: demo ? "Sample wallet" : (names[w.address.toLowerCase()] ?? `Wallet ${wi + 1}`), sub: w.address.startsWith("0x") ? shortAddress(w.address) : "Wallet", kind: "wallet" },
+          data: { title: demo ? "Demo wallet" : (names[w.address.toLowerCase()] ?? `Wallet ${wi + 1}`), sub: w.address.startsWith("0x") ? shortAddress(w.address) : "Wallet", kind: "wallet" },
           draggable: false,
         })
       }
