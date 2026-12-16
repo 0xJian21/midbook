@@ -50,6 +50,40 @@ test("chart toggle: Cumulative by default, switch to Daily and back", async ({ p
   await expect(page.getByTestId("chart-daily")).toHaveCount(0)
 })
 
+test("Net PnL x-axis labels never collide with Signals open at 1440, or at 390", async ({ page }) => {
+  for (const [width, signals] of [[1440, true], [390, false]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, ONE)
+    if (signals) await page.getByTestId("signals-toggle").click()
+    const ticks = page.locator(".recharts-cartesian-axis-tick-value").filter({ hasText: /^[A-Z][a-z]{2} \d+$/ })
+    await expect(ticks.first()).toBeVisible()
+    // The Signals panel slides in and the chart resizes with it: compare the settled boxes.
+    await expect
+      .poll(async () => {
+        const boxes = await ticks.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left))
+        return boxes.length > 1 && boxes.every((b, i) => i === 0 || b.left >= boxes[i - 1].right)
+      })
+      .toBe(true)
+  }
+})
+
+test("Net PnL x-axis labels do not overlap on Daily 30D from 320 to 390", async ({ page }) => {
+  for (const width of [320, 330, 340, 350, 360, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, ONE)
+    await button(page, "Daily").click()
+    const ticks = page.locator(".recharts-cartesian-axis-tick-value").filter({ hasText: /^[A-Z][a-z]{2} \d+$/ })
+    await expect(ticks.first()).toBeVisible()
+    await expect
+      .poll(async () => {
+        const boxes = await ticks.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left))
+        return boxes.length > 1 && boxes.every((b, i) => i === 0 || b.left >= boxes[i - 1].right)
+      }, { message: `labels at ${width}` })
+      .toBe(true)
+    if (width === 390) await expect(ticks).toHaveCount(5)
+  }
+})
+
 test("range toggle changes the headline and the split; All becomes Weekly on Daily", async ({ page }) => {
   await open(page, ONE)
   await expect(net(page)).toHaveText("+$38.60")

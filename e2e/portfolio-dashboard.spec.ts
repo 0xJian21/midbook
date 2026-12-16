@@ -36,6 +36,21 @@ test.afterEach(() => {
   expect(executed).toEqual([])
 })
 
+// The summary count-up tweens: wait until two reads 300 ms apart agree, so a snapshot is the settled text.
+const settledSummary = async (page: Page) => {
+  const summary = page.getByTestId("pf-summary")
+  let last = ""
+  await expect
+    .poll(async () => {
+      const now = (await summary.textContent()) ?? ""
+      const settled = now === last
+      last = now
+      return settled
+    }, { intervals: [300] })
+    .toBe(true)
+  return last
+}
+
 const rowIds = (page: Page) => page.locator('[data-testid^="pf-row-"]')
 const expectAnchoredToBottom = async (page: Page, sheet: Locator) => {
   const [box, viewport] = [await sheet.boundingBox(), page.viewportSize()!]
@@ -152,17 +167,17 @@ test("demo: sort reorders the rows and leaves the header alone", async ({ page }
   await page.goto("/app/portfolio?demo=1&tab=positions")
   await legs(page)
   await expect(rowIds(page)).toHaveCount(6)
-  const header = await page.getByTestId("pf-summary").innerText()
+  const header = await settledSummary(page)
   await expect(rowIds(page).last()).toHaveAttribute("data-testid", "pf-row-demo:perp:SOL")
   await page.getByTestId("pf-sort-trigger").click()
   await page.getByTestId("pf-sort").selectOption("funding")
   await expect(rowIds(page).last()).toHaveAttribute("data-testid", "pf-row-demo:spot:USOL")
-  expect(await page.getByTestId("pf-summary").innerText()).toBe(header)
+  await expect(page.getByTestId("pf-summary")).toHaveText(header)
 })
 
 test("filters: venue, search and hide-small each change the rows, never the header", async ({ page }) => {
   await openMocked(page)
-  const header = await page.getByTestId("pf-summary").innerText()
+  const header = await settledSummary(page)
   await legs(page)
   await expect(rowIds(page)).toHaveCount(2)
   await expect(page.getByTestId("pf-count")).toHaveCount(0)
@@ -193,7 +208,7 @@ test("filters: venue, search and hide-small each change the rows, never the head
   await page.getByTestId("pf-reset").click()
   await expect(page.getByTestId("pf-count")).toHaveCount(0)
   await expect(rowIds(page)).toHaveCount(2)
-  expect(await page.getByTestId("pf-summary").innerText()).toBe(header)
+  await expect(page.getByTestId("pf-summary")).toHaveText(header)
 })
 
 test("expanding a perp leg shows entry, mark, liquidation distance, funding and coverage", async ({ page }) => {
