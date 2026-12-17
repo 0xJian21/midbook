@@ -123,3 +123,18 @@ export function hedgeWarnings(p: HedgePreview, x: { spot: Item; perp: Item; cove
   if (isLiqAlert(x.liqDistancePct)) out.push(`The ${x.perp.coin} perp is ${x.liqDistancePct!.toFixed(1)}% from liquidation.`)
   return out
 }
+
+// Cross-check of the Hyperliquid prices against a CoinGecko reference price.
+export const CG_CHECK_BPS = 100
+
+export type CgCheck = { spotBps: number | null; perpBps: number | null; checkPrice: boolean }
+
+const bpsVs = (px: number | null, ref: number) => (px === null || !(ref > 0) ? null : ((px - ref) / ref) * 10_000)
+
+// Gaps are Hyperliquid minus CoinGecko, in bps of the CoinGecko price. Null without a usable price on either side.
+// "Check price" is raised when the spot gap is wider than CG_CHECK_BPS.
+export function cgCheck(p: Pick<HedgePreview, "spotPx" | "perpMarkPx">, cgPx: number | null): CgCheck {
+  const ref = cgPx !== null && Number.isFinite(cgPx) ? cgPx : 0
+  const spotBps = bpsVs(p.spotPx, ref)
+  return { spotBps, perpBps: bpsVs(p.perpMarkPx, ref), checkPrice: spotBps !== null && Math.abs(spotBps) > CG_CHECK_BPS }
+}

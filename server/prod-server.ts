@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import path from "node:path"
 import { handleAuditHttp } from "./api/audit-route.ts"
 import { handleChatHttp } from "./api/chat-route.ts"
+import { handleReferenceHttp } from "./api/market-route.ts"
 import { handleTokensHttp } from "./api/tokens-route.ts"
 import { handleConfigHttp } from "./api/config-route.ts"
 import { execFileSync } from "node:child_process"
@@ -107,6 +108,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
         return res.end(JSON.stringify({ ok: true, commit: BUILD_COMMIT }))
       }
       if (pathname === "/api/tokens/trending") return await handleTokensHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
+      if (pathname === "/api/market/reference") return await handleReferenceHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline, env, now: () => now().getTime() })
       if (pathname === "/api/execute") return await handleExecuteHttp(execute, req, res, executeOpts)
       if (pathname === "/api/freeze") return await handleFreezeHttp(freeze, req, res, { env, now: () => now().getTime() })

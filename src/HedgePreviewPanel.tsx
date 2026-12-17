@@ -4,7 +4,8 @@ import { Check, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { dash, pct, signed, signedUsd, size, unsignedPct } from "@/lib/format"
 import { formatPrice, formatUsd } from "@/lib/hedge"
-import { clampCoverage, COVERAGE_MAX, COVERAGE_PRESETS, type HedgePreview } from "@/lib/hedgePreview"
+import { CG_CHECK_BPS, cgCheck, clampCoverage, COVERAGE_MAX, COVERAGE_PRESETS, type HedgePreview } from "@/lib/hedgePreview"
+import { CG_COINS, useCgRef } from "@/lib/marketReference"
 import type { Item } from "@/lib/portfolioModel"
 import { useTween } from "@/lib/useTween"
 
@@ -67,6 +68,10 @@ export function HedgePreviewPanel({ spot, perp, preview: p, warnings, coveragePc
   const basisTip = p.crossAsset ? "Basis needs spot and perp of the same asset." : "Spot price unavailable; basis needs the spot mid."
   const driftingNow = p.driftNowPct !== null && p.driftNowPct > threshold
   const driftingAfter = p.driftAfterPct !== null && p.driftAfterPct > threshold
+  const cg = useCgRef(perp.coin, demo)
+  const showCg = !p.crossAsset && CG_COINS.includes(perp.coin)
+  const check = cg.status === "ok" ? cgCheck(p, cg.price) : null
+  const bps = (x: number | null) => (x === null ? dash : `${signed(x)}${x.toFixed(1)} bps`)
   const netAfter = useTween(p.resultingNetDeltaUsd)
   const active = !customOpen && (COVERAGE_PRESETS as number[]).includes(coveragePct) ? coveragePct : "custom"
   const frac = (v: number) => `calc(8px + (100% - 16px) * ${v / COVERAGE_MAX})`
@@ -140,6 +145,27 @@ export function HedgePreviewPanel({ spot, perp, preview: p, warnings, coveragePc
               meta={`${pct(p.fundingHourlyPct, 4)}/h${p.fundingHourlyPct === 0 ? "" : p.hedgeSideReceives ? " · you receive" : " · you pay"}`}
             />
           </div>
+
+          {showCg && (
+            <div className="hidden space-y-1 border-t border-hairline pt-3 group-data-[snap=full]/sheet:block md:block">
+              <p className="text-meta text-muted-foreground" data-testid="hp-cg-ref">
+                {cg.status === "loading" ? "CoinGecko ref …" : check === null || cg.status !== "ok" ? "CoinGecko unavailable" : (
+                  <>
+                    CoinGecko ref {formatPrice(cg.price)}{cg.stale ? " (stale)" : ""} · spot vs CG {bps(check.spotBps)} · perp vs CG {bps(check.perpBps)}
+                    {check.checkPrice && (
+                      <strong className="ml-2 inline-flex items-center gap-1 text-status-drifting">
+                        <TriangleAlert aria-hidden="true" className="size-3" />
+                        Check price (over {CG_CHECK_BPS} bps)
+                      </strong>
+                    )}
+                  </>
+                )}
+              </p>
+              <a href="https://www.coingecko.com" target="_blank" rel="noreferrer" className="text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                Data provided by CoinGecko
+              </a>
+            </div>
+          )}
 
           <div className="hidden space-y-3 border-t border-hairline pt-3 group-data-[snap=full]/sheet:block md:block" data-testid="hp-coverage">
             <div className="flex items-baseline justify-between">
