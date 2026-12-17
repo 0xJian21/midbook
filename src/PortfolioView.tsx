@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Snapshot } from "@/Snapshot"
 import type { AggregatedPortfolio } from "@/lib/aggregate"
 import type { DataSource } from "@/lib/demo"
-import { dash } from "@/lib/format"
+import { dash, unsignedPct } from "@/lib/format"
 import { formatUsd } from "@/lib/hedge"
 import type { ChartKind, History, Range, Unit } from "@/lib/history"
 
@@ -41,6 +41,8 @@ export function PortfolioView({
   const [chart, setChart] = useState<ChartKind>("cumulative")
   const [unit, setUnit] = useState<Unit>("usd")
   const isEmpty = p.positions.length === 0 && p.balances.length === 0
+  // Under portfolio margin the perp margin used ~ equals the perp account value; the ratio is the real figure (as in the top strip).
+  const pmr = p.portfolioMarginRatio
   if (p.complete && isEmpty) return <p>No perp positions or spot balances in these wallets.</p>
   return (
       <div className="space-y-3">
@@ -61,7 +63,11 @@ export function PortfolioView({
           <dl className="space-y-4">
             <Stat label="Perp account value" id="account-value" value={money(p.accountValue)} big />
             <div className="flex gap-8">
-              <Stat label="Margin used" id="margin-used" value={money(p.totalMarginUsed)} />
+              {pmr !== null && Number.isFinite(pmr) ? (
+                <Stat label="Portfolio margin ratio" id="margin-used" value={unsignedPct(pmr * 100, 1)} />
+              ) : (
+                <Stat label="Margin used" id="margin-used" value={money(p.totalMarginUsed)} />
+              )}
               <Stat label="Withdrawable" id="withdrawable" value={money(p.withdrawable)} />
             </div>
           </dl>
