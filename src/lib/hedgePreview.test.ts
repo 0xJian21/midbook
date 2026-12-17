@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEMO_PORTFOLIO } from "./demo"
-import { clampCoverage, coverageOf, hedgePreview, hedgeWarnings } from "./hedgePreview"
+import { cgCheck, clampCoverage, coverageOf, hedgePreview, hedgeWarnings } from "./hedgePreview"
 import { itemsOf } from "./portfolioModel"
 
 const items = itemsOf([{ address: "demo", portfolio: DEMO_PORTFOLIO }])
@@ -159,5 +159,25 @@ describe("flags and warnings", () => {
     expect(ctx(run({ perp: small }), { perp: small })).toEqual(["Small size: fills and funding may be noisy."])
     expect(ctx(run({ coveragePct: 120 }), { coveragePct: 120 })).toEqual(["Over-hedged: net short exposure."])
     expect(ctx(run(), { liqDistancePct: 10 })).toEqual(["The HYPE perp is 10.0% from liquidation."])
+  })
+})
+
+describe("cgCheck", () => {
+  const px = { spotPx: 49.95, perpMarkPx: 50 }
+  it("gives the spot and perp gaps in bps of the CoinGecko price", () => {
+    const c = cgCheck(px, 50)
+    expect(c.spotBps).toBeCloseTo(-10, 6)
+    expect(c.perpBps).toBeCloseTo(0, 6)
+    expect(c.checkPrice).toBe(false)
+  })
+  it("flags Check price only beyond 100 bps of spot", () => {
+    expect(cgCheck({ spotPx: 50.5, perpMarkPx: 50 }, 50).checkPrice).toBe(false)
+    expect(cgCheck({ spotPx: 50.51, perpMarkPx: 50 }, 50).checkPrice).toBe(true)
+    expect(cgCheck({ spotPx: 49.49, perpMarkPx: 50 }, 50).checkPrice).toBe(true)
+    expect(cgCheck({ spotPx: 50, perpMarkPx: 50.6 }, 50).checkPrice).toBe(false)
+  })
+  it("has no gaps and no flag without a usable CoinGecko price or spot price", () => {
+    for (const bad of [null, 0, -1, NaN, Infinity]) expect(cgCheck(px, bad)).toEqual({ spotBps: null, perpBps: null, checkPrice: false })
+    expect(cgCheck({ spotPx: null, perpMarkPx: 50 }, 50)).toMatchObject({ spotBps: null, checkPrice: false })
   })
 })
