@@ -21,10 +21,10 @@ const spotCtxs = [
   [{ coin: "@107", midPx: "65.42", markPx: "65.42" }],
 ]
 
-async function openPreview(page: Page, reference: { status: number; body: unknown }) {
+async function openPreview(page: Page, reference: { status: number; body: unknown }, width = 1440) {
   await page.route("**/api/**", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false }) }))
   await page.route("**/api/market/reference**", (route) => route.fulfill({ status: reference.status, contentType: "application/json", body: JSON.stringify(reference.body) }))
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
   await mockInfo(page, { clearinghouseState: clearinghouse, spotClearinghouseState: spotState, metaAndAssetCtxs: meta, spotMetaAndAssetCtxs: spotCtxs })
   await page.goto("/app/portfolio?tab=map")
   await expect(page.getByTestId(SPOT)).toBeVisible()
@@ -35,12 +35,18 @@ async function openPreview(page: Page, reference: { status: number; body: unknow
   }
   const a = await c(SPOT)
   const z = await c(PERP)
-  await page.mouse.move(a.x, a.y)
-  await page.mouse.down()
-  await page.mouse.move(a.x + 20, a.y, { steps: 4 })
-  await page.mouse.move(z.x, z.y, { steps: 12 })
-  await page.mouse.up()
+  if (width === 1440) {
+    await page.mouse.move(a.x, a.y)
+    await page.mouse.down()
+    await page.mouse.move(a.x + 20, a.y, { steps: 4 })
+    await page.mouse.move(z.x, z.y, { steps: 12 })
+    await page.mouse.up()
+  } else {
+    await page.getByTestId(SPOT).click()
+    await page.getByTestId(PERP).click()
+  }
   await expect(page.getByTestId("hedge-preview")).toBeVisible()
+  if (width !== 1440) await page.getByTestId("hp-handle").click()
 }
 
 const prices = (cg: number) => ({ status: 200, body: { ok: true, prices: [{ coin: "HYPE", cgPriceUsd: cg, lastUpdatedAt: 1, fetchedAt: 1, stale: false }] } })
@@ -70,3 +76,20 @@ test("a 502 shows CoinGecko unavailable while basis and funding still render", a
   await expect(page.getByTestId("hp-funding")).toContainText("APR")
   await expect(page.getByRole("link", { name: "Data provided by CoinGecko" })).toBeVisible()
 })
+
+for (const width of [1440, 390]) {
+  test(`${width}px: each value and its bps unit stay on one line`, async ({ page }) => {
+    await openPreview(page, prices(60), width)
+    const row = page.getByTestId("hp-cg-ref")
+    await expect(row).toContainText("Check price")
+    await page.waitForTimeout(400)
+    if (process.env.CG_SHOTS) await row.screenshot({ path: `${process.env.CG_SHOTS}-${width}.png` })
+    const segs = row.locator("[data-cg-seg]")
+    expect(await segs.count()).toBe(4)
+    // A segment that wraps mid-way has client rects on different lines (different tops).
+    const lines = await segs.evaluateAll((els) => els.map((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size))
+    expect(lines).toEqual([1, 1, 1, 1])
+    const box = (await row.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+  })
+}

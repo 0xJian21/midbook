@@ -148,12 +148,16 @@ export function HedgePreviewPanel({ spot, perp, preview: p, warnings, coveragePc
 
           {showCg && (
             <div className="hidden space-y-1 border-t border-hairline pt-3 group-data-[snap=full]/sheet:block md:block">
-              <p className="text-meta text-muted-foreground" data-testid="hp-cg-ref">
+              <p className="text-meta leading-5 text-muted-foreground" data-testid="hp-cg-ref">
                 {cg.status === "loading" ? "CoinGecko ref …" : check === null || cg.status !== "ok" ? "CoinGecko unavailable" : (
                   <>
-                    CoinGecko ref {formatPrice(cg.price)}{cg.stale ? " (stale)" : ""} · spot vs CG {bps(check.spotBps)} · perp vs CG {bps(check.perpBps)}
+                    <span data-cg-seg className="whitespace-nowrap">CoinGecko ref {formatPrice(cg.price)}{cg.stale ? " (stale)" : ""}</span>
+                    {" · "}
+                    <span data-cg-seg className="whitespace-nowrap">spot vs CG {bps(check.spotBps)}</span>
+                    {" · "}
+                    <span data-cg-seg className="whitespace-nowrap">perp vs CG {bps(check.perpBps)}</span>
                     {check.checkPrice && (
-                      <strong className="ml-2 inline-flex items-center gap-1 text-status-drifting">
+                      <strong data-cg-seg className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-status-drifting">
                         <TriangleAlert aria-hidden="true" className="size-3" />
                         Check price (over {CG_CHECK_BPS} bps)
                       </strong>
