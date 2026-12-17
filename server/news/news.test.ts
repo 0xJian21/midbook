@@ -64,6 +64,22 @@ describe("fetchFeed", () => {
     expect(r.value[0]).toEqual({ title: "Story 0", url: "https://decrypt.co/0", publishedAt: null, source: "decrypt", sourceName: "Decrypt", summary: "", image: null })
   })
 
+  // CoinDesk sits behind Vercel's bot checkpoint: a user agent that claims to be a browser ("Mozilla/5.0 ...") but runs
+  // no JavaScript gets 429 with a challenge page, so the feed answered 502 upstream_failed. A plain client name passes.
+  it("asks for the feed as a plain RSS client, so CoinDesk's bot checkpoint does not challenge it", async () => {
+    const checkpoint = vi.fn<typeof fetch>(async (_url, init) => {
+      const ua = new Headers(init?.headers).get("user-agent") ?? ""
+      return /mozilla/i.test(ua)
+        ? new Response("<!DOCTYPE html><title>Vercel Security Checkpoint</title>", { status: 429, headers: { "x-vercel-mitigated": "challenge" } })
+        : new Response(feed("coindesk"), { headers: { "content-type": "application/xml" } })
+    })
+    const r = await fetchFeed("coindesk", checkpoint)
+    expect(r.ok && r.value.length).toBe(5)
+    const headers = new Headers(checkpoint.mock.calls[0][1]?.headers)
+    expect(headers.get("user-agent")).toBe("Midbook/1.0")
+    expect(headers.get("accept")).toMatch(/^application\/rss\+xml/)
+  })
+
   it("maps failures to fixed errors", async () => {
     expect(await fetchFeed("decrypt", vi.fn<typeof fetch>().mockRejectedValue(new Error("secret")))).toEqual({ ok: false, error: "upstream_failed" })
     expect(await fetchFeed("decrypt", fetchOf(new Response("no", { status: 429 })))).toEqual({ ok: false, error: "upstream_failed" })

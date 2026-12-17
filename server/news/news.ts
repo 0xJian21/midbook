@@ -18,6 +18,9 @@ const MAX_REDIRECTS = 3
 const MAX_URL = 2000
 // A plain client name: no contact details, nothing about the user.
 const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; Midbook/1.0)", accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" }
+// Feeds are asked for as what they are, by an RSS client: CoinDesk's bot checkpoint (Vercel) answers 429 with a
+// challenge page to any user agent that claims to be a browser ("Mozilla/5.0 ...") but runs no JavaScript.
+const FEED_HEADERS = { "user-agent": "Midbook/1.0", accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8" }
 
 export type NewsFetchError = "upstream_failed" | "bad_response"
 type Result<T> = { ok: true; value: T } | { ok: false; error: NewsFetchError }
@@ -56,12 +59,12 @@ function resolveRedirect(location: string | null, base: URL) {
 }
 
 // GET that follows at most a few redirects by hand, each one only to an allowlisted host of the same outlet.
-async function getAllowed(start: URL, source: NewsSourceId, doFetch: typeof globalThis.fetch): Promise<Result<{ text: string; type: string }>> {
+async function getAllowed(start: URL, source: NewsSourceId, doFetch: typeof globalThis.fetch, headers: Record<string, string>): Promise<Result<{ text: string; type: string }>> {
   let url = start
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let res: Response
     try {
-      res = await doFetch(url.toString(), { redirect: "manual", headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      res = await doFetch(url.toString(), { redirect: "manual", headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
     } catch {
       return { ok: false, error: "upstream_failed" }
     }
@@ -83,7 +86,7 @@ async function getAllowed(start: URL, source: NewsSourceId, doFetch: typeof glob
 }
 
 export async function fetchFeed(source: NewsSourceId, doFetch: typeof globalThis.fetch): Promise<Result<NewsItem[]>> {
-  const r = await getAllowed(new URL(FEEDS[source].url), source, doFetch)
+  const r = await getAllowed(new URL(FEEDS[source].url), source, doFetch, FEED_HEADERS)
   if (!r.ok) return r
   if (!/<(rss|feed|rdf:RDF)\b/i.test(r.value.text.slice(0, 4096))) return { ok: false, error: "bad_response" }
   const items: NewsItem[] = []
@@ -98,7 +101,7 @@ export async function fetchFeed(source: NewsSourceId, doFetch: typeof globalThis
 }
 
 export async function fetchArticle(url: URL, source: NewsSourceId, doFetch: typeof globalThis.fetch): Promise<Result<NewsArticle>> {
-  const r = await getAllowed(url, source, doFetch)
+  const r = await getAllowed(url, source, doFetch, HEADERS)
   if (!r.ok) return r
   if (!/text\/html|application\/xhtml\+xml/i.test(r.value.type)) return { ok: false, error: "bad_response" }
   const { title, excerpt } = parseArticle(r.value.text)
