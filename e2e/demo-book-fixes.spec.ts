@@ -92,3 +92,13 @@ test("demo book: a portfolio-margin account reads Healthy on the overview and th
     await expect(margin).not.toContainText("of $")
   }
 })
+
+test("demo book: the Perp account card shows the portfolio margin ratio, like the top strip", async ({ page }) => {
+  await setup(page, "65.42")
+  await page.goto("/app/portfolio")
+  await expect(page.getByTestId("pf-margin")).toContainText("6.7%")
+  const card = page.getByTestId("stat-margin-used")
+  await expect(card).toHaveText("6.7%")
+  await expect(card.locator("xpath=preceding-sibling::dt")).toHaveText("Portfolio margin ratio")
+  await expect(page.getByTestId("stat-withdrawable")).toHaveText("$0.00")
+})
