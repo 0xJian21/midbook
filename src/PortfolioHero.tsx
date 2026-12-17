@@ -108,7 +108,9 @@ export function PortfolioHero({ summary: s, pending, updatedAt, partial }: { sum
               </div>
             )}
             <p className="text-meta text-muted-foreground">
-              {compactMoney(s.marginUsedUsd)} of {compactMoney(s.accountValueUsd)} · {compactMoney(s.withdrawableUsd)} withdrawable
+              {s.portfolioMargin
+                ? "Portfolio margin ratio"
+                : `${compactMoney(s.marginUsedUsd)} of ${compactMoney(s.accountValueUsd)} · ${compactMoney(s.withdrawableUsd)} withdrawable`}
             </p>
             {s.marginTone !== null && <StatusChip status={s.marginTone} />}
           </dd>

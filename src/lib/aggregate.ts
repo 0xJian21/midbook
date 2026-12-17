@@ -6,6 +6,8 @@ export type AggregatedPortfolio = {
   accountValue: string | null
   totalMarginUsed: string | null
   withdrawable: string | null
+  // Worst portfolio margin ratio, only when every contributing wallet is on portfolio margin; else null.
+  portfolioMarginRatio: number | null
   positions: PerpPosition[]
   balances: SpotBalance[]
   markets: Record<string, Market>
@@ -99,6 +101,7 @@ export function aggregatePortfolios(
     accountValue: total((p) => p.accountValue),
     totalMarginUsed: total((p) => p.totalMarginUsed),
     withdrawable: total((p) => p.withdrawable),
+    portfolioMarginRatio: complete && ps.every((p) => p.portfolioMarginRatio !== null && p.portfolioMarginRatio !== undefined) ? Math.max(...ps.map((p) => p.portfolioMarginRatio!)) : null,
     positions: group(ps.flatMap((p) => p.positions)).map(mergePositions),
     balances: group(ps.flatMap((p) => p.balances)).map((legs) => ({
       coin: legs[0].coin,

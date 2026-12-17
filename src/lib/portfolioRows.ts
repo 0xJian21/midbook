@@ -198,6 +198,8 @@ export type Summary = {
   // 100 - used, clamped to 0..100.
   marginHealthPct: number | null
   marginTone: MarginTone | null
+  // The margin figure is the portfolio margin ratio, not margin used over the perp account value.
+  portfolioMargin: boolean
   // Spot balances with no price: left out of the exposure figures and stated beside them.
   unpricedCount: number
 }
@@ -223,6 +225,7 @@ const NO_SUMMARY: Summary = {
   marginUsedPct: null,
   marginHealthPct: null,
   marginTone: null,
+  portfolioMargin: false,
   unpricedCount: 0,
 }
 
@@ -241,7 +244,10 @@ export function summaryOf(rows: PortfolioRow[], view: AggregatedPortfolio, histo
   const upnl = sum(perps.map((r) => r.unrealizedPnlUsd ?? 0))
   const netWorth = unpriced > 0 ? null : accountValue + spotNotional + sum(rows.filter((r) => r.kind === "prediction").map(value))
   const carry = perps.some((r) => r.carryPerDayUsd === null) ? null : sum(perps.map((r) => r.carryPerDayUsd ?? 0))
-  const usedPct = accountValue > 0 ? (used / accountValue) * 100 : null
+  // Under portfolio margin the perp account value is only the perp side of the collateral, so used / account reads ~100%.
+  const pmr = view.portfolioMarginRatio
+  const portfolioMargin = pmr !== null && Number.isFinite(pmr)
+  const usedPct = portfolioMargin ? pmr * 100 : accountValue > 0 ? (used / accountValue) * 100 : null
   return {
     netWorthUsd: netWorth,
     spotNotionalUsd: spotNotional,
@@ -258,6 +264,7 @@ export function summaryOf(rows: PortfolioRow[], view: AggregatedPortfolio, histo
     withdrawableUsd: view.withdrawable === null ? null : Number(view.withdrawable),
     marginUsedPct: usedPct,
     marginHealthPct: usedPct === null ? null : Math.min(100, Math.max(0, 100 - usedPct)),
+    portfolioMargin,
     marginTone: usedPct === null ? null : usedPct < 50 ? "healthy" : usedPct <= 80 ? "drifting" : "breached",
     unpricedCount: unpriced,
   }

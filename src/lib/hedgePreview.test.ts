@@ -31,6 +31,17 @@ describe("basis", () => {
     expect(p.spotPx).toBe(50)
   })
 
+  it("flags an absurd basis as a mismatch and shows no figure", () => {
+    const p = run({ spotMid: 0.05101, market: { ...market, markPx: 65.47 } })
+    expect(p.basisMismatch).toBe(true)
+    expect([p.basisUsd, p.basisBps, p.basisPct]).toEqual([null, null, null])
+  })
+
+  it("leaves a normal basis alone", () => {
+    expect(run({ spotMid: 49.95 }).basisMismatch).toBe(false)
+    expect(run({ spotMid: 49.95 }).basisBps).not.toBeNull()
+  })
+
   it("is null across two assets", () => {
     expect(run({ perp: get("demo:perp:ETH"), market: DEMO_PORTFOLIO.markets.ETH }).basisUsd).toBeNull()
   })

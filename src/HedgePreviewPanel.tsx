@@ -128,7 +128,11 @@ export function HedgePreviewPanel({ spot, perp, preview: p, warnings, coveragePc
           <div className="hidden grid-cols-2 gap-x-4 gap-y-3 border-t border-hairline pt-3 group-data-[snap=full]/sheet:grid md:grid" data-testid="hp-market">
             <Stat testId="hp-spot-mid" label="Spot mid" value={p.spotPx === null ? dash : formatPrice(p.spotPx)} meta={p.spotPxSource === "spot-mid" ? (demo ? "demo mid" : "spot mid") : "position mark"} />
             <Stat testId="hp-perp-mark" label="Perp mark" value={formatPrice(p.perpMarkPx)} />
-            <Stat testId="hp-basis" label="Basis" tip={p.basisUsd === null ? basisTip : undefined} value={p.basisUsd === null ? dash : `${signedPrice(p.basisUsd)} · ${signed(p.basisBps!)}${p.basisBps!.toFixed(1)} bps`} />
+            {p.basisMismatch ? (
+              <Stat testId="hp-basis" label="Basis" value="Price mismatch" meta="Spot and perp prices disagree; can't compute basis" />
+            ) : (
+              <Stat testId="hp-basis" label="Basis" tip={p.basisUsd === null ? basisTip : undefined} value={p.basisUsd === null ? dash : `${signedPrice(p.basisUsd)} · ${signed(p.basisBps!)}${p.basisBps!.toFixed(1)} bps`} />
+            )}
             <Stat
               testId="hp-funding"
               label="Funding"
