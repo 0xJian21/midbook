@@ -96,6 +96,7 @@ describe("aggregatePortfolios totals", () => {
   it("empty selected gives null totals and no rows", () => {
     expect(aggregatePortfolios([])).toEqual({
       accountValue: null,
+      portfolioMarginRatio: null,
       totalMarginUsed: null,
       withdrawable: null,
       positions: [],

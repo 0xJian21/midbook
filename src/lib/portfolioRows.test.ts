@@ -203,10 +203,25 @@ describe("summaryOf", () => {
     expect([tone("49"), tone("50"), tone("80"), tone("81")]).toEqual(["healthy", "drifting", "drifting", "breached"])
     expect(summaryOf([], view(one("0xA", portfolio({ accountValue: "100", totalMarginUsed: "300" }))), null).marginHealthPct).toBe(0)
   })
+  it("reads a portfolio-margin account from its ratio, not margin used over the perp account value", () => {
+    const pm = portfolio({ accountValue: "171000", totalMarginUsed: "171400", portfolioMarginRatio: 0.0666 })
+    const out = summaryOf([], view(one("0xA", pm)), null)
+    expect(out.portfolioMargin).toBe(true)
+    expect(out.marginUsedPct).toBeCloseTo(6.66, 9)
+    expect(out.marginTone).toBe("healthy")
+    expect(s.portfolioMargin).toBe(false)
+    const risky = portfolio({ portfolioMarginRatio: 0.96 })
+    expect(summaryOf([], view(one("0xA", risky)), null).marginTone).toBe("breached")
+  })
+  it("keeps the old margin figure unless every wallet is on portfolio margin", () => {
+    const pm = portfolio({ accountValue: "100", totalMarginUsed: "99", portfolioMarginRatio: 0.05 })
+    const mixed = summaryOf([], view([...one("0xA", pm), ...one("0xB", portfolio({ accountValue: "100", totalMarginUsed: "99" }))]), null)
+    expect(mixed).toMatchObject({ portfolioMargin: false, marginTone: "breached" })
+  })
   it("is all null while a ticked wallet is missing", () => {
     const partial = view([...demoList, { address: "0xB", portfolio: null }])
     const out = summaryOf(rows, partial, null)
-    expect(Object.values(out).filter((v) => v !== null)).toEqual([0])
+    expect(Object.values(out).filter((v) => v !== null && v !== false)).toEqual([0])
   })
   it("is null on a wallet with no account figures", () => {
     expect(summaryOf([], view([]), null).netWorthUsd).toBeNull()

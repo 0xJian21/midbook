@@ -43,6 +43,8 @@ export type Portfolio = {
   positions: PerpPosition[]
   balances: SpotBalance[]
   markets: Record<string, Market>
+  // Portfolio-margin accounts only: the account-wide liquidation risk (0.07 = 7%; above 0.95 is at risk). null otherwise.
+  portfolioMarginRatio?: number | null
   fetchedAt: number
 }
 
@@ -54,6 +56,8 @@ type ClearinghouseState = {
 
 type SpotClearinghouseState = {
   balances: SpotBalance[]
+  portfolioMarginEnabled?: boolean
+  portfolioMarginRatio?: string
 }
 
 // [meta, ctxs]: ctxs[i] belongs to meta.universe[i]. funding is the current per-hour rate.
@@ -104,6 +108,7 @@ export async function fetchPortfolio(
         },
       ]),
     ),
+    portfolioMarginRatio: spot.portfolioMarginEnabled && Number.isFinite(Number(spot.portfolioMarginRatio)) ? Number(spot.portfolioMarginRatio) : null,
     fetchedAt: Date.now(),
   }
 }
