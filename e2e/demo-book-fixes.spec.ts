@@ -102,3 +102,23 @@ test("demo book: the Perp account card shows the portfolio margin ratio, like th
   await expect(card.locator("xpath=preceding-sibling::dt")).toHaveText("Portfolio margin ratio")
   await expect(page.getByTestId("stat-withdrawable")).toHaveText("$0.00")
 })
+
+test("demo book at 390px: an absurd spot mid shows the neutral mismatch in the full bottom sheet", async ({ page }) => {
+  await setup(page, "0.05101")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/app/portfolio?tab=map")
+  await page.getByTestId(SPOT).click()
+  await page.getByTestId(PERP).click()
+  await expect(page.getByTestId("hedge-preview")).toBeVisible()
+  await page.getByTestId("hp-handle").click()
+  const basis = page.getByTestId("hp-basis")
+  await expect(basis).toBeVisible()
+  await expect(basis).toContainText("Price mismatch")
+  await expect(basis).toContainText("can't compute basis")
+  await expect(basis).not.toContainText("bps")
+  await expect(page.getByTestId("hp-perp-mark")).toContainText("$65.47")
+  const b = (await basis.boundingBox())!
+  expect(b.x).toBeGreaterThanOrEqual(0)
+  expect(b.x + b.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
