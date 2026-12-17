@@ -44,6 +44,7 @@ export const FILLS_CAP = 2000
 export const FILLS_MAX_PAGES = 25
 export const FILLS_LIMIT = `${FILLS_MAX_PAGES} pages of ${FILLS_CAP} fills beyond the last 30 days`
 const FILLS_WINDOW_DAYS = 30
+const FILLS_PARALLEL_DAYS = 5
 export const FUNDING_PAGE_SIZE = 500
 export const FUNDING_MAX_PAGES = 20
 export const HISTORY_DAYS = 365
@@ -180,7 +181,15 @@ export async function collectFundingAll(
 
 const fillKey = (f: RawFill) => [f.time, f.coin, f.fee, f.tid, f.hash, f.px, f.sz].join("|")
 
-type FillPage = (startTime: number, endTime?: number) => Promise<RawFill[]>
+const dedupeFills = (rows: RawFill[]) => {
+  const seen = new Set<string>()
+  return rows.filter((f) => {
+    const k = fillKey(f)
+    return !seen.has(k) && !!seen.add(k)
+  })
+}
+
+type FillPage =(startTime: number, endTime?: number) => Promise<RawFill[]>
 
 // One window [start, end] of fills, complete unless maxPages runs out. Pages forward from the last time seen
 // when a page is oldest-first; when a page is newest-first (or a forward retry only repeats itself), pages
@@ -223,8 +232,16 @@ export async function collectFills(
   mustFrom = from,
   maxPages = FILLS_MAX_PAGES,
   pageSize = FILLS_CAP,
+  now?: number,
 ): Promise<{ fills: RawFill[]; capped: boolean; limit: string | null }> {
-  const fills = (await walkFills(fetchPage, mustFrom, undefined, Infinity, pageSize)).rows
+  // With `now`, the must-have range is split into windows walked in parallel: one dense wallet is otherwise a chain of
+  // dependent pages. Windows share no boundary millisecond after the first, and rows are deduped anyway.
+  const starts: number[] = []
+  for (let s = mustFrom; s === mustFrom || (now !== undefined && s < now); s = addDays(s, FILLS_PARALLEL_DAYS)) starts.push(s)
+  const windows = await Promise.all(
+    starts.map((s, i) => walkFills(fetchPage, s, i + 1 < starts.length ? starts[i + 1] - 1 : undefined, Infinity, pageSize)),
+  )
+  const fills = dedupeFills(windows.flatMap((w) => w.rows))
   let top = mustFrom
   let pagesLeft = maxPages
   while (top > from) {

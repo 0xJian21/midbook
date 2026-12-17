@@ -334,6 +334,24 @@ describe("collectFills", () => {
       expect(r.limit).toBeNull()
     })
   }
+  it("with now, walks the must-have range as parallel windows and returns every fill once", async () => {
+    const start = new Date(2026, 10, 1).getTime()
+    const now = new Date(2026, 10, 21, 12).getTime()
+    const all = Array.from({ length: 60 }, (_, i) => fill(start + i * 8_000_000, i))
+    let active = 0
+    let peak = 0
+    const fetchPage = async (s: number, e = Infinity) => {
+      peak = Math.max(peak, ++active)
+      await Promise.resolve()
+      active--
+      return all.filter((f) => f.time >= s && f.time <= e)
+    }
+    const r = await collectFills(fetchPage, start, start, 25, 2000, now)
+    expect(peak).toBeGreaterThan(1)
+    expect(r.fills).toHaveLength(60)
+    expect(new Set(r.fills.map((f) => f.tid)).size).toBe(60)
+    expect(r.capped).toBe(false)
+  })
   it("dedupes fills that share the boundary millisecond", async () => {
     const same = Array.from({ length: 3 }, (_, i) => fill(1000, i))
     const { fetchPage } = api([...same, fill(2000, 9), fill(3000, 10)], 4, false)

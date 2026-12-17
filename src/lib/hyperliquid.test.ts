@@ -35,10 +35,12 @@ describe("fetchHistory", () => {
     expect(h.fees.map((f) => f.coin)).toEqual(["ETH", "ETH"])
     expect(sumPoints(dailyPoints(h, "All")!)).toEqual({ funding: 2.5, lending: null, fees: 1.5 })
   })
-  it("skips spotMeta when there is no spot fill, and never calls portfolio or borrowLendUserState", async () => {
+  it("does not use spotMeta when there is no spot fill, and never calls portfolio or borrowLendUserState", async () => {
     const types = stub({ userFunding: [], userFillsByTime: [{ time: t, coin: "ETH", fee: "1", feeToken: "USDC" }] })
-    await fetchHistory("0x1", new AbortController().signal, "All", now)
-    expect([...new Set(types)].sort()).toEqual(["userFillsByTime", "userFunding"])
+    const h = await fetchHistory("0x1", new AbortController().signal, "All", now)
+    // spotMeta is requested alongside the paging (it is not on the critical path), but its answer is unused here.
+    expect([...new Set(types)].sort()).toEqual(["spotMeta", "userFillsByTime", "userFunding"])
+    expect(h.fees.map((f) => f.coin)).toEqual(["ETH"])
   })
 })
 
@@ -98,8 +100,9 @@ describe("fetchHistory by range", () => {
       return { ok: true, json: async () => (b.type === "userFillsByTime" ? [{ time: t, coin: "ETH", fee: "1", feeToken: "USDC", tid: 1 }] : []) }
     })
     const h = await fetchHistory("0x1", new AbortController().signal, "7D", now)
-    expect(calls.map((c) => c.type).sort()).toEqual(["userFillsByTime", "userFunding"])
-    expect(calls.find((c) => c.type === "userFillsByTime")!.startTime).toBe(new Date(2026, 11, 4).getTime())
+    // The 7D fills range is two parallel windows (Dec 4 and Dec 9), deduped into one fee.
+    expect([...new Set(calls.map((c) => c.type))].sort()).toEqual(["spotMeta", "userFillsByTime", "userFunding"])
+    expect(Math.min(...calls.filter((c) => c.type === "userFillsByTime").map((c) => c.startTime!))).toBe(new Date(2026, 11, 4).getTime())
     expect(h.fees).toHaveLength(1)
     calls.length = 0
     await fetchHistory("0x1", new AbortController().signal, "All", now)

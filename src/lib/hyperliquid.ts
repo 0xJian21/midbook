@@ -159,9 +159,12 @@ export async function fetchHistory(
     const older = await collectFundingNewestFirst(fundingPage, start30 - 1, start, undefined, undefined, start30 - 1)
     return { entries: [...recent.entries, ...older.entries], capped: older.capped }
   }
-  const [funding, fills] = await Promise.all([collectFundingFor(), collectFills(fillsPage, start, range === "All" ? start30 : start)])
+  // Started with the paging, not after it. Awaited only when a fill is a spot fill, so a failure still only matters then.
+  const spotMeta = info<SpotMeta>({ type: "spotMeta" }, signal)
+  spotMeta.catch(() => {})
+  const [funding, fills] = await Promise.all([collectFundingFor(), collectFills(fillsPage, start, range === "All" ? start30 : start, undefined, undefined, now)])
   const hasSpot = fills.fills.some((f) => f.coin.startsWith("@") || f.coin.includes("/"))
-  const spotBase = hasSpot ? spotBaseNames(await info<SpotMeta>({ type: "spotMeta" }, signal)) : {}
+  const spotBase = hasSpot ? spotBaseNames(await spotMeta) : {}
   return buildHistory(
     {
       funding: funding.entries.map((e) => ({ time: e.time, coin: e.delta.coin, usdc: e.delta.usdc })),
