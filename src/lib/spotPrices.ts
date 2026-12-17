@@ -7,8 +7,8 @@ import { info } from "./hyperliquid"
 const QUOTE_TOKEN = 0
 
 type SpotMetaAndCtxs = [
-  { tokens: { name: string }[]; universe: { tokens: number[] }[] },
-  { midPx: string | null; markPx: string | null }[],
+  { tokens: { name: string }[]; universe: { name?: string; index?: number; tokens: number[] }[] },
+  { coin?: string; midPx: string | null; markPx: string | null }[],
 ]
 
 // Underlying coin -> spot mid in USD (the mark when a pair has no mid). Any failure gives {}: the preview then
@@ -20,7 +20,10 @@ export async function fetchSpotMids(signal: AbortSignal, doFetch: typeof fetch =
     meta.universe.forEach((u, i) => {
       const base = meta.tokens[u.tokens[0]]?.name
       if (base === undefined || u.tokens[1] !== QUOTE_TOKEN) return
-      const px = Number(ctxs[i]?.midPx ?? ctxs[i]?.markPx)
+      // ctxs is indexed by the pair's `index` (the N in "@N"), not by its position in the universe.
+      const ctx = ctxs[u.index ?? i]
+      if (ctx?.coin !== undefined && u.name !== undefined && ctx.coin !== u.name) return
+      const px = Number(ctx?.midPx ?? ctx?.markPx)
       const coin = underlyingOf(base)
       if (Number.isFinite(px) && px > 0 && !(coin in out)) out[coin] = px
     })

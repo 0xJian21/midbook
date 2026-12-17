@@ -6,6 +6,8 @@ import type { Item } from "./portfolioModel"
 export const COVERAGE_MAX = 150
 export const COVERAGE_PRESETS = [50, 75, 100]
 const THIN_USD = 100
+// Spot and perp of one asset never sit this far apart: beyond it the spot price is wrong, not the basis.
+const MAX_REAL_BASIS_BPS = 2_000
 
 export const clampCoverage = (v: number) => (Number.isFinite(v) ? Math.min(COVERAGE_MAX, Math.max(0, Math.round(v))) : 100)
 
@@ -18,6 +20,8 @@ export type HedgePreview = {
   basisUsd: number | null
   basisBps: number | null
   basisPct: number | null
+  // True when the two prices disagree so much the basis cannot be real. The basis figures above are then null.
+  basisMismatch: boolean
   fundingHourlyPct: number
   fundingAprPct: number
   // Whether the hedge side (short on a short perp, long on a long perp) is paid the funding rate.
@@ -63,8 +67,11 @@ export function hedgePreview(input: { spot: Item; perp: Item; market: Market; sp
   const addsExposure = perp.side === "long"
   const spotPxSource = spotMid === null ? "mark" : "spot-mid"
   const spotPx = spotMid ?? (spot.valueUsd !== null && spot.size > 0 ? spot.valueUsd / spot.size : null)
-  const basisUsd = spotMid !== null && !crossAsset ? perpMarkPx - spotMid : null
-  const basisBps = basisUsd === null ? null : (basisUsd / spotMid!) * 10_000
+  const rawBasisUsd = spotMid !== null && !crossAsset ? perpMarkPx - spotMid : null
+  const rawBasisBps = rawBasisUsd === null ? null : (rawBasisUsd / spotMid!) * 10_000
+  const basisMismatch = rawBasisBps !== null && Math.abs(rawBasisBps) > MAX_REAL_BASIS_BPS
+  const basisUsd = basisMismatch ? null : rawBasisUsd
+  const basisBps = basisMismatch ? null : rawBasisBps
 
   const spotDeltaUsd = spot.valueUsd ?? 0
   const perpUsd = perp.valueUsd ?? 0
@@ -85,6 +92,7 @@ export function hedgePreview(input: { spot: Item; perp: Item; market: Market; sp
     basisUsd,
     basisBps,
     basisPct: basisBps === null ? null : basisBps / 100,
+    basisMismatch,
     fundingHourlyPct: market.funding * 100,
     fundingAprPct: annualizedFundingPct(market.funding),
     hedgeSideReceives: addsExposure ? market.funding < 0 : market.funding > 0,
