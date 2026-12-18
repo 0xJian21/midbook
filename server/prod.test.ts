@@ -17,6 +17,7 @@ import { createLedger } from "./execute/ledger.ts"
 import { recordingAudit } from "./audit/recording.ts"
 import type { AuditService } from "./audit/service.ts"
 import { createProdServer } from "./prod-server.ts"
+import { SECURITY_HEADERS } from "./security-headers.ts"
 
 const INDEX = "<!doctype html><title>midbook</title>"
 const dist = mkdtempSync(path.join(tmpdir(), "midbook-dist-"))
@@ -132,6 +133,7 @@ describe("static", () => {
       expect(r.headers["x-frame-options"]).toBe("DENY")
       expect(r.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin")
       expect(r.headers["content-security-policy"]).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
+      expect(r.headers["content-security-policy-report-only"]).toBe(SECURITY_HEADERS["Content-Security-Policy-Report-Only"])
       expect(r.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()")
     }
   })
