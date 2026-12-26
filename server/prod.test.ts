@@ -163,6 +163,55 @@ describe("static", () => {
     }
   })
 
+  it.each([
+    ["//", "/"],
+    ["///?utm=x", "/?utm=x"],
+    ["/app//", "/app"],
+    ["/APP//", "/APP"],
+    ["//app", "/app"],
+    ["//app///portfolio//?demo=1", "/app/portfolio?demo=1"],
+    ["/%61pp", "/app"],
+    ["/%61pp/", "/app"],
+    ["/app//?next=//evil.example", "/app?next=//evil.example"],
+    ["/app/c//a%2Fb", "/app/c/a%2Fb"],
+    ["/app//c/%2F%2Fevil.example", "/app/c/%2F%2Fevil.example"],
+    ["/app//c/x%0d%0aSet-Cookie:a", "/app/c/x%0D%0ASet-Cookie%3Aa"],
+  ])("redirects %s, an odd spelling of a client route, to %s", async (url, location) => {
+    await start()
+    const r = await call("GET", url)
+    expect(r.status).toBe(308)
+    expect(r.headers.location).toBe(location)
+    expect(r.headers["set-cookie"]).toBeUndefined()
+    // One hop: the target is the page itself.
+    expect((await call("GET", location)).status).toBe(200)
+  })
+
+  it("never redirects a path that names another host, and still 404s or 400s it", async () => {
+    await start()
+    for (const [url, status] of [
+      ["//evil.example/x", 404],
+      ["//evil.example", 404],
+      ["///evil.example//app", 404],
+      ["//evil.example/%2e%2e/app", 400],
+      ["/%2f%2fevil.example/x", 404],
+      ["/%2F%2Fevil.example/app", 404],
+      ["/%5cevil.example", 400],
+      ["/\\evil.example", 400],
+      ["//user@evil.example/app", 404],
+      ["/nope//", 404],
+      ["//nope", 404],
+      ["/app//nope", 404],
+      ["//%2e%2e/app", 400],
+      ["/app//%2e%2e", 400],
+      ["/app//%2e/lp", 404],
+      ["//.env", 404],
+    ] as const) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(status)
+      expect(r.headers.location, url).toBeUndefined()
+    }
+  })
+
   it("404s a missing file with an extension instead of serving the SPA page", async () => {
     await start()
     for (const url of ["/assets/missing.js", "/llms.txt", "/feed.xml"]) {

@@ -1,7 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import path from "node:path"
-import { isClientRoute } from "../src/lib/clientRoutes.ts"
+import { canonicalClientRoute, isClientRoute } from "../src/lib/clientRoutes.ts"
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -33,7 +33,7 @@ const text = (res: ServerResponse, status: number, message: string, extra?: Reco
 
 // Serves a built dist/. Only GET and HEAD. "/" is the prerendered landing (index.html); every other client route is the
 // empty shell (shell.html). An unknown path is a 404: plain text when it has an extension, otherwise the shell, where
-// the client shows its not-found page. The two HTML files are not pages of their own.
+// the client shows its not-found page. An odd spelling of a client route ("/app//") is a 308 to the usual one. The two HTML files are not pages of their own.
 export function createStaticHandler(distDir: string) {
   const root = path.resolve(distDir)
   // Resolved on first use, not at creation: an eager promise nobody awaits becomes an unhandled rejection if dist is gone.
@@ -43,7 +43,7 @@ export function createStaticHandler(distDir: string) {
     if (req.method !== "GET" && req.method !== "HEAD") return text(res, 405, "Method not allowed", { Allow: "GET, HEAD" })
     const head = req.method === "HEAD"
 
-    const rawPath = (req.url ?? "").split(/[?#]/)[0]
+    const [, rawPath, query] = /^([^?#]*)(\??[^#]*)/.exec(req.url ?? "")!
     let decoded: string
     try {
       decoded = decodeURIComponent(rawPath)
@@ -67,6 +67,8 @@ export function createStaticHandler(distDir: string) {
     let status = 200
     if (!info?.isFile() || (decoded !== "/" && file.endsWith(".html"))) {
       if (!isClientRoute(rawPath)) {
+        const canonical = canonicalClientRoute(rawPath)
+        if (canonical) return text(res, 308, "Permanent redirect", { Location: canonical + query, "Cache-Control": "no-cache" })
         const ext = path.extname(decoded)
         if (ext && ext !== ".html") return text(res, 404, "Not found")
         status = 404
