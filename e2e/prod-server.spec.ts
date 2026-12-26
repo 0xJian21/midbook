@@ -97,15 +97,45 @@ test("with JavaScript a section below the fold is revealed on scroll", async ({ 
   await expect(heading).toHaveCSS("opacity", "1")
 })
 
-test("the landing fetches the console by itself only after the load event, and leaves the chart alone", async ({ page }) => {
+test("after the load event the landing downloads the console without running it, and leaves the chart alone", async ({ page }) => {
   await page.route((url) => url.origin !== base, (route) => route.abort())
+  await page.route("**/assets/ConsoleRoutes-*", async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: `globalThis.consoleRan = true;${await response.text()}` })
+  })
+  const consoleRan = () => page.evaluate(() => "consoleRan" in globalThis)
   await page.goto(`${base}/`)
   const started = (chunk: string) =>
     page.evaluate((c) => performance.getEntriesByType("resource").find((e) => e.name.includes(`/assets/${c}-`))?.startTime ?? null, chunk)
   await expect.poll(() => started("ConsoleRoutes")).not.toBeNull()
   const loadEvent = await page.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventStart)
   expect(await started("ConsoleRoutes")).toBeGreaterThanOrEqual(loadEvent)
+  // Running it would block a slow phone while the visitor is still reading.
+  await page.waitForTimeout(500)
+  expect(await consoleRan()).toBe(false)
   expect(await started("PayoffChart")).toBeNull()
+
+  // Opening /app runs the copy that is already here.
+  const scripts: string[] = []
+  page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()))
+  await page.getByTestId("cta-app").click()
+  await expect(page).toHaveURL(`${base}/app`)
+  await expect.poll(consoleRan).toBe(true)
+  expect(scripts.filter((url) => url.includes("/ConsoleRoutes-"))).toEqual([])
+})
+
+test("when the download ahead of time fails, the link still opens the console", async ({ page }) => {
+  await page.route((url) => url.origin !== base, (route) => route.abort())
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(String(e)))
+  let failed = 0
+  await page.route("**/assets/ConsoleRoutes-*", (route) => (failed++ ? route.fallback() : route.abort()))
+  await page.goto(`${base}/`)
+  await expect.poll(() => failed).toBe(1)
+  await page.getByTestId("cta-app").click()
+  await expect(page.getByTestId("app-skeleton")).toHaveCount(0)
+  await expect(page.locator("main")).toBeVisible()
+  expect(errors).toEqual([])
 })
 
 test("for a visitor who saves data, the landing loads the console and the chart only when they get to them", async ({ page }) => {
