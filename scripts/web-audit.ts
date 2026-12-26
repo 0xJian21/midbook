@@ -39,7 +39,13 @@ export async function auditSite(target: string): Promise<string[]> {
     if (!ok) failures.push(message)
   }
   const get = async (urlPath: string, status: number, type: string) => {
-    const res = await fetch(base + urlPath, { redirect: "manual", signal: AbortSignal.timeout(10_000) })
+    // urlPath can come from the audited page, so the resolved origin is checked before every request.
+    const url = URL.parse(urlPath, base)
+    if (url?.origin !== base) {
+      check(false, `${urlPath}: refused, not on ${base}`)
+      return ""
+    }
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000) })
     check(res.status === status, `${urlPath}: status ${res.status}, expected ${status}`)
     check(res.headers.get("content-type")?.startsWith(type) ?? false, `${urlPath}: content-type ${res.headers.get("content-type")}, expected ${type}`)
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) check(res.headers.get(name) === value, `${urlPath}: ${name} is missing or different`)
@@ -56,10 +62,11 @@ export async function auditSite(target: string): Promise<string[]> {
   const site = URL.parse(canonical)
   check(site?.protocol === "https:" && site.pathname === "/", "/: canonical is not an absolute https URL of the landing page")
   check(meta("og:url") === canonical, "/: og:url differs from canonical")
-  // An absolute URL on the site's own origin gives its path; anything else gives undefined.
+  // An absolute https URL on the site's own origin gives its path; anything else gives undefined.
+  // The protocol matters: every "data:" URL has the origin "null", so two of them would look like the same site.
   const ownPath = (url: string) => {
     const u = URL.parse(url)
-    return u && u.origin === site?.origin ? u.pathname + u.search : undefined
+    return u?.protocol === "https:" && u.origin === site?.origin ? u.pathname + u.search : undefined
   }
 
   const image = ownPath(meta("og:image"))

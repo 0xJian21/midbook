@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createProdServer } from "../server/prod-server.ts"
 import { auditSite, localBase } from "./web-audit.ts"
 
@@ -29,6 +29,7 @@ beforeEach(() => {
   cpSync("index.html", path.join(dist, "index.html"))
 })
 afterEach(async () => {
+  vi.unstubAllGlobals()
   if (server) {
     server.closeAllConnections()
     await new Promise((r) => server!.close(r))
@@ -70,6 +71,25 @@ describe("auditSite", () => {
   it("reports a missing file", async () => {
     rmSync(path.join(dist, "sitemap.xml"))
     expect(await audit()).toContain("/sitemap.xml: status 404, expected 200")
+  })
+
+  // Port 80 is the case where text appended to the base could change the host, so fetch is replaced and nothing is sent.
+  it.each([
+    ["an opaque og:image", "data:x", "data:.attacker.example/x", "", "/: og:image is not on the canonical origin"],
+    ["an opaque sitemap URL", "data:x", "", "data:.attacker.example/x", "/sitemap.xml: data:.attacker.example/x is not on the canonical origin"],
+    ["an og:image path that names a host", "https://site.example/", "https://site.example//attacker.example/x", "", "//attacker.example/x: refused, not on http://127.0.0.1"],
+    ["a sitemap path that names a host", "https://site.example/", "", "https://site.example//attacker.example/x", "//attacker.example/x: refused, not on http://127.0.0.1"],
+    ["a path that is not a URL", "https://site.example/", "https://site.example//", "", "//: refused, not on http://127.0.0.1"],
+  ])("stays on the target with %s", async (_name, canonical, image, loc, message) => {
+    const requested: string[] = []
+    vi.stubGlobal("fetch", async (input: string | URL) => {
+      const url = new URL(input)
+      requested.push(url.origin)
+      if (url.pathname === "/sitemap.xml") return new Response(`<loc>${loc}</loc>`)
+      return new Response(`<link rel="canonical" href="${canonical}"><meta property="og:image" content="${image}">`)
+    })
+    expect(await auditSite("http://127.0.0.1")).toContain(message)
+    expect(new Set(requested)).toEqual(new Set(["http://127.0.0.1"]))
   })
 
   it("does not follow a redirect, and reports missing security headers", async () => {
