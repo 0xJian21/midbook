@@ -5,23 +5,12 @@ import { handleChatHttp } from "./api/chat-route.ts"
 import { handleReferenceHttp } from "./api/market-route.ts"
 import { handleTokensHttp } from "./api/tokens-route.ts"
 import { handleConfigHttp } from "./api/config-route.ts"
-import { execFileSync } from "node:child_process"
-
-// The commit this server was started from, so the live URL can be checked against the branch. Public, not a secret.
-// On Vercel there is no git checkout: the build sets MIDBOOK_BUILD_COMMIT.
-const BUILD_COMMIT = (() => {
-  if (process.env.MIDBOOK_BUILD_COMMIT) return process.env.MIDBOOK_BUILD_COMMIT
-  try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()
-  } catch {
-    return "unknown"
-  }
-})()
 import { handleConnectorsHttp } from "./api/connectors-route.ts"
 import { handleDefiHttp, handleEnsHttp, handleQuoteHttp } from "./api/eth-read-route.ts"
 import { handleExecuteHttp, handleExecutePreviewHttp } from "./api/execute-route.ts"
 import { handleFreezeHttp } from "./api/freeze-route.ts"
 import { handleExplainHttp } from "./api/explain-route.ts"
+import { handleHealthHttp } from "./api/health-route.ts"
 import { handleNewsArticleHttp, handleNewsFeedHttp } from "./api/news-route.ts"
 import { handleTrendingHttp } from "./api/polymarket-route.ts"
 import type { ExecuteDeps } from "./execute/execute.ts"
@@ -102,11 +91,7 @@ export function createProdHandler(opts: ProdOpts): (req: IncomingMessage, res: S
       }
       if (pathname === "/api/chat") return await handleChatHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/config") return handleConfigHttp(req, res, { env })
-      if (pathname === "/api/health") {
-        res.setHeader("content-type", "application/json")
-        res.setHeader("cache-control", "no-store")
-        return res.end(JSON.stringify({ ok: true, commit: BUILD_COMMIT }))
-      }
+      if (pathname === "/api/health") return handleHealthHttp(req, res)
       if (pathname === "/api/tokens/trending") return await handleTokensHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/market/reference") return await handleReferenceHttp(req, res, { env, fetch: fetchFn, offline, now: () => now().getTime() })
       if (pathname === "/api/audit") return await handleAuditHttp(audit, req, res, { offline, env, now: () => now().getTime() })

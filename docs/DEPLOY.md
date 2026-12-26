@@ -218,7 +218,7 @@ The bot uses long polling (`getUpdates`), not a webhook, so exactly one poller m
 
 - `systemctl status midbook-bot` and `midbook-api` active; exactly one `tsx server/telegram/run.ts` process (`pgrep -af` for it); the lock file exists at the configured absolute path and holds that process's pid.
 - Site loads over HTTPS; the HTTP side redirects.
-- `/api` health (a `GET /api/audit` returning JSON; there is no dedicated health route today, so do not invent one); `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed leading `X-Forwarded-For` entry does not give a new bucket.
+- `GET /api/health` returns `{"ok":true,"commit":"…"}` with the deployed commit (liveness only: it checks no upstream); `GET /api/audit` returns JSON; `POST /api/explain` from the real site origin succeeds, from a different `Origin` returns 403, and a burst over the limit returns 429 with `Retry-After`; a spoofed leading `X-Forwarded-For` entry does not give a new bucket.
 - With `HL_TESTNET_AGENT_KEY` unset (the default), a same-origin `POST /api/execute` returns 503 `not_configured`.
 - No secret value appears in `journalctl` output or the nginx and Caddy logs.
 
@@ -228,7 +228,7 @@ Keep the previous built `dist/` (for example as a dated directory with a symlink
 
 1. Static site: repoint the symlink at the previous `dist/`, or check out the previous commit and rebuild. Reload the proxy.
 2. Bot and API: check out the previous commit, `pnpm install --frozen-lockfile`, `pnpm build`, then `systemctl restart midbook-bot midbook-api`.
-3. Confirm: `/api` health; the bot is `active`; exactly one bot process holds the lock (pid in the lock file matches the running process; no stray poller); no 409s in the log.
+3. Confirm: `GET /api/health` shows the previous commit; the bot is `active`; exactly one bot process holds the lock (pid in the lock file matches the running process; no stray poller); no 409s in the log.
 4. Rolling back never involves funds: Phase 1 is read-only, the audit log is testnet-only, M7 execute is Hyperliquid testnet only (and off without `HL_TESTNET_AGENT_KEY`), and no mainnet trade or fund movement is part of any deploy step.
 
 ## Open items (unverified, to resolve on the box)

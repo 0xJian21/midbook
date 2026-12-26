@@ -836,12 +836,25 @@ describe("one implementation", () => {
     expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")
     expect(read("server/polymarket/vite-plugin.ts")).toContain("../api/polymarket-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/polymarket-route.ts")
+    expect(read("server/api/dev-plugin.ts")).toContain("./health-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/health-route.ts")
     expect(read("server/news/vite-plugin.ts")).toContain("../api/news-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/news-route.ts")
   })
 })
 
 afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+describe("/api/health", () => {
+  it("answers with exactly ok and the build commit, uncached, and nothing from the env", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", OPENROUTER_API_KEY: "sentinel-secret-value" } })
+    const r = await call("GET", "/api/health")
+    expect(r.status).toBe(200)
+    expect(r.headers["content-type"]).toBe("application/json")
+    expect(r.headers["cache-control"]).toBe("no-store")
+    expect(json(r)).toEqual({ ok: true, commit: expect.stringMatching(/^([0-9a-f]{7,40}|unknown)$/) })
+  })
+})
 
 describe("/api/connectors", () => {
   it("GET lists connectors from env presence only, and never echoes a value", async () => {
