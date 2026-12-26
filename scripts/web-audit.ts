@@ -28,8 +28,11 @@ function parseJson(text: string): unknown {
   }
 }
 
-// robots.txt rules as crawlers read them: a prefix match, with a trailing "$" for the end of the URL.
-const blocks = (rule: string, urlPath: string) => (rule.endsWith("$") ? urlPath === rule.slice(0, -1) : urlPath.startsWith(rule))
+// robots.txt rules as crawlers read them: a prefix match, with "*" for any characters and a trailing "$" for the end of the URL.
+const blocks = (rule: string, urlPath: string) => {
+  const pattern = rule.replace(/\$$/, "").replace(/[\\^$.*+?()[\]{}|]/g, (c) => (c === "*" ? ".*" : `\\${c}`))
+  return new RegExp(`^${pattern}${rule.endsWith("$") ? "$" : ""}`).test(urlPath)
+}
 
 // Returns one line per failed check; empty means everything passed.
 export async function auditSite(target: string): Promise<string[]> {
@@ -82,6 +85,12 @@ export async function auditSite(target: string): Promise<string[]> {
   const values = (field: string) => [...robots.matchAll(new RegExp(`^${field}:[ \\t]*(\\S+)`, "gim"))].map((m) => m[1])
   check(values("Sitemap").length === 1 && ownPath(values("Sitemap")[0]) === "/sitemap.xml", "/robots.txt: Sitemap is not /sitemap.xml on the canonical origin")
   const disallowed = values("Disallow")
+  // The share image, icons, styles and scripts. The console rules must not catch them: "/app" also matches /apple-touch-icon.png.
+  const refs = [meta("og:image"), ...tags(html, "link").map((l) => l.href), ...tags(html, "script").map((s) => s.src)].filter(Boolean)
+  const used = new Set(refs.map((ref) => ownPath(URL.parse(ref, site?.href)?.href ?? "")))
+  for (const urlPath of used) {
+    if (urlPath !== undefined) check(!disallowed.some((rule) => blocks(rule, urlPath)), `/robots.txt: blocks ${urlPath}, which the landing page uses`)
+  }
 
   const sitemap = await get("/sitemap.xml", 200, "application/xml")
   const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])

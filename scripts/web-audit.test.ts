@@ -73,6 +73,20 @@ describe("auditSite", () => {
     expect(await audit()).toContain("/sitemap.xml: status 404, expected 200")
   })
 
+  it.each([
+    ["Disallow: /app", ["/apple-touch-icon.png"]],
+    ["Disallow: /*", ["/", "/apple-touch-icon.png", "/favicon.svg", "/src/main.tsx"]],
+    ["Disallow: /*.svg$", ["/favicon.svg"]],
+    ["Disallow: /*icon*.png", ["/apple-touch-icon.png"]],
+    ["Disallow: /fav$", []],
+    ["Disallow: /*.sv$", []],
+    ["Disallow: /favicon-svg", []],
+  ])("robots.txt with %s blocks %j", async (rule, blocked) => {
+    edit("robots.txt", "Disallow: /app$", rule)
+    const reported = (await audit()).filter((f) => f.startsWith("/robots.txt: "))
+    expect(reported.sort()).toEqual(blocked.map((p) => `/robots.txt: blocks ${p}, which the landing page uses`))
+  })
+
   // Port 80 is the case where text appended to the base could change the host, so fetch is replaced and nothing is sent.
   it.each([
     ["an opaque og:image", "data:x", "data:.attacker.example/x", "", "/: og:image is not on the canonical origin"],
