@@ -20,9 +20,12 @@ import { createProdServer } from "./prod-server.ts"
 import { SECURITY_HEADERS } from "./security-headers.ts"
 
 const INDEX = "<!doctype html><title>midbook</title>"
+const SHELL = "<!doctype html><title>midbook shell</title>"
 const dist = mkdtempSync(path.join(tmpdir(), "midbook-dist-"))
 mkdirSync(path.join(dist, "assets"))
 writeFileSync(path.join(dist, "index.html"), INDEX)
+writeFileSync(path.join(dist, "shell.html"), SHELL)
+writeFileSync(path.join(dist, "sitemap.xml"), "<urlset/>")
 writeFileSync(path.join(dist, "assets", "app-abc123.js"), "console.log(1)")
 writeFileSync(path.join(dist, "assets", "app-abc123.css"), "body{}")
 
@@ -118,6 +121,7 @@ describe("static", () => {
     expect(js.headers["content-type"]).toContain("text/javascript")
     expect(js.headers["cache-control"]).toContain("immutable")
     expect((await call("GET", "/assets/app-abc123.css")).headers["content-type"]).toContain("text/css")
+    expect((await call("GET", "/sitemap.xml")).headers["content-type"]).toContain("application/xml")
     const index = await call("GET", "/")
     expect(index.body).toBe(INDEX)
     expect(index.headers["content-type"]).toContain("text/html")
@@ -138,21 +142,34 @@ describe("static", () => {
     }
   })
 
-  it("falls back to index.html for SPA routes", async () => {
+  it("serves the shell for client routes, with or without a trailing slash and a query", async () => {
     await start()
-    for (const url of ["/app", "/app?demo=1", "/app/deep/link"]) {
+    for (const url of ["/intro", "/slides", "/app", "/app/", "/app?demo=1", "/App", "/app/c/abc-123", "/app/c/a.b", "/app/portfolio/?tab=positions", "/app/lp", "/app/plugins", "/app/strategies", "/app/prediction", "/app/settings?s=plugins"]) {
       const r = await call("GET", url)
-      expect(r.status).toBe(200)
-      expect(r.body).toBe(INDEX)
-      expect(r.headers["cache-control"]).toBe("no-cache")
+      expect(r.status, url).toBe(200)
+      expect(r.body, url).toBe(SHELL)
+      expect(r.headers["cache-control"], url).toBe("no-cache")
+    }
+  })
+
+  it("404s an unknown path with the shell, so the client shows its not-found page", async () => {
+    await start()
+    for (const url of ["/nope", "/nope/", "/nope?x=/app", "/app/nope", "/app/c", "/app/c/a/b", "/app/portfolio/x", "/application", "/x/app", "/assets", "/index.html", "/shell.html", "/nope.html"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.headers["content-type"], url).toContain("text/html")
+      expect(r.body, url).toBe(SHELL)
+      expect(r.headers["cache-control"], url).toBe("no-cache")
     }
   })
 
   it("404s a missing file with an extension instead of serving the SPA page", async () => {
     await start()
-    const r = await call("GET", "/assets/missing.js")
-    expect(r.status).toBe(404)
-    expect(r.body).not.toContain("midbook")
+    for (const url of ["/assets/missing.js", "/llms.txt", "/feed.xml"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.body, url).not.toContain("midbook")
+    }
   })
 
   it("gives unknown /api paths a JSON 404", async () => {
@@ -834,12 +851,25 @@ describe("one implementation", () => {
     expect(read("server/mcp/vite-plugin.ts")).toContain("./http.ts")
     expect(read("server/polymarket/vite-plugin.ts")).toContain("../api/polymarket-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/polymarket-route.ts")
+    expect(read("server/api/dev-plugin.ts")).toContain("./health-route.ts")
+    expect(read("server/prod-server.ts")).toContain("./api/health-route.ts")
     expect(read("server/news/vite-plugin.ts")).toContain("../api/news-route.ts")
     expect(read("server/prod-server.ts")).toContain("./api/news-route.ts")
   })
 })
 
 afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+describe("/api/health", () => {
+  it("answers with exactly ok and the build commit, uncached, and nothing from the env", async () => {
+    await start({ env: { MIDBOOK_AUDIT_OFFLINE: "1", OPENROUTER_API_KEY: "sentinel-secret-value" } })
+    const r = await call("GET", "/api/health")
+    expect(r.status).toBe(200)
+    expect(r.headers["content-type"]).toBe("application/json")
+    expect(r.headers["cache-control"]).toBe("no-store")
+    expect(json(r)).toEqual({ ok: true, commit: expect.stringMatching(/^([0-9a-f]{7,40}|unknown)$/) })
+  })
+})
 
 describe("/api/connectors", () => {
   it("GET lists connectors from env presence only, and never echoes a value", async () => {

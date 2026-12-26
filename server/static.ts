@@ -1,6 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import path from "node:path"
+import { isClientRoute } from "../src/lib/clientRoutes.ts"
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -10,6 +11,7 @@ const TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".map": "application/json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -29,8 +31,9 @@ function reply(res: ServerResponse, status: number, type: string, body: string |
 const text = (res: ServerResponse, status: number, message: string, extra?: Record<string, string>) =>
   reply(res, status, "text/plain; charset=utf-8", message, extra)
 
-// Serves a built dist/ with an SPA fallback. Only GET and HEAD; a missing file with an extension is
-// a 404, anything else falls back to index.html.
+// Serves a built dist/. Only GET and HEAD. "/" is the prerendered landing (index.html); every other client route is the
+// empty shell (shell.html). An unknown path is a 404: plain text when it has an extension, otherwise the shell, where
+// the client shows its not-found page. The two HTML files are not pages of their own.
 export function createStaticHandler(distDir: string) {
   const root = path.resolve(distDir)
   // Resolved on first use, not at creation: an eager promise nobody awaits becomes an unhandled rejection if dist is gone.
@@ -61,9 +64,14 @@ export function createStaticHandler(distDir: string) {
       file = path.join(file, "index.html")
       info = await stat(file).catch(() => null)
     }
-    if (!info?.isFile()) {
-      if (path.extname(decoded)) return text(res, 404, "Not found")
-      file = path.join(root, "index.html")
+    let status = 200
+    if (!info?.isFile() || (decoded !== "/" && file.endsWith(".html"))) {
+      if (!isClientRoute(rawPath)) {
+        const ext = path.extname(decoded)
+        if (ext && ext !== ".html") return text(res, 404, "Not found")
+        status = 404
+      }
+      file = path.join(root, "shell.html")
     }
 
     // A symlink inside dist must not lead outside it.
@@ -72,9 +80,9 @@ export function createStaticHandler(distDir: string) {
     if (real !== rr && !real.startsWith(rr + path.sep)) return text(res, 404, "Not found")
 
     const ext = path.extname(file).toLowerCase()
-    const cache = decoded.startsWith("/assets/") && file !== path.join(root, "index.html")
+    const cache = decoded.startsWith("/assets/") && status === 200
       ? "public, max-age=31536000, immutable"
       : "no-cache"
-    reply(res, 200, TYPES[ext] ?? "application/octet-stream", await readFile(file), { "Cache-Control": cache }, head)
+    reply(res, status, TYPES[ext] ?? "application/octet-stream", await readFile(file), { "Cache-Control": cache }, head)
   }
 }

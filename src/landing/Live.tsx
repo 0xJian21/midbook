@@ -249,7 +249,7 @@ function Composer({ chips }: { chips: ReactNode }) {
 function Chip({ image, label }: { image?: string | null; label: string }) {
   return (
     <span className="flex max-w-[15rem] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-2.5 pl-1 text-xs">
-      {image ? <img src={image} alt="" referrerPolicy="no-referrer" className="size-5 rounded-full object-cover" /> : <span className="size-5 rounded-full bg-white/10" />}
+      {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-5 rounded-full object-cover" /> : <span className="size-5 rounded-full bg-white/10" />}
       <span className="truncate">{label}</span>
     </span>
   )
@@ -284,7 +284,7 @@ export function LiveNews() {
               return (
                 <li key={n.url} className={`relative overflow-hidden rounded-xl border bg-white/[0.02] transition-colors ${attached ? "border-[#6e8bff]/70" : "border-white/10 hover:border-white/25"}`} data-testid="news-live-card">
                   <button type="button" onClick={() => toggle(n.url)} aria-pressed={attached} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]">
-                    <img src={n.image!} alt="" referrerPolicy="no-referrer" className="aspect-[16/9] w-full object-cover" />
+                    <img src={n.image!} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[16/9] w-full object-cover" />
                     <span className="block p-3 pr-9">
                       <span className="text-[11px] text-[#8b99ae]">
                         {n.sourceName} · {timeAgo(n.publishedAt)}
@@ -375,7 +375,7 @@ export function LiveSignals() {
           ? [0, 1, 2].map((i) => <li key={i} className="h-10 animate-pulse rounded-lg bg-white/[0.04]" />)
           : markets.slice(0, 4).map((m) => (
               <li key={m.id} className="flex items-center gap-3 rounded-lg border border-white/[0.07] px-3 py-2 text-sm" data-testid="signals-market">
-                {m.image ? <img src={m.image} alt="" referrerPolicy="no-referrer" className="size-7 rounded-md object-cover" /> : <BrandMark id="polymarket" className="size-7 rounded-md" />}
+                {m.image ? <img src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-7 rounded-md object-cover" /> : <BrandMark id="polymarket" className="size-7 rounded-md" />}
                 <span className="line-clamp-1 flex-1">{m.question}</span>
                 <span className="font-figure text-[#E8EEF6]">{Math.round((m.outcomes[0]?.price ?? 0) * 100)}%</span>
               </li>

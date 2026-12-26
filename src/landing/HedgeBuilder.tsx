@@ -176,7 +176,7 @@ export function HedgeBuilder() {
                   <li key={hm.market.id} className={`rounded-xl border p-2.5 transition-colors ${leg ? "border-[#6e8bff]/70 bg-[#6e8bff]/[0.07]" : "border-white/10"}`} data-testid="hb-market">
                     <div className="flex items-center gap-2.5">
                       {hm.market.image ? (
-                        <img src={hm.market.image} alt="" referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-lg object-cover" />
+                        <img src={hm.market.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-lg object-cover" />
                       ) : (
                         <BrandMark id="polymarket" className="size-9 rounded-lg" />
                       )}
