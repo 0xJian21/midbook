@@ -27,7 +27,7 @@ const edit = (file: string, from: string, to: string) => {
 beforeEach(() => {
   dist = mkdtempSync(path.join(tmpdir(), "midbook-web-audit-"))
   cpSync("public", dist, { recursive: true })
-  cpSync("index.html", path.join(dist, "index.html"))
+  for (const file of ["index.html", "shell.html"]) cpSync("index.html", path.join(dist, file))
 })
 afterEach(async () => {
   vi.unstubAllGlobals()
@@ -72,6 +72,18 @@ describe("auditSite", () => {
   it("reports a missing file", async () => {
     rmSync(path.join(dist, "sitemap.xml"))
     expect(await audit()).toContain("/sitemap.xml: status 404, expected 200")
+  })
+
+  it("reports a server that answers every path with the page and 200", async () => {
+    const prod = createProdServer({ distDir: dist, env: { MIDBOOK_AUDIT_OFFLINE: "1" } })
+    const real = ["/robots.txt", "/sitemap.xml", "/apple-touch-icon.png", "/api/health", "/api/not-a-route"]
+    const base = await listen(
+      createServer((req, res) => {
+        if (!real.includes(req.url!)) req.url = "/"
+        prod.emit("request", req, res)
+      }),
+    )
+    expect(await auditSite(base)).toEqual(["/not-a-page", "/app/not-a-page", "/llms.txt", "/not-a-file.xml"].map((p) => `${p}: status 200, expected 404`))
   })
 
   it.each([

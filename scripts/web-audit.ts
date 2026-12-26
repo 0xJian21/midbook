@@ -1,4 +1,5 @@
-// Checks the public web surface: head tags, robots.txt, sitemap.xml, /api/health and the security headers.
+// Checks the public web surface: head tags, robots.txt, sitemap.xml, client routes, real 404s, /api/health and the
+// security headers.
 // `pnpm web:audit` serves the built dist/ in this process, offline. `pnpm web:audit http://127.0.0.1:3000` checks a
 // running `pnpm start`. Only a loopback http URL is accepted and redirects are not followed, so it never leaves this machine.
 import { existsSync } from "node:fs"
@@ -6,6 +7,7 @@ import type { AddressInfo } from "node:net"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { createProdServer } from "../server/prod-server.ts"
+import { CLIENT_ROUTES } from "../src/lib/clientRoutes.ts"
 import { SECURITY_HEADERS } from "../server/security-headers.ts"
 
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"]
@@ -105,6 +107,11 @@ export async function auditSite(target: string): Promise<string[]> {
     check(!disallowed.some((rule) => blocks(rule, urlPath)), `/sitemap.xml: ${loc} is disallowed by robots.txt`)
     await get(urlPath, 200, "text/html")
   }
+
+  // A page that exists answers 200, and one that does not answers 404: never the landing with 200 (a soft 404).
+  for (const route of CLIENT_ROUTES) await get(route.replace(/:\w+/g, "x"), 200, "text/html")
+  for (const urlPath of ["/not-a-page", "/app/not-a-page"]) await get(urlPath, 404, "text/html")
+  for (const urlPath of ["/llms.txt", "/not-a-file.xml"]) await get(urlPath, 404, "")
 
   const health = parseJson(await get("/api/health", 200, "application/json")) as { ok?: unknown; commit?: unknown } | null | undefined
   check(health?.ok === true && typeof health.commit === "string", "/api/health: expected { ok: true, commit }")
