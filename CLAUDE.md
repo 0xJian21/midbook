@@ -23,7 +23,7 @@ Valid once M0 scaffold lands. Update this list if they change.
 - `pnpm vercel:build`: build plus `.vercel/output` (static files and one `/api` Node function); then `vercel deploy --prebuilt --prod`. Live at https://midbook-beige.vercel.app; env set in the Vercel project, never in the repo
 - `pnpm mcp`: stdio MCP server (read-only `group_summary` and `explain_group`). `pnpm mcp:smoke` is the opt-in live check and is not part of `pnpm test`
 - `pnpm bot`: Telegram bot (long polling; needs `TELEGRAM_BOT_TOKEN`; one poller only: lock held by the Node process, update_id dedupe, persisted offset, no webhook)
-- `pnpm web:audit [http://127.0.0.1:3000]`: checks head tags, `robots.txt`, `sitemap.xml`, client routes, real 404s, `/api/health` and security headers of the built `dist/` (or of a running local production server, `pnpm start`; not `pnpm dev`, which sends no security headers); refuses any non-loopback target
+- `pnpm web:audit [http://127.0.0.1:3000]`: checks head tags, `robots.txt`, `sitemap.xml`, client routes, redirects of odd spellings (`/app//`), real 404s, `/api/health` and security headers of the built `dist/` (or of a running local production server, `pnpm start`; not `pnpm dev`, which sends no security headers); refuses any non-loopback target
 - `pnpm test`: Vitest, then Playwright
 - `pnpm hl:close --coin SOL`: M7, one reduce-only IOC closing the testnet position in that coin (operator only)
 - `pnpm test:live:m7`: M7 live proof, places one real ~$15 Hyperliquid testnet order (operator only, with Jian's OK; not in `pnpm test` or CI)

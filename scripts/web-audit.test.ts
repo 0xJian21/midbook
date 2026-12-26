@@ -83,7 +83,28 @@ describe("auditSite", () => {
         prod.emit("request", req, res)
       }),
     )
-    expect(await auditSite(base)).toEqual(["/not-a-page", "/app/not-a-page", "/llms.txt", "/not-a-file.xml"].map((p) => `${p}: status 200, expected 404`))
+    expect(await auditSite(base)).toEqual([
+      ...["/not-a-page", "/app/not-a-page", "/llms.txt", "/not-a-file.xml"].map((p) => `${p}: status 200, expected 404`),
+      "//: status 200 to null, expected 308 to /",
+      "/app//?demo=1: status 200 to null, expected 308 to /app?demo=1",
+      "//app//portfolio: status 200 to null, expected 308 to /app/portfolio",
+      "/%61pp: status 200 to null, expected 308 to /app",
+      "//evil.example/x: status 200 to null, expected 404 to null",
+      "/%2F%2Fevil.example/x: status 200 to null, expected 404 to null",
+    ])
+  })
+
+  it("reports a server that redirects to another host", async () => {
+    const prod = createProdServer({ distDir: dist, env: { MIDBOOK_AUDIT_OFFLINE: "1" } })
+    const base = await listen(
+      createServer((req, res) => {
+        if (!req.url!.startsWith("//")) return void prod.emit("request", req, res)
+        res.writeHead(308, { location: req.url! }).end()
+      }),
+    )
+    const failures = await auditSite(base)
+    expect(failures).toContain("//evil.example/x: status 308 to //evil.example/x, expected 404 to null")
+    expect(failures).toContain("//: status 308 to //, expected 308 to /")
   })
 
   it.each([
