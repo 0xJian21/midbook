@@ -136,7 +136,8 @@
   --text-num--font-weight: 500;
   --text-meta: 12px;
   --text-meta--line-height: 16px;
-  --color-subtle: #74829a;
+  /* The faintest text colour: still 4.5:1 on the lightest dark surface, --color-raised. */
+  --color-subtle: #7f8da5;
   --color-mascot-from: #2dd4a7;
   --color-mascot-to: #6e8bff;
   --color-long: #b4c0d4;
@@ -336,14 +337,13 @@
 .hp-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--color-accent); border: 2px solid #fff; }
 .hp-range:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 4px; }
 
-/* React Flow's attribution stays (its licence asks for it), but quiet on the dark canvas: muted text, no white box,
-   tucked bottom-right and out of the way of pills, controls and the legend. */
+/* React Flow's attribution stays (its licence asks for it), but quiet on the dark canvas: the faintest text
+   colour, no white box, tucked bottom-right and out of the way of pills, controls and the legend. */
 .react-flow .react-flow__attribution {
   background: transparent;
   color: var(--color-subtle);
   font-size: 10px;
   padding: 0 6px;
-  opacity: 0.7;
 }
 .react-flow .react-flow__attribution a {
   color: inherit;
