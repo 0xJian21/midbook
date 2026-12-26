@@ -1,0 +1,9 @@
+# The landing is public. /app is a client-rendered console that calls live APIs when it loads, so it is not crawled.
+# "/app$", "/app/" and "/app?" are spelled out because "/app" alone would also match /apple-touch-icon.png.
+User-agent: *
+Disallow: /api/
+Disallow: /app$
+Disallow: /app/
+Disallow: /app?
+
+Sitemap: https://midbook-beige.vercel.app/sitemap.xml

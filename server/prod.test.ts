@@ -23,6 +23,7 @@ const INDEX = "<!doctype html><title>midbook</title>"
 const dist = mkdtempSync(path.join(tmpdir(), "midbook-dist-"))
 mkdirSync(path.join(dist, "assets"))
 writeFileSync(path.join(dist, "index.html"), INDEX)
+writeFileSync(path.join(dist, "sitemap.xml"), "<urlset/>")
 writeFileSync(path.join(dist, "assets", "app-abc123.js"), "console.log(1)")
 writeFileSync(path.join(dist, "assets", "app-abc123.css"), "body{}")
 
@@ -118,6 +119,7 @@ describe("static", () => {
     expect(js.headers["content-type"]).toContain("text/javascript")
     expect(js.headers["cache-control"]).toContain("immutable")
     expect((await call("GET", "/assets/app-abc123.css")).headers["content-type"]).toContain("text/css")
+    expect((await call("GET", "/sitemap.xml")).headers["content-type"]).toContain("application/xml")
     const index = await call("GET", "/")
     expect(index.body).toBe(INDEX)
     expect(index.headers["content-type"]).toContain("text/html")
