@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type SyntheticEvent } from "react"
-import { loadConsole } from "@/loadConsole"
+import { loadConsole, loadConsoleWhenIdle } from "@/loadConsole"
 import { ArrowRight, KeyRound, Lock, Send, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
@@ -29,7 +29,7 @@ const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// The console is a large bundle, so it is fetched only when a visitor points at, touches or focuses a link to it.
+// A visitor who points at, touches or focuses a link to the console before the idle fetch gets it at once.
 function warmConsole(e: SyntheticEvent) {
   if ((e.target as Element).closest("a[href^='/app']")) void loadConsole()
 }
@@ -248,6 +248,7 @@ export default function Landing() {
     document.documentElement.classList.add("l-snap")
     return () => document.documentElement.classList.remove("l-snap")
   }, [])
+  useEffect(loadConsoleWhenIdle, [])
   // The prerendered page cannot know the preference, so it assumes motion and this corrects it on load.
   const motion = useSyncExternalStore(noSubscription, () => !reducedMotion(), () => true)
 
