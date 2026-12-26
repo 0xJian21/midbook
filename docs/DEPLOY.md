@@ -10,6 +10,8 @@ Env vars are named here, never valued. The names and their meaning are in `.env.
 
 A client route with repeated slashes or needless percent-encoding (`/app//`, `/%61pp`) is a 308 to its usual spelling. The Vercel routes (`scripts/vercel-config.ts`) do the same for repeated slashes only: a route pattern cannot decode, so `/%61pp` stays a 404 there. These routes are untested on Vercel itself, which may also normalise a path before it matches one.
 
+Text files are sent with gzip to clients that accept it, and pages carry an ETag, so a repeat visit gets a 304. API replies are not compressed.
+
 It does not terminate TLS and has no proxy features: put nginx or Caddy in front (see below). `vite preview` is not a production server; use `pnpm start`.
 
 Settings (names only, see `.env.example`): `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server exits at startup if `dist/index.html` or `dist/shell.html` is missing. It logs one startup line (host and port) and error types only. SIGINT and SIGTERM close it cleanly.

@@ -3,6 +3,7 @@ import { request, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { gunzipSync } from "node:zlib"
 import { generatePrivateKey } from "viem/accounts"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildExplainInput } from "../src/lib/explain"
@@ -275,6 +276,65 @@ describe("static", () => {
       expect(r.status).toBe(405)
       expect(r.headers.allow).toBe("GET, HEAD")
     }
+  })
+
+  it("compresses text for a client that accepts gzip, and only then", async () => {
+    await start()
+    const raw = async (url: string, encoding?: string) => {
+      const res = await new Promise<{ headers: Res["headers"]; body: Buffer }>((resolve, reject) => {
+        request({ host: "127.0.0.1", port: base.port, path: url, headers: encoding ? { "Accept-Encoding": encoding } : {}, agent: false }, (r) => {
+          const chunks: Buffer[] = []
+          r.on("data", (c: Buffer) => chunks.push(c)).on("end", () => resolve({ headers: r.headers, body: Buffer.concat(chunks) }))
+        }).on("error", reject).end()
+      })
+      expect(res.headers["content-length"], url).toBe(String(res.body.length))
+      return res
+    }
+    for (const [url, text] of [["/", INDEX], ["/app", SHELL], ["/nope", SHELL]]) {
+      // Twice: the second answer comes from memory.
+      for (let i = 0; i < 2; i++) {
+        const r = await raw(url, "gzip, deflate, br")
+        expect(r.headers["content-encoding"], url).toBe("gzip")
+        expect(r.headers.vary, url).toBe("Accept-Encoding")
+        expect(gunzipSync(r.body).toString(), url).toBe(text)
+      }
+      for (const encoding of [undefined, "identity", "br", "gzip;q=0", "gzip; q=0.0, br"]) {
+        const r = await raw(url, encoding)
+        expect(r.headers["content-encoding"], `${url} ${encoding}`).toBeUndefined()
+        expect(r.body.toString(), `${url} ${encoding}`).toBe(text)
+      }
+    }
+    writeFileSync(path.join(dist, "pic.png"), "png")
+    expect((await raw("/pic.png", "gzip")).headers["content-encoding"]).toBeUndefined()
+    // API replies are left alone.
+    expect((await raw("/api/health", "gzip")).headers["content-encoding"]).toBeUndefined()
+  })
+
+  it("answers 304 to a repeat visit until the file changes", async () => {
+    await start()
+    const file = path.join(dist, "page.txt")
+    writeFileSync(file, "one")
+    const etag = (await call("GET", "/page.txt")).headers.etag as string
+    const repeat = await call("GET", "/page.txt", { headers: { "If-None-Match": `"other", ${etag}` } })
+    expect(repeat.status).toBe(304)
+    expect(repeat.body).toBe("")
+    expect(repeat.headers["cache-control"]).toBe("no-cache")
+    expect(repeat.headers["x-frame-options"]).toBe("DENY")
+    // A rebuild under the running server: new bytes, also for a client that gets them compressed.
+    await call("GET", "/page.txt", { headers: { "Accept-Encoding": "gzip" } })
+    writeFileSync(file, "second")
+    expect((await call("GET", "/page.txt", { headers: { "If-None-Match": etag } })).body).toBe("second")
+    const zipped = await fetch(`${origin}/page.txt`)
+    expect(zipped.headers.get("content-encoding")).toBe("gzip")
+    expect(await zipped.text()).toBe("second")
+  })
+
+  it("never answers a missing page with 304", async () => {
+    await start()
+    const etag = (await call("GET", "/app")).headers.etag as string
+    const r = await call("GET", "/nope", { headers: { "If-None-Match": etag } })
+    expect(r.status).toBe(404)
+    expect(r.headers.etag).toBeUndefined()
   })
 
   it("supports HEAD without a body", async () => {
