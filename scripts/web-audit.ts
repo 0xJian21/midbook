@@ -1,0 +1,124 @@
+// Checks the public web surface: head tags, robots.txt, sitemap.xml, /api/health and the security headers.
+// `pnpm web:audit` serves the built dist/ in this process, offline. `pnpm web:audit http://127.0.0.1:3000` checks a
+// running `pnpm start`. Only a loopback http URL is accepted and redirects are not followed, so it never leaves this machine.
+import type { AddressInfo } from "node:net"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { createProdServer } from "../server/prod-server.ts"
+import { SECURITY_HEADERS } from "../server/security-headers.ts"
+
+const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"]
+
+export function localBase(target: string): string {
+  const url = URL.parse(target)
+  if (url?.protocol !== "http:" || !LOOPBACK.includes(url.hostname)) throw new Error("refused, only http://localhost and http://127.0.0.1 are checked")
+  return url.origin
+}
+
+// Enough for our own index.html: double-quoted attributes, no ">" inside a value.
+type Tag = Record<string, string>
+const tags = (html: string, name: string): Tag[] =>
+  [...html.matchAll(new RegExp(`<${name}\\b([^>]*)>`, "g"))].map((m) => Object.fromEntries([...m[1].matchAll(/([\w:-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]])))
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+// robots.txt rules as crawlers read them: a prefix match, with a trailing "$" for the end of the URL.
+const blocks = (rule: string, urlPath: string) => (rule.endsWith("$") ? urlPath === rule.slice(0, -1) : urlPath.startsWith(rule))
+
+// Returns one line per failed check; empty means everything passed.
+export async function auditSite(target: string): Promise<string[]> {
+  const base = localBase(target)
+  const failures: string[] = []
+  const check = (ok: boolean, message: string) => {
+    if (!ok) failures.push(message)
+  }
+  const get = async (urlPath: string, status: number, type: string) => {
+    const res = await fetch(base + urlPath, { redirect: "manual", signal: AbortSignal.timeout(10_000) })
+    check(res.status === status, `${urlPath}: status ${res.status}, expected ${status}`)
+    check(res.headers.get("content-type")?.startsWith(type) ?? false, `${urlPath}: content-type ${res.headers.get("content-type")}, expected ${type}`)
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) check(res.headers.get(name) === value, `${urlPath}: ${name} is missing or different`)
+    return await res.text()
+  }
+
+  const html = await get("/", 200, "text/html")
+  const metas = tags(html, "meta")
+  const meta = (key: string) => metas.find((m) => m.name === key || m.property === key)?.content ?? ""
+  check(/<title>[^<]+<\/title>/.test(html), "/: no title")
+  for (const key of ["description", "og:type", "og:title", "og:description", "og:url", "og:image", "twitter:card"]) check(meta(key) !== "", `/: no ${key}`)
+
+  const canonical = tags(html, "link").find((l) => l.rel === "canonical")?.href ?? ""
+  const site = URL.parse(canonical)
+  check(site?.protocol === "https:" && site.pathname === "/", "/: canonical is not an absolute https URL of the landing page")
+  check(meta("og:url") === canonical, "/: og:url differs from canonical")
+  // An absolute URL on the site's own origin gives its path; anything else gives undefined.
+  const ownPath = (url: string) => {
+    const u = URL.parse(url)
+    return u && u.origin === site?.origin ? u.pathname + u.search : undefined
+  }
+
+  const image = ownPath(meta("og:image"))
+  if (image === undefined) check(false, "/: og:image is not on the canonical origin")
+  else await get(image, 200, "image/")
+
+  const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
+  const ld = parseJson(jsonLd ?? "") as { url?: unknown } | null | undefined
+  check(ld?.url === canonical, "/: JSON-LD is missing, invalid or has another url")
+  check(tags(html, "script").every((s) => s.src || s.type === "application/ld+json"), "/: an inline script, which script-src 'self' would block")
+
+  const robots = await get("/robots.txt", 200, "text/plain")
+  const values = (field: string) => [...robots.matchAll(new RegExp(`^${field}:[ \\t]*(\\S+)`, "gim"))].map((m) => m[1])
+  check(values("Sitemap").length === 1 && ownPath(values("Sitemap")[0]) === "/sitemap.xml", "/robots.txt: Sitemap is not /sitemap.xml on the canonical origin")
+  const disallowed = values("Disallow")
+
+  const sitemap = await get("/sitemap.xml", 200, "application/xml")
+  const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])
+  check(locs.includes(canonical), "/sitemap.xml: the canonical URL is not listed")
+  for (const loc of locs) {
+    const urlPath = ownPath(loc)
+    if (urlPath === undefined) {
+      check(false, `/sitemap.xml: ${loc} is not on the canonical origin`)
+      continue
+    }
+    check(!disallowed.some((rule) => blocks(rule, urlPath)), `/sitemap.xml: ${loc} is disallowed by robots.txt`)
+    await get(urlPath, 200, "text/html")
+  }
+
+  const health = parseJson(await get("/api/health", 200, "application/json")) as { ok?: unknown; commit?: unknown } | null | undefined
+  check(health?.ok === true && typeof health.commit === "string", "/api/health: expected { ok: true, commit }")
+  await get("/api/not-a-route", 404, "application/json")
+  return failures
+}
+
+async function auditDist(distDir: string): Promise<string[]> {
+  const server = createProdServer({
+    distDir,
+    env: { MIDBOOK_AUDIT_OFFLINE: "1" },
+    fetch: () => Promise.reject(new Error("web-audit is offline")),
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  try {
+    return await auditSite(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const target = process.argv[2]
+  try {
+    const failures = target ? await auditSite(target) : await auditDist(path.resolve("dist"))
+    for (const f of failures) console.error(`FAIL ${f}`)
+    console.log(failures.length ? `web-audit: ${failures.length} failed` : "web-audit: all checks passed")
+    if (failures.length) process.exitCode = 1
+  } catch (e) {
+    console.error(`web-audit: ${e instanceof Error ? e.message : "failed"}`)
+    process.exitCode = 1
+  }
+}

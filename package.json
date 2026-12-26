@@ -20,6 +20,7 @@
     "hl:close": "node --env-file-if-exists=.env --import tsx scripts/hl-testnet-close.ts",
     "mcp": "tsx server/mcp/run.ts",
     "mcp:smoke": "node --import tsx --env-file-if-exists=.env scripts/mcp-smoke.ts",
+    "web:audit": "tsx scripts/web-audit.ts",
     "vercel:build": "pnpm build && node scripts/vercel-build.mjs"
   },
   "dependencies": {
