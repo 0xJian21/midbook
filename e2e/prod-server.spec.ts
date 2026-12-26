@@ -1,14 +1,15 @@
 import { execSync, spawn, type ChildProcess } from "node:child_process"
 import { expect, test } from "@playwright/test"
 
-// Runs the built dist through `pnpm start` on its own port, offline, with no operator env.
+// Runs the built dist through server/prod.ts (what `pnpm start` runs) on its own port, offline, with no operator env.
+// Not through pnpm: SIGTERM would stop only the wrapper, and the orphaned server would answer the next run with old code.
 const PORT = 4179
 const base = `http://127.0.0.1:${PORT}`
 let proc: ChildProcess
 
 test.beforeAll(async () => {
   execSync("pnpm build", { stdio: "ignore" })
-  proc = spawn("pnpm", ["start"], {
+  proc = spawn(process.execPath, ["--import", "tsx", "server/prod.ts"], {
     env: { ...process.env, MIDBOOK_SERVER_PORT: String(PORT), MIDBOOK_AUDIT_OFFLINE: "1" },
     stdio: "ignore",
   })
