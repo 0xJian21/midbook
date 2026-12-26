@@ -6,7 +6,7 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createProdServer } from "../server/prod-server.ts"
 import { SECURITY_HEADERS } from "../server/security-headers.ts"
-import { auditSite, localBase } from "./web-audit.ts"
+import { auditDist, auditSite, localBase } from "./web-audit.ts"
 
 let dist: string
 let server: Server | undefined
@@ -136,5 +136,15 @@ describe("auditSite", () => {
     expect(failures).toContain("/: status 302, expected 200")
     expect(failures).toContain("/: X-Frame-Options is missing or different")
     expect(followed).toBe(false)
+  })
+})
+
+describe("auditDist", () => {
+  it("passes on a built site", async () => {
+    expect(await auditDist(dist)).toEqual([])
+  })
+
+  it("says to build first when there is no build", async () => {
+    await expect(auditDist(path.join(dist, "missing"))).rejects.toThrow("run `pnpm build` first")
   })
 })

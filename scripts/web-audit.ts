@@ -1,6 +1,7 @@
 // Checks the public web surface: head tags, robots.txt, sitemap.xml, /api/health and the security headers.
 // `pnpm web:audit` serves the built dist/ in this process, offline. `pnpm web:audit http://127.0.0.1:3000` checks a
 // running `pnpm start`. Only a loopback http URL is accepted and redirects are not followed, so it never leaves this machine.
+import { existsSync } from "node:fs"
 import type { AddressInfo } from "node:net"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -111,7 +112,8 @@ export async function auditSite(target: string): Promise<string[]> {
   return failures
 }
 
-async function auditDist(distDir: string): Promise<string[]> {
+export async function auditDist(distDir: string): Promise<string[]> {
+  if (!existsSync(path.join(distDir, "index.html"))) throw new Error(`no build in ${distDir}, run \`pnpm build\` first`)
   const server = createProdServer({
     distDir,
     env: { MIDBOOK_AUDIT_OFFLINE: "1" },
