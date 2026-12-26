@@ -43,8 +43,9 @@ import {
 } from "@/lib/chatStore"
 import { DATA_SOURCE_LABEL } from "@/lib/demo"
 import { detachSource, intentWhy } from "@/lib/signals/attach"
+import { numberFormat } from "@/lib/numberFormat"
 
-const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+const usd0 = numberFormat({ style: "currency", currency: "USD", maximumFractionDigits: 0 })
 
 const RISK = {
   healthy: { label: "On target", dot: "bg-status-healthy", text: "text-status-healthy", Icon: CheckCircle2 },
@@ -633,7 +634,7 @@ function HeadlineView({ h }: { h: Headline }) {
         <span>
           {h.hedgedPct === null ? "—" : `${Math.round(h.hedgedPct)}% hedged`}
           <span className="px-2 text-subtle">·</span>
-          {usd0.format(h.exposedUsd)} exposed
+          {usd0(h.exposedUsd)} exposed
         </span>
       </p>
       <p className={`flex items-center gap-1.5 pl-5.5 text-sm ${r.text}`} data-testid="chat-risk">

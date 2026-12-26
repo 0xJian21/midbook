@@ -4,6 +4,7 @@
 import { size as formatSize } from "../format.ts"
 import { formatUsd, type HedgeGroup } from "../hedge.ts"
 import type { TrendingMarket } from "./types.ts"
+import { numberFormat } from "../numberFormat.ts"
 
 // The suggested stake is a small share of the exposure, capped far under the M6 $500 per-order cap.
 export const STAKE_SHARE = 0.05
@@ -97,7 +98,7 @@ export function parseCondition(question: string): Condition | null {
   return { direction: up > down ? "above" : "below", threshold }
 }
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const usd = numberFormat({ style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 })
 export const probability = (p: number) => `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`
 const cents = (p: number) => `${Number((p * 100).toFixed(1))}¢`
 const round2 = (x: number) => Math.round(x * 100) / 100
@@ -112,7 +113,7 @@ function exposureText(e: Exposure): string {
 
 // "rallies past $4,000" or "stays above $1,250", depending on where the threshold sits against the mark.
 function moveText(pays: Condition, mark: number): string {
-  const x = usd.format(pays.threshold)
+  const x = usd(pays.threshold)
   if (pays.direction === "above") return pays.threshold > mark ? `rallies past ${x}` : `stays above ${x}`
   return pays.threshold < mark ? `falls below ${x}` : `stays below ${x}`
 }
@@ -139,9 +140,9 @@ function hedge(e: Exposure, m: TrendingMarket, condition: Condition): Suggestion
   const u = e.underlying
   const text = `You're ${exposureText(e)}; '${m.question}' is at ${probability(outcome.price)} ${name}. A ${name} leg would pay if ${u} ${moveText(pays, e.mark)}, against your ${e.side}.`
   const why =
-    `Suggestion: ${usd.format(stakeUsd)} on ${name} at ${cents(outcome.price)} buys ${formatSize(shares)} shares that pay ${formatUsd(shares)} ` +
-    `if ${u} ends up ${pays.direction} ${usd.format(pays.threshold)} under the market's own rules. ` +
-    `Sized at ${STAKE_SHARE * 100}% of your ${formatUsd(e.notionalUsd)} ${u} exposure, capped at ${usd.format(MAX_STAKE_USD)}. Midbook does not place Polymarket orders.`
+    `Suggestion: ${usd(stakeUsd)} on ${name} at ${cents(outcome.price)} buys ${formatSize(shares)} shares that pay ${formatUsd(shares)} ` +
+    `if ${u} ends up ${pays.direction} ${usd(pays.threshold)} under the market's own rules. ` +
+    `Sized at ${STAKE_SHARE * 100}% of your ${formatUsd(e.notionalUsd)} ${u} exposure, capped at ${usd(MAX_STAKE_USD)}. Midbook does not place Polymarket orders.`
   const distancePct = (Math.abs(condition.threshold - e.mark) / e.mark) * 100
   return {
     id: `${u}-${m.id}`,

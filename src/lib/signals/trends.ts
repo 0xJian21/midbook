@@ -5,6 +5,7 @@ import type { HedgeGroup } from "../hedge.ts"
 import { headlineOdds } from "./polymarket.ts"
 import { probability, type Suggestion } from "./suggest.ts"
 import { isSignalUnderlying, SIGNAL_UNDERLYINGS, type SignalUnderlying, type TrendingMarket } from "./types.ts"
+import { numberFormat } from "../numberFormat.ts"
 
 export const TRENDS_TITLE = "Checked Polymarket trends"
 const MAX_DETAIL = 8
@@ -15,12 +16,12 @@ export function trendUnderlyings(groups: HedgeGroup[]): SignalUnderlying[] {
   return SIGNAL_UNDERLYINGS.filter((u) => held.has(u))
 }
 
-const compactUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })
+const compactUsd = numberFormat({ style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`)
 
 export function marketLine(m: TrendingMarket): string {
   const odds = headlineOdds(m)
-  return `${m.underlying} · ${m.question} · ${odds.outcome} ${probability(odds.price)} · ${compactUsd.format(m.volume24h)} 24h volume`
+  return `${m.underlying} · ${m.question} · ${odds.outcome} ${probability(odds.price)} · ${compactUsd(m.volume24h)} 24h volume`
 }
 
 const SOURCE_LINE = "Public Gamma API through this server: read-only, no key, no orders."

@@ -11,6 +11,7 @@ import { INITIAL_POLICY_STATE, evaluateOrder, type PolicyState } from "./policy/
 import { payoffCurve, type Payoff, type PerpLeg, type PredictionLeg } from "./signals/payoff"
 import { parseCondition, stakeFor, type Condition, type PolymarketPreviewIntent } from "./signals/suggest"
 import type { TrendingMarket } from "./signals/types"
+import { numberFormat } from "./numberFormat"
 
 export type PerpSide = "long" | "short"
 
@@ -160,7 +161,7 @@ export function perpIntent(form: HedgeForm, now: number, policyState: PolicyStat
   }
 }
 
-const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+const usd0 = numberFormat({ style: "currency", currency: "USD", maximumFractionDigits: 0 })
 const cent = (p: number) => `${Number((p * 100).toFixed(1))}¢`
 
 // The Polymarket leg as a preview intent (never executable). null when the form is incomplete.
@@ -185,7 +186,7 @@ export function polymarketIntent(form: HedgeForm, hm: HedgeMarket): PolymarketPr
     pays,
     why:
       `${formatUsd(stakeUsd)} on ${name} at ${cent(price)} buys about ${formatSize(shares)} shares that pay ${formatUsd(shares)} ` +
-      `if ${form.underlying} ends ${pays.direction} ${usd0.format(pays.threshold)} under the market's own rules. This leg is manual on Polymarket for now; Midbook does not trade there yet.`,
+      `if ${form.underlying} ends ${pays.direction} ${usd0(pays.threshold)} under the market's own rules. This leg is manual on Polymarket for now; Midbook does not trade there yet.`,
   }
 }
 
@@ -198,7 +199,7 @@ export function explainHedge(form: HedgeForm, hm: HedgeMarket, payoff: Payoff): 
   const u = form.underlying
   const name = form.outcome.toUpperCase()
   const pays = paysOf(hm.condition, form.outcome)
-  const x = usd0.format(pays.threshold)
+  const x = usd0(pays.threshold)
   const stake = clampStake(form.stakeUsd)
   const lines = [
     `You'd be ${form.side} ${formatSize(perp.size)} ${u} perp from ${formatUsd(perp.entry)} (about ${formatUsd(perp.size * perp.entry)}), ` +
