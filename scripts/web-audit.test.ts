@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createProdServer } from "../server/prod-server.ts"
+import { SECURITY_HEADERS } from "../server/security-headers.ts"
 import { auditSite, localBase } from "./web-audit.ts"
 
 let dist: string
@@ -85,6 +86,23 @@ describe("auditSite", () => {
     edit("robots.txt", "Disallow: /app$", rule)
     const reported = (await audit()).filter((f) => f.startsWith("/robots.txt: "))
     expect(reported.sort()).toEqual(blocked.map((p) => `/robots.txt: blocks ${p}, which the landing page uses`))
+  })
+
+  it.each([
+    ["status 503", 503, { ok: true, commit: "abc" }, "/api/health: status 503, expected 200"],
+    ["ok: false", 200, { ok: false, commit: "abc" }, "/api/health: expected { ok: true, commit }"],
+    ["no commit", 200, { ok: true }, "/api/health: expected { ok: true, commit }"],
+    ["a body that is not JSON", 200, undefined, "/api/health: expected { ok: true, commit }"],
+  ])("fails when health answers %s", async (_name, status, body, message) => {
+    const prod = createProdServer({ distDir: dist, env: { MIDBOOK_AUDIT_OFFLINE: "1" } })
+    const base = await listen(
+      createServer((req, res) => {
+        if (req.url !== "/api/health") return void prod.emit("request", req, res)
+        for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value)
+        res.writeHead(status, { "content-type": "application/json" }).end(body ? JSON.stringify(body) : "<html>")
+      }),
+    )
+    expect(await auditSite(base)).toEqual([message])
   })
 
   // Port 80 is the case where text appended to the base could change the host, so fetch is replaced and nothing is sent.
