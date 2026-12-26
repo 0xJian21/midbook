@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type SyntheticEvent } from "react"
-import { loadConsole } from "@/loadConsole"
+import { loadConsoleWhenIdle, warmConsole } from "@/loadConsole"
 import { ArrowRight, KeyRound, Lock, Send, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 import Logo from "@/Logo"
@@ -29,9 +29,9 @@ const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// The console is a large bundle, so it is fetched only when a visitor points at, touches or focuses a link to it.
-function warmConsole(e: SyntheticEvent) {
-  if ((e.target as Element).closest("a[href^='/app']")) void loadConsole()
+// A visitor who points at, touches or focuses a link to the console before the idle fetch gets it at once.
+function warmOnReach(e: SyntheticEvent) {
+  if ((e.target as Element).closest("a[href^='/app']")) warmConsole()
 }
 
 const noSubscription = () => () => {}
@@ -248,11 +248,12 @@ export default function Landing() {
     document.documentElement.classList.add("l-snap")
     return () => document.documentElement.classList.remove("l-snap")
   }, [])
+  useEffect(loadConsoleWhenIdle, [])
   // The prerendered page cannot know the preference, so it assumes motion and this corrects it on load.
   const motion = useSyncExternalStore(noSubscription, () => !reducedMotion(), () => true)
 
   return (
-    <div className={`landing dark min-h-svh overflow-x-clip ${motion ? "l-reveal" : ""}`} onPointerOver={warmConsole} onFocus={warmConsole}>
+    <div className={`landing dark min-h-svh overflow-x-clip ${motion ? "l-reveal" : ""}`} onPointerOver={warmOnReach} onFocus={warmOnReach}>
       <header className="absolute inset-x-0 top-0 z-20">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
           <Link to="/" aria-label="Midbook home" className={linkFocus}>

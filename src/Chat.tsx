@@ -43,8 +43,9 @@ import {
 } from "@/lib/chatStore"
 import { DATA_SOURCE_LABEL } from "@/lib/demo"
 import { detachSource, intentWhy } from "@/lib/signals/attach"
+import { numberFormat } from "@/lib/numberFormat"
 
-const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+const usd0 = numberFormat({ style: "currency", currency: "USD", maximumFractionDigits: 0 })
 
 const RISK = {
   healthy: { label: "On target", dot: "bg-status-healthy", text: "text-status-healthy", Icon: CheckCircle2 },
@@ -186,10 +187,10 @@ function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttach
                         // Same as "+": the token joins the chips above the input; nothing is sent or opened.
                         onClick={() => toggleSelected(tokenAttachment(t))}
                         aria-pressed={picked.has(t.symbol)}
-                        aria-label={`${picked.has(t.symbol) ? "Remove from chat" : "Add to chat"}: ${t.symbol}`}
-                        className={`w-40 rounded-2xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${picked.has(t.symbol) ? "border-accent bg-accent/10" : "border-raised/70 bg-panel/50 hover:border-raised hover:bg-panel"}`}
+                        className={`relative w-40 rounded-2xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${picked.has(t.symbol) ? "border-accent bg-accent/10" : "border-raised/70 bg-panel/50 hover:border-raised hover:bg-panel"}`}
                         data-testid="home-token"
                       >
+                        <span className="sr-only">{picked.has(t.symbol) ? "Remove from chat" : "Add to chat"}: </span>
                         <span className="flex items-center gap-1.5">
                           {t.image && <img src={t.image} alt="" referrerPolicy="no-referrer" className="size-4 rounded-full" />}
                           <span className="truncate text-sm font-semibold">{t.symbol}</span>
@@ -633,7 +634,7 @@ function HeadlineView({ h }: { h: Headline }) {
         <span>
           {h.hedgedPct === null ? "—" : `${Math.round(h.hedgedPct)}% hedged`}
           <span className="px-2 text-subtle">·</span>
-          {usd0.format(h.exposedUsd)} exposed
+          {usd0(h.exposedUsd)} exposed
         </span>
       </p>
       <p className={`flex items-center gap-1.5 pl-5.5 text-sm ${r.text}`} data-testid="chat-risk">

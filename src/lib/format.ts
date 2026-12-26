@@ -1,4 +1,5 @@
 import { formatUsd } from "./hedge.ts"
+import { numberFormat } from "./numberFormat.ts"
 
 // The one place numbers become display strings. The console and the explain path both use it,
 // so the UI and the model/template can never show different digits for the same value.
@@ -18,8 +19,7 @@ export const unsignedPct = (v: number, digits = 2) => pct(v, digits).replace(/^\
 
 export const signedUsd = (v: number) => signed(v) + formatUsd(v)
 
-const sizeFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 })
-export const size = (v: number) => sizeFmt.format(v)
+export const size = numberFormat({ maximumFractionDigits: 6 })
 
 // Snapshot convention: a real minus sign (−), a plus for gains, and no sign on a value that rounds to zero.
 // Existing places keep the ASCII '-' of signedUsd/pct above.
@@ -39,11 +39,11 @@ export const snapPct = (v: number, digits = 2) => {
 export const money = (v: number | null) => (v === null ? dash : formatUsd(v))
 export const signedMoney = (v: number | null) => (v === null ? dash : signedUsd(v))
 // Short form for sub-lines in narrow tiles: $1.5K, $12.3M.
-const compactFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 })
-export const compactMoney = (v: number | null) => (v === null ? dash : compactFmt.format(v))
+const compactFmt = numberFormat({ style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 })
+export const compactMoney = (v: number | null) => (v === null ? dash : compactFmt(v))
 // Hero figures: whole dollars from $1,000 up, so a number stays short enough to never wrap.
-const wholeUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-export const heroUsd = (v: number) => (Math.abs(v) >= 1_000 ? wholeUsd.format(v) : formatUsd(v))
+const wholeUsd = numberFormat({ style: "currency", currency: "USD", maximumFractionDigits: 0 })
+export const heroUsd = (v: number) => (Math.abs(v) >= 1_000 ? wholeUsd(v) : formatUsd(v))
 export const heroSignedUsd = (v: number) => signed(v) + heroUsd(v)
 
 export const UNAVAILABLE_TIP = "Hyperliquid's public data doesn't include this."

@@ -2,6 +2,7 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, Responsiv
 import { formatUsd } from "@/lib/hedge"
 import { niceTicks } from "@/lib/predictionHedge"
 import { profitZones, type PayoffPoint } from "@/lib/signals/payoff"
+import { numberFormat } from "@/lib/numberFormat"
 
 // Brand data-viz rules (design/brand-kit/sheets/dataviz-sheet.png): the legs are neutral greys (never
 // green/red), the combined series is the accent, money is never green or red (the profit zone is a faint accent band, the loss side a faint grey wash under $0).
@@ -18,9 +19,9 @@ const SERIES = [
   { key: "combined", name: "Combined", color: ACCENT, width: 2.4, dash: undefined },
 ] as const
 
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 })
-const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
-const tick = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v) < 1000 ? plain.format(Math.abs(v)) : compact.format(Math.abs(v))}`
+const compact = numberFormat({ notation: "compact", maximumFractionDigits: 2 })
+const plain = numberFormat({ maximumFractionDigits: 2 })
+const tick = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v) < 1000 ? plain(Math.abs(v)) : compact(Math.abs(v))}`
 
 const signed = (v: number) => `${v >= 0 ? "+" : "−"}${formatUsd(Math.abs(v))}`
 

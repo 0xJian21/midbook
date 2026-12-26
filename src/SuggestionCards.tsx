@@ -12,9 +12,10 @@ import { headlineOdds } from "@/lib/signals/polymarket"
 import { probability, type PolymarketPreviewIntent, type Suggestion } from "@/lib/signals/suggest"
 import { TRENDS_TITLE } from "@/lib/signals/trends"
 import type { TrendingMarket } from "@/lib/signals/types"
+import { numberFormat } from "@/lib/numberFormat"
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 })
-const compactUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })
+const usd = numberFormat({ style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const compactUsd = numberFormat({ style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })
 const cents = (p: number) => `${Number((p * 100).toFixed(1))}¢`
 const endsOn = (iso: string | null) =>
   iso ? `ends ${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : "no end date"
@@ -129,7 +130,7 @@ function MarketLink({ market, className = "" }: { market: TrendingMarket; classN
 function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewIntent } }) {
   const i = s.intent
   const name = i.outcome.toUpperCase()
-  const paysIf = `${s.underlying} ends ${i.pays.direction} ${usd.format(i.pays.threshold)}`
+  const paysIf = `${s.underlying} ends ${i.pays.direction} ${usd(i.pays.threshold)}`
   return (
     <article className="min-w-0 space-y-4 rounded-2xl border border-raised bg-panel/60 p-4" data-testid="suggestion-card" aria-label={`Hedge idea for ${s.underlying}`}>
       <header className="flex items-center gap-2.5">
@@ -143,12 +144,12 @@ function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewInte
       <div className="space-y-1">
         <MarketLink market={s.market} className="text-[15px] font-medium" />
         <p className="text-xs text-subtle">
-          polymarket.com · {endsOn(s.market.endDate)} · {compactUsd.format(s.market.volume24h)} 24h volume
+          polymarket.com · {endsOn(s.market.endDate)} · {compactUsd(s.market.volume24h)} 24h volume
         </p>
       </div>
       <dl className="grid grid-cols-3 gap-x-4 gap-y-2 text-sm">
         <Figure label="Price" value={`${name} ${cents(i.price)}`} sub={`${probability(i.price)} implied`} testid="suggestion-price" />
-        <Figure label="Suggested stake" value={usd.format(i.stakeUsd)} sub={`${size(i.shares)} shares`} testid="suggestion-stake" />
+        <Figure label="Suggested stake" value={usd(i.stakeUsd)} sub={`${size(i.shares)} shares`} testid="suggestion-stake" />
         <Figure label="Pays if right" value={formatUsd(i.payoutUsd)} sub={`if ${paysIf}`} testid="suggestion-payout" />
       </dl>
       <div className="min-w-0 space-y-2 rounded-xl border border-dashed border-hairline bg-background/40 p-3" data-testid="suggestion-intent">
@@ -163,7 +164,7 @@ function SuggestionCard({ s }: { s: Suggestion & { intent: PolymarketPreviewInte
           </span>
         </div>
         <p className="font-figure text-[12.5px] leading-5 break-words text-foreground/90">
-          Buy {name} on Polymarket · {size(i.shares)} shares at {cents(i.price)} · {usd.format(i.stakeUsd)}
+          Buy {name} on Polymarket · {size(i.shares)} shares at {cents(i.price)} · {usd(i.stakeUsd)}
         </p>
         <p className="font-figure text-[12.5px] leading-5 break-words text-muted-foreground">
           venue polymarket · mode {i.mode} · executable {String(i.executable)}
@@ -206,7 +207,7 @@ function RelatedList({ items }: { items: Suggestion[] }) {
             <li key={s.id} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3.5 py-2.5 text-sm" data-testid="suggestion-related-item">
               <MarketLink market={s.market} className="min-w-0 flex-1" />
               <span className="shrink-0 font-figure text-xs text-muted-foreground">
-                {odds.outcome} {probability(odds.price)} · {compactUsd.format(s.market.volume24h)}
+                {odds.outcome} {probability(odds.price)} · {compactUsd(s.market.volume24h)}
               </span>
             </li>
           )

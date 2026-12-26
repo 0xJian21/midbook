@@ -133,7 +133,7 @@ function PluginList({ connectors, onPick }: { connectors: Connector[]; onPick: (
             <Row key={c.id} c={c} onPick={onPick} />
           ))}
         {soon.map((n) => (
-          <li key={n} className="flex items-center gap-3 rounded-2xl border border-border/60 p-4 opacity-55" data-testid="plugin-soon">
+          <li key={n} className="flex items-center gap-3 rounded-2xl border border-border/60 p-4 text-muted-foreground" data-testid="plugin-soon">
             <Letter name={n} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{n}</p>
@@ -311,7 +311,7 @@ function ConnectFlow({ connector: c, all, onPick }: { connector: Connector; all:
           ))}
         {kind === "connector" &&
           SOON.map((n) => (
-            <span key={n} className="inline-flex items-center gap-2 rounded-full border border-border/60 py-1 pr-3 pl-1 text-sm text-subtle opacity-60" title="Coming soon">
+            <span key={n} className="inline-flex items-center gap-2 rounded-full border border-border/60 py-1 pr-3 pl-1 text-sm text-subtle" title="Coming soon">
               <span className="grid size-6 place-items-center rounded-full bg-raised text-[11px] font-semibold">{n[0]}</span>
               {n}
             </span>

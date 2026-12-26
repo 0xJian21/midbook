@@ -1,4 +1,5 @@
 import type { PerpPosition, SpotBalance } from "./hyperliquid"
+import { numberFormat } from "./numberFormat.ts"
 
 export const DRIFT_ALERT_PCT = 2
 export const LIQ_DISTANCE_ALERT_PCT = 25
@@ -39,16 +40,14 @@ export function isLiqDistanceAbsurd(dist: number | null): boolean {
 export const annualizedFundingPct = (hourlyRate: number) => hourlyRate * HOURS_PER_YEAR * 100
 export const currentFundingPct = (hourlyRate: number) => hourlyRate * 100
 
-const usd = new Intl.NumberFormat("en-US", {
+export const formatUsd = numberFormat({
   style: "currency",
   currency: "USD",
 })
 
-export const formatUsd = (x: number) => usd.format(x)
-
 // 2 decimals from $1 up; below $1 keep 4 significant digits.
 export function formatPrice(x: number): string {
-  if (x === 0 || Math.abs(x) >= 1) return usd.format(x)
+  if (x === 0 || Math.abs(x) >= 1) return formatUsd(x)
   const decimals = -Math.floor(Math.log10(Math.abs(x))) + 3
   return "$" + x.toFixed(decimals)
 }

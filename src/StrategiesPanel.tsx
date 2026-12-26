@@ -152,7 +152,7 @@ export function StrategiesPanel({ picked, onPick, onPermissions }: { picked: str
                         key={st.label}
                         data-state={state}
                         data-approval={st.approval ? "true" : undefined}
-                        className={`flex gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-all duration-300 ${state === "now" ? "bg-raised shadow-[0_0_0_1px_var(--accent)]" : ""} ${state === "next" ? "opacity-45" : ""}`}
+                        className={`flex gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-all duration-300 ${state === "now" ? "bg-raised shadow-[0_0_0_1px_var(--accent)]" : ""} ${state === "next" ? "text-muted-foreground" : ""}`}
                       >
                         <span
                           className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border font-figure text-[10px] transition-colors ${

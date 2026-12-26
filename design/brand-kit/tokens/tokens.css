@@ -1,7 +1,7 @@
 /* Midbook brand tokens — DRAFT (pre-kickoff). Values match the console (src/index.css). */
 :root{
   --mb-bg:#0B0F14; --mb-panel:#111B2B; --mb-raised:#18253A;
-  --mb-text:#E8EEF6; --mb-muted:#8B99AE; --mb-subtle:#74829A;
+  --mb-text:#E8EEF6; --mb-muted:#8B99AE; --mb-subtle:#7F8DA5;
   --mb-accent:#6E8BFF; --mb-on-accent:#0B0F14; --mb-info:#56B4E9;
   --mb-mascot-from:#2DD4A7; --mb-mascot-to:#6E8BFF;
   /* status only — always icon + word + fill */
