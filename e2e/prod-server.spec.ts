@@ -97,7 +97,19 @@ test("with JavaScript a section below the fold is revealed on scroll", async ({ 
   await expect(heading).toHaveCSS("opacity", "1")
 })
 
-test("the landing loads the console and the chart only when a visitor gets to them", async ({ page }) => {
+test("the landing fetches the console by itself only after the load event, and leaves the chart alone", async ({ page }) => {
+  await page.route((url) => url.origin !== base, (route) => route.abort())
+  await page.goto(`${base}/`)
+  const started = (chunk: string) =>
+    page.evaluate((c) => performance.getEntriesByType("resource").find((e) => e.name.includes(`/assets/${c}-`))?.startTime ?? null, chunk)
+  await expect.poll(() => started("ConsoleRoutes")).not.toBeNull()
+  const loadEvent = await page.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventStart)
+  expect(await started("ConsoleRoutes")).toBeGreaterThanOrEqual(loadEvent)
+  expect(await started("PayoffChart")).toBeNull()
+})
+
+test("for a visitor who saves data, the landing loads the console and the chart only when they get to them", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }))
   const scripts: string[] = []
   page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()))
   const loaded = (chunk: string) => scripts.some((url) => url.includes(`/assets/${chunk}-`))
