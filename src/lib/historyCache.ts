@@ -53,7 +53,7 @@ export function loadHistory(address: string, range: Range, now: number): Promise
   return p
 }
 
-// Logged out with only the demo wallet: start its Net PnL as soon as the site opens (landing or app), so
+// Logged out with only the demo wallet: start its Net PnL as soon as the app opens, so
 // Portfolio has it by the time someone gets there. A failure is ignored here: Portfolio asks again and says so.
 export function warmDemoWallet() {
   if (isDemoList(initialList())) loadHistory(DEMO_WALLET, "30D", Date.now()).catch(() => {})
