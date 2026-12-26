@@ -186,10 +186,10 @@ function Home({ onSend, ask }: { onSend: (text: string, attachments?: ChatAttach
                         // Same as "+": the token joins the chips above the input; nothing is sent or opened.
                         onClick={() => toggleSelected(tokenAttachment(t))}
                         aria-pressed={picked.has(t.symbol)}
-                        aria-label={`${picked.has(t.symbol) ? "Remove from chat" : "Add to chat"}: ${t.symbol}`}
-                        className={`w-40 rounded-2xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${picked.has(t.symbol) ? "border-accent bg-accent/10" : "border-raised/70 bg-panel/50 hover:border-raised hover:bg-panel"}`}
+                        className={`relative w-40 rounded-2xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${picked.has(t.symbol) ? "border-accent bg-accent/10" : "border-raised/70 bg-panel/50 hover:border-raised hover:bg-panel"}`}
                         data-testid="home-token"
                       >
+                        <span className="sr-only">{picked.has(t.symbol) ? "Remove from chat" : "Add to chat"}: </span>
                         <span className="flex items-center gap-1.5">
                           {t.image && <img src={t.image} alt="" referrerPolicy="no-referrer" className="size-4 rounded-full" />}
                           <span className="truncate text-sm font-semibold">{t.symbol}</span>
