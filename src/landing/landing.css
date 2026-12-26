@@ -316,117 +316,21 @@
   scroll-margin-top: 0;
 }
 
-.l-reveal [data-reveal] {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 0.9s var(--ease-out),
-    transform 1.1s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in [data-reveal] {
-  opacity: 1;
-  transform: none;
-}
-
-/* Section 2: the checks tick in one after another. */
-.l-reveal .tool-row {
-  opacity: 0;
-  transform: translateY(8px);
-  transition:
-    opacity 0.6s var(--ease-out),
-    transform 0.6s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .tool-row {
-  opacity: 1;
-  transform: none;
-}
-
-.tool-row summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.tool-row summary::-webkit-details-marker {
-  display: none;
-}
-
-.tool-row[open] .tool-chev {
-  rotate: 180deg;
-}
-
-.tool-chev {
-  transition: rotate 0.3s var(--ease-out);
-}
-
-/* Section 3: intent, approval, result. Each step lights up in turn. */
-.l-reveal .flow-step {
-  opacity: 0.25;
-  transform: translateY(14px) scale(0.985);
-  transition:
-    opacity 0.8s var(--ease-out),
-    transform 0.9s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .flow-step {
-  opacity: 1;
-  transform: none;
-}
-
-.flow-link {
-  transform-origin: left center;
-}
-
-.l-reveal .flow-link {
-  transform: scaleX(0);
-  transition: transform 0.7s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .flow-link {
-  transform: scaleX(1);
-}
-
-.l-reveal .flow-stamp {
-  opacity: 0;
-  transform: scale(1.25);
-  transition:
-    opacity 0.45s var(--ease-out),
-    transform 0.6s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .flow-stamp {
-  opacity: 1;
-  transform: none;
-}
-
-@media (max-width: 1023px) {
-  .flow-link {
-    transform-origin: center top;
+/* Hidden only when scripts can run: without them nothing would add .is-in, and the page would stay blank. */
+@media (scripting: enabled) {
+  .l-reveal [data-reveal] {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+      opacity 0.9s var(--ease-out),
+      transform 1.1s var(--ease-out);
+    transition-delay: var(--d, 0ms);
   }
-  .l-reveal .flow-link {
-    transform: scaleY(0);
-  }
-  .l-reveal .is-in .flow-link {
-    transform: scaleY(1);
-  }
-}
 
-/* Section 5: payoff lines draw in. */
-.l-reveal .payoff-line {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 1.6s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .payoff-line {
-  stroke-dashoffset: 0;
+  .l-reveal .is-in [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Presenter dots. */
@@ -453,71 +357,6 @@
   .mascot-pulse {
     display: none;
   }
-}
-
-/* Section 1: connecting, step by step, then each venue lights up. */
-.l-reveal .connect-step,
-.l-reveal .connect-venue {
-  opacity: 0.2;
-  filter: grayscale(1);
-  transform: translateY(6px);
-  transition:
-    opacity 0.6s var(--ease-out),
-    filter 0.6s var(--ease-out),
-    transform 0.6s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .connect-step,
-.l-reveal .is-in .connect-venue {
-  opacity: 1;
-  filter: none;
-  transform: none;
-}
-
-/* Section 2: the mascot thinks, then the answer card opens. */
-.think {
-  display: none;
-}
-
-.l-reveal .think {
-  display: inline-flex;
-  opacity: 0;
-}
-
-.l-reveal .is-in .think {
-  animation: think 1.3s var(--ease-out) var(--d, 0ms) forwards;
-}
-
-.think-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: currentColor;
-}
-
-.l-reveal .is-in .think-dot {
-  animation: think-dot 0.9s ease-in-out var(--d, 0ms) 2;
-}
-
-@keyframes think {
-  0% { opacity: 0; }
-  15%, 75% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-@keyframes think-dot {
-  50% { transform: translateY(-3px); }
-}
-
-.l-reveal .answer-expand {
-  clip-path: inset(0 0 100% 0 round 16px);
-  transition: clip-path 0.9s var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-.l-reveal .is-in .answer-expand {
-  clip-path: inset(0 0 0 0 round 16px);
 }
 
 /* Scroll snaps section by section on large screens; off for reduced motion. */

@@ -79,6 +79,24 @@ test("the hero shows before any script or stylesheet loads", async ({ page }) =>
   await expect(page.getByTestId("cta-app")).toHaveCSS("background-color", "rgb(110, 139, 255)")
 })
 
+test("without JavaScript every section of the landing is visible", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  await page.goto(`${base}/`)
+  const blocks = page.locator("[data-reveal]")
+  expect(await blocks.count()).toBeGreaterThan(20)
+  for (const block of await blocks.all()) await expect(block).toHaveCSS("opacity", "1")
+  await page.close()
+})
+
+test("with JavaScript a section below the fold is revealed on scroll", async ({ page }) => {
+  await page.route((url) => url.origin !== base, (route) => route.abort())
+  await page.goto(`${base}/`)
+  const heading = page.locator("#trust-title")
+  await expect(heading).toHaveCSS("opacity", "0")
+  await heading.scrollIntoViewIfNeeded()
+  await expect(heading).toHaveCSS("opacity", "1")
+})
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`React takes over the prerendered landing without replacing it (motion: ${reducedMotion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
