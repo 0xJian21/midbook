@@ -60,17 +60,19 @@ export function PortfolioView({
         onUnit={setUnit}
         loading={loading}
         stats={
-          <dl className="space-y-4">
-            <Stat label="Perp account value" id="account-value" value={money(p.accountValue)} big />
-            <div className="flex gap-8">
+          <div className="space-y-4">
+            <dl>
+              <Stat label="Perp account value" id="account-value" value={money(p.accountValue)} big />
+            </dl>
+            <dl className="flex gap-8">
               {pmr !== null && Number.isFinite(pmr) ? (
                 <Stat label="Portfolio margin ratio" id="margin-used" value={unsignedPct(pmr * 100, 1)} />
               ) : (
                 <Stat label="Margin used" id="margin-used" value={money(p.totalMarginUsed)} />
               )}
               <Stat label="Withdrawable" id="withdrawable" value={money(p.withdrawable)} />
-            </div>
-          </dl>
+            </dl>
+          </div>
         }
       />
       {!p.complete && (

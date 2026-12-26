@@ -3,6 +3,7 @@ import { request, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { gunzipSync } from "node:zlib"
 import { generatePrivateKey } from "viem/accounts"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildExplainInput } from "../src/lib/explain"
@@ -163,6 +164,55 @@ describe("static", () => {
     }
   })
 
+  it.each([
+    ["//", "/"],
+    ["///?utm=x", "/?utm=x"],
+    ["/app//", "/app"],
+    ["/APP//", "/APP"],
+    ["//app", "/app"],
+    ["//app///portfolio//?demo=1", "/app/portfolio?demo=1"],
+    ["/%61pp", "/app"],
+    ["/%61pp/", "/app"],
+    ["/app//?next=//evil.example", "/app?next=//evil.example"],
+    ["/app/c//a%2Fb", "/app/c/a%2Fb"],
+    ["/app//c/%2F%2Fevil.example", "/app/c/%2F%2Fevil.example"],
+    ["/app//c/x%0d%0aSet-Cookie:a", "/app/c/x%0D%0ASet-Cookie%3Aa"],
+  ])("redirects %s, an odd spelling of a client route, to %s", async (url, location) => {
+    await start()
+    const r = await call("GET", url)
+    expect(r.status).toBe(308)
+    expect(r.headers.location).toBe(location)
+    expect(r.headers["set-cookie"]).toBeUndefined()
+    // One hop: the target is the page itself.
+    expect((await call("GET", location)).status).toBe(200)
+  })
+
+  it("never redirects a path that names another host, and still 404s or 400s it", async () => {
+    await start()
+    for (const [url, status] of [
+      ["//evil.example/x", 404],
+      ["//evil.example", 404],
+      ["///evil.example//app", 404],
+      ["//evil.example/%2e%2e/app", 400],
+      ["/%2f%2fevil.example/x", 404],
+      ["/%2F%2Fevil.example/app", 404],
+      ["/%5cevil.example", 400],
+      ["/\\evil.example", 400],
+      ["//user@evil.example/app", 404],
+      ["/nope//", 404],
+      ["//nope", 404],
+      ["/app//nope", 404],
+      ["//%2e%2e/app", 400],
+      ["/app//%2e%2e", 400],
+      ["/app//%2e/lp", 404],
+      ["//.env", 404],
+    ] as const) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(status)
+      expect(r.headers.location, url).toBeUndefined()
+    }
+  })
+
   it("404s a missing file with an extension instead of serving the SPA page", async () => {
     await start()
     for (const url of ["/assets/missing.js", "/llms.txt", "/feed.xml"]) {
@@ -226,6 +276,65 @@ describe("static", () => {
       expect(r.status).toBe(405)
       expect(r.headers.allow).toBe("GET, HEAD")
     }
+  })
+
+  it("compresses text for a client that accepts gzip, and only then", async () => {
+    await start()
+    const raw = async (url: string, encoding?: string) => {
+      const res = await new Promise<{ headers: Res["headers"]; body: Buffer }>((resolve, reject) => {
+        request({ host: "127.0.0.1", port: base.port, path: url, headers: encoding ? { "Accept-Encoding": encoding } : {}, agent: false }, (r) => {
+          const chunks: Buffer[] = []
+          r.on("data", (c: Buffer) => chunks.push(c)).on("end", () => resolve({ headers: r.headers, body: Buffer.concat(chunks) }))
+        }).on("error", reject).end()
+      })
+      expect(res.headers["content-length"], url).toBe(String(res.body.length))
+      return res
+    }
+    for (const [url, text] of [["/", INDEX], ["/app", SHELL], ["/nope", SHELL]]) {
+      // Twice: the second answer comes from memory.
+      for (let i = 0; i < 2; i++) {
+        const r = await raw(url, "gzip, deflate, br")
+        expect(r.headers["content-encoding"], url).toBe("gzip")
+        expect(r.headers.vary, url).toBe("Accept-Encoding")
+        expect(gunzipSync(r.body).toString(), url).toBe(text)
+      }
+      for (const encoding of [undefined, "identity", "br", "gzip;q=0", "gzip; q=0.0, br"]) {
+        const r = await raw(url, encoding)
+        expect(r.headers["content-encoding"], `${url} ${encoding}`).toBeUndefined()
+        expect(r.body.toString(), `${url} ${encoding}`).toBe(text)
+      }
+    }
+    writeFileSync(path.join(dist, "pic.png"), "png")
+    expect((await raw("/pic.png", "gzip")).headers["content-encoding"]).toBeUndefined()
+    // API replies are left alone.
+    expect((await raw("/api/health", "gzip")).headers["content-encoding"]).toBeUndefined()
+  })
+
+  it("answers 304 to a repeat visit until the file changes", async () => {
+    await start()
+    const file = path.join(dist, "page.txt")
+    writeFileSync(file, "one")
+    const etag = (await call("GET", "/page.txt")).headers.etag as string
+    const repeat = await call("GET", "/page.txt", { headers: { "If-None-Match": `"other", ${etag}` } })
+    expect(repeat.status).toBe(304)
+    expect(repeat.body).toBe("")
+    expect(repeat.headers["cache-control"]).toBe("no-cache")
+    expect(repeat.headers["x-frame-options"]).toBe("DENY")
+    // A rebuild under the running server: new bytes, also for a client that gets them compressed.
+    await call("GET", "/page.txt", { headers: { "Accept-Encoding": "gzip" } })
+    writeFileSync(file, "second")
+    expect((await call("GET", "/page.txt", { headers: { "If-None-Match": etag } })).body).toBe("second")
+    const zipped = await fetch(`${origin}/page.txt`)
+    expect(zipped.headers.get("content-encoding")).toBe("gzip")
+    expect(await zipped.text()).toBe("second")
+  })
+
+  it("never answers a missing page with 304", async () => {
+    await start()
+    const etag = (await call("GET", "/app")).headers.etag as string
+    const r = await call("GET", "/nope", { headers: { "If-None-Match": etag } })
+    expect(r.status).toBe(404)
+    expect(r.headers.etag).toBeUndefined()
   })
 
   it("supports HEAD without a body", async () => {

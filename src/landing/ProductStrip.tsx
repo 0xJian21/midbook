@@ -22,7 +22,8 @@ export function ProductStrip() {
           {[...SHOTS, ...SHOTS].map((s, i) => (
             <li key={i} aria-hidden={i >= SHOTS.length ? true : undefined} className="w-[82vw] shrink-0 sm:w-[420px]">
               <img src={s.src} alt={i < SHOTS.length ? s.label : ""} loading="lazy" className="aspect-[1.6] w-full rounded-xl border border-white/10 object-cover object-top shadow-2xl" />
-              <p className="mt-2.5 text-sm text-[#8B99AE]">{s.label}</p>
+              {/* The picture's alt text already says this. */}
+              <p aria-hidden="true" className="mt-2.5 text-sm text-[#8B99AE]">{s.label}</p>
             </li>
           ))}
         </ul>

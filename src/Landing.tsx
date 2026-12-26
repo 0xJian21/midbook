@@ -1,5 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
-import { warmDemoWallet } from "@/lib/historyCache"
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type SyntheticEvent } from "react"
 import { loadConsole } from "@/loadConsole"
 import { ArrowRight, KeyRound, Lock, Send, ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
@@ -29,6 +28,11 @@ const SECTIONS = [
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+// The console is a large bundle, so it is fetched only when a visitor points at, touches or focuses a link to it.
+function warmConsole(e: SyntheticEvent) {
+  if ((e.target as Element).closest("a[href^='/app']")) void loadConsole()
+}
 
 const noSubscription = () => () => {}
 
@@ -239,15 +243,6 @@ function Integrations() {
 const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6e8bff]"
 
 export default function Landing() {
-  useEffect(() => {
-    // Fetch the console and the demo wallet's history (megabytes) while the visitor reads, so "Open the app" is
-    // instant. Not at once: they would compete with the landing's own fonts and data.
-    const id = window.setTimeout(() => {
-      warmDemoWallet()
-      void loadConsole()
-    }, 1500)
-    return () => window.clearTimeout(id)
-  }, [])
   const active = usePresenter()
   useEffect(() => {
     document.documentElement.classList.add("l-snap")
@@ -257,7 +252,7 @@ export default function Landing() {
   const motion = useSyncExternalStore(noSubscription, () => !reducedMotion(), () => true)
 
   return (
-    <div className={`landing dark min-h-svh overflow-x-clip ${motion ? "l-reveal" : ""}`}>
+    <div className={`landing dark min-h-svh overflow-x-clip ${motion ? "l-reveal" : ""}`} onPointerOver={warmConsole} onFocus={warmConsole}>
       <header className="absolute inset-x-0 top-0 z-20">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
           <Link to="/" aria-label="Midbook home" className={linkFocus}>

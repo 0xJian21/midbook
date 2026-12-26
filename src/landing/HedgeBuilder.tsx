@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react"
-import { Popover } from "radix-ui"
-import { ArrowDownRight, ArrowUpRight, Check, Info, Plus, X } from "lucide-react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { ArrowDownRight, ArrowUpRight, Check, Info, Plus } from "lucide-react"
 import { BrandMark } from "@/BrandMark"
 import { TokenIcon } from "@/TokenIcon"
 import { formatPrice } from "@/lib/hedge"
@@ -9,8 +8,12 @@ import { hedgeMarkets, hedgingOutcome, paysOf, type HedgeMarket, type PerpSide }
 import type { PayoffPoint } from "@/lib/signals/payoff"
 import type { TrendingMarket, TrendingReply } from "@/lib/signals/types"
 
-// recharts is the heaviest part of the landing bundle and only this chart uses it, so it loads after first paint.
+// recharts (the chart) and the popover library are the heaviest part of the landing and only this section uses them,
+// so they load once the builder is within a screen of the viewport.
 const PayoffChart = lazy(() => import("@/PayoffChart").then((m) => ({ default: m.PayoffChart })))
+const PayoffInfo = lazy(() => import("@/landing/PayoffInfo").then((m) => ({ default: m.PayoffInfo })))
+const chartSpace = <div style={{ height: 190 }} />
+const infoIcon = <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 
 // The landing's hedge builder (v5): pick a coin and a side, add one or more prediction markets, and read the
 // result in three lines. Live Hyperliquid price and Polymarket odds; the button hands both legs to the app.
@@ -44,6 +47,14 @@ export function HedgeBuilder() {
   const [price, setPrice] = useState<{ coin: string; value: number | null } | null>(null)
   const [markets, setMarkets] = useState<{ coin: string; value: TrendingMarket[] } | null>(null)
   const [legs, setLegs] = useState<Leg[] | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
+
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "100% 0px" })
+    io.observe(root.current!)
+    return () => io.disconnect()
+  }, [])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -102,7 +113,7 @@ export function HedgeBuilder() {
   const ask = `Hedge a ${coin} ${side} perp, ${whole(size)}, with ${picked.map((p) => `${whole(p.leg.stake)} ${p.leg.outcome} on "${p.hm.market.question}"`).join(" and ") || "a Polymarket market"}.`
 
   return (
-    <div className="space-y-4" data-testid="hedge-builder">
+    <div ref={root} className="space-y-4" data-testid="hedge-builder">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex gap-1 rounded-full bg-white/[0.04] p-1" role="group" aria-label="Coin">
           {COINS.map((c) => (
@@ -228,9 +239,7 @@ export function HedgeBuilder() {
 
         <div className="min-w-0 space-y-3">
           {mark && points.length > 0 && (
-            <Suspense fallback={<div style={{ height: 190 }} />}>
-              <PayoffChart points={points} threshold={t || mark} entry={mark} height={190} />
-            </Suspense>
+            <Suspense fallback={chartSpace}>{near ? <PayoffChart points={points} threshold={t || mark} entry={mark} height={190} /> : chartSpace}</Suspense>
           )}
           <div className="space-y-1 text-sm" data-testid="hb-summary">
             <p>
@@ -248,19 +257,7 @@ export function HedgeBuilder() {
                 {hedges
                   ? `The prediction leg pays when the ${side} loses: ${whole(stakeTotal)} at risk to cap the downside.`
                   : `Note: this ${first!.leg.outcome.toUpperCase()} leg adds to the ${side}, it doesn't hedge it.`}
-                <Popover.Root>
-                  <Popover.Trigger className="mt-0.5 shrink-0 rounded-full text-[#8b99ae] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#6e8bff]" aria-label="How the payoff is worked out" data-testid="hb-info">
-                    <Info className="size-3.5" aria-hidden="true" />
-                  </Popover.Trigger>
-                  <Popover.Portal>
-                    <Popover.Content sideOffset={6} className="z-50 max-w-[280px] rounded-xl border border-white/15 bg-[#111B2B] p-3 text-xs leading-relaxed text-[#b4c0d4] shadow-2xl">
-                      Polymarket settles on its own rules: some markets pay on a touch, not the close. The chart assumes the price at expiry.
-                      <Popover.Close className="absolute top-1.5 right-1.5 text-[#8b99ae] hover:text-white" aria-label="Close">
-                        <X className="size-3.5" aria-hidden="true" />
-                      </Popover.Close>
-                    </Popover.Content>
-                  </Popover.Portal>
-                </Popover.Root>
+                <Suspense fallback={infoIcon}>{near ? <PayoffInfo /> : infoIcon}</Suspense>
               </p>
             )}
           </div>

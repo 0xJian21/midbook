@@ -208,7 +208,7 @@
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-muted-foreground);
+  color: var(--muted-foreground);
 }
 
 /* Numbers: mono, tabular, never wrapping. */
@@ -289,7 +289,7 @@
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-muted-foreground);
+  color: var(--muted-foreground);
 }
 
 /* Floating surfaces: hairline border and an inset top highlight. */

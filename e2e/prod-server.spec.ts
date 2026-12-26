@@ -79,6 +79,52 @@ test("the hero shows before any script or stylesheet loads", async ({ page }) =>
   await expect(page.getByTestId("cta-app")).toHaveCSS("background-color", "rgb(110, 139, 255)")
 })
 
+test("without JavaScript every section of the landing is visible", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  await page.goto(`${base}/`)
+  const blocks = page.locator("[data-reveal]")
+  expect(await blocks.count()).toBeGreaterThan(20)
+  for (const block of await blocks.all()) await expect(block).toHaveCSS("opacity", "1")
+  await page.close()
+})
+
+test("with JavaScript a section below the fold is revealed on scroll", async ({ page }) => {
+  await page.route((url) => url.origin !== base, (route) => route.abort())
+  await page.goto(`${base}/`)
+  const heading = page.locator("#trust-title")
+  await expect(heading).toHaveCSS("opacity", "0")
+  await heading.scrollIntoViewIfNeeded()
+  await expect(heading).toHaveCSS("opacity", "1")
+})
+
+test("the landing loads the console and the chart only when a visitor gets to them", async ({ page }) => {
+  const scripts: string[] = []
+  page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()))
+  const loaded = (chunk: string) => scripts.some((url) => url.includes(`/assets/${chunk}-`))
+  const market = { id: "m1", question: "Will Bitcoin dip to $80,000 by December 31, 2026?", slug: "btc-80k", url: "https://polymarket.com/event/btc-80k", outcomes: [{ name: "Yes", price: 0.25 }, { name: "No", price: 0.75 }], volume24h: 1000, endDate: "2026-12-31T17:00:00.000Z", underlying: "BTC" }
+  await page.route((url) => url.origin !== base, (route) => route.abort())
+  await page.route("https://api.hyperliquid.xyz/info", (route) => route.fulfill({ json: { BTC: "90000" } }))
+  await page.route("**/api/polymarket/trending**", (route) => route.fulfill({ json: { ok: true, fetchedAt: 1, markets: [market] } }))
+  await page.clock.install()
+  await page.goto(`${base}/`)
+  // The data is there and the page has been open for a while, but the visitor has not moved.
+  await expect(page.getByTestId("hb-market")).toHaveCount(1)
+  await page.clock.runFor(10_000)
+  await page.waitForLoadState("networkidle")
+  expect(loaded("ConsoleRoutes")).toBe(false)
+  expect(loaded("PayoffChart")).toBe(false)
+
+  await page.getByTestId("hedge-live").scrollIntoViewIfNeeded()
+  await expect(page.getByTestId("payoff-chart")).toBeVisible()
+  await page.getByTestId("hb-info").click()
+  await expect(page.getByText("Polymarket settles on its own rules")).toBeVisible()
+  await page.keyboard.press("Escape")
+  expect(loaded("ConsoleRoutes")).toBe(false)
+
+  await page.getByTestId("hb-cta").hover()
+  await expect.poll(() => loaded("ConsoleRoutes")).toBe(true)
+})
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`React takes over the prerendered landing without replacing it (motion: ${reducedMotion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
@@ -116,4 +162,9 @@ test("no script in the landing's HTML violates the report-only CSP (SA-16)", asy
   // Control: the listener does see an inline script that would run.
   await page.evaluate(() => document.head.append(Object.assign(document.createElement("script"), { textContent: "void 0" })))
   await expect.poll(violations).toEqual(["script-src-elem inline"])
+})
+
+test("portfolio labels use the dark theme's muted colour, which is readable on a card", async ({ page }) => {
+  await page.goto(`${base}/app/portfolio?demo=1`)
+  await expect(page.locator("dt", { hasText: "Net worth" })).toHaveCSS("color", "rgb(139, 153, 174)")
 })

@@ -1,4 +1,4 @@
-// Checks the public web surface: head tags, robots.txt, sitemap.xml, client routes, real 404s, /api/health and the
+// Checks the public web surface: head tags, robots.txt, sitemap.xml, client routes, redirects, real 404s, /api/health and the
 // security headers.
 // `pnpm web:audit` serves the built dist/ in this process, offline. `pnpm web:audit http://127.0.0.1:3000` checks a
 // running `pnpm start`. Only a loopback http URL is accepted and redirects are not followed, so it never leaves this machine.
@@ -10,6 +10,14 @@ import { createProdServer } from "../server/prod-server.ts"
 import { CLIENT_ROUTES } from "../src/lib/clientRoutes.ts"
 import { SECURITY_HEADERS } from "../server/security-headers.ts"
 
+const ODD_PATHS: [path: string, status: number, location: string | null][] = [
+  ["//", 308, "/"],
+  ["/app//?demo=1", 308, "/app?demo=1"],
+  ["//app//portfolio", 308, "/app/portfolio"],
+  ["/%61pp", 308, "/app"],
+  ["//evil.example/x", 404, null],
+  ["/%2F%2Fevil.example/x", 404, null],
+]
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"]
 
 export function localBase(target: string): string {
@@ -112,6 +120,14 @@ export async function auditSite(target: string): Promise<string[]> {
   for (const route of CLIENT_ROUTES) await get(route.replace(/:\w+/g, "x"), 200, "text/html")
   for (const urlPath of ["/not-a-page", "/app/not-a-page"]) await get(urlPath, 404, "text/html")
   for (const urlPath of ["/llms.txt", "/not-a-file.xml"]) await get(urlPath, 404, "")
+
+  // An odd spelling of a page redirects to it, and a path that looks like another host is not redirected at all.
+  // Appended to the base: resolved against it, "//evil.example/x" would be a URL on that host.
+  for (const [urlPath, status, location] of ODD_PATHS) {
+    const res = await fetch(new URL(base + urlPath), { redirect: "manual", signal: AbortSignal.timeout(10_000) })
+    const got = res.headers.get("location")
+    check(res.status === status && got === location, `${urlPath}: status ${res.status} to ${got}, expected ${status} to ${location}`)
+  }
 
   const health = parseJson(await get("/api/health", 200, "application/json")) as { ok?: unknown; commit?: unknown } | null | undefined
   check(health?.ok === true && typeof health.commit === "string", "/api/health: expected { ok: true, commit }")
