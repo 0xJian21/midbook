@@ -85,14 +85,21 @@ for (const [name, connection] of [
   })
 }
 
-test("a failed idle fetch raises no error, and the link still opens the console", async ({ page }) => {
-  const errors: string[] = []
-  page.on("pageerror", (e) => errors.push(String(e)))
-  let failed = 0
-  await page.route("**/ConsoleRoutes*", (route) => (failed++ ? route.fallback() : route.abort()))
-  await page.goto("/")
-  await expect.poll(() => failed).toBe(1)
-  await page.getByTestId("cta-app").click()
-  await expect(page.getByTestId("lock-line")).toBeVisible()
-  expect(errors).toEqual([])
-})
+for (const [name, connection] of [
+  ["idle", { saveData: false, effectiveType: "4g" }],
+  ["on-reach", { saveData: true, effectiveType: "4g" }],
+] as const) {
+  test(`a failed ${name} fetch raises no error, and the link still opens the console`, async ({ page }) => {
+    await setConnection(page, connection)
+    const errors: string[] = []
+    page.on("pageerror", (e) => errors.push(String(e)))
+    let failed = 0
+    await page.route("**/ConsoleRoutes*", (route) => (failed++ ? route.fallback() : route.abort()))
+    await page.goto("/")
+    if (name === "on-reach") await page.getByTestId("cta-app").hover()
+    await expect.poll(() => failed).toBe(1)
+    await page.getByTestId("cta-app").click()
+    await expect(page.getByTestId("lock-line")).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}

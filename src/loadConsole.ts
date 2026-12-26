@@ -1,6 +1,9 @@
 // The console bundle, shared so the landing can fetch it before a visitor opens /app.
 export const loadConsole = () => import("./ConsoleRoutes")
 
+// Fetches it ahead of a visit. A failed fetch is not lost: opening /app asks again.
+export const warmConsole = () => void loadConsole().catch(() => {})
+
 // Not in TypeScript's DOM types, and missing in Safari and Firefox.
 type Connection = { saveData?: boolean; effectiveType?: string }
 
@@ -10,8 +13,7 @@ export function loadConsoleWhenIdle(): () => void {
   const { connection } = navigator as Navigator & { connection?: Connection }
   if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return () => {}
   let cancelled = false
-  // A failed fetch is not lost: opening /app asks again.
-  const load = () => !cancelled && void loadConsole().catch(() => {})
+  const load = () => !cancelled && warmConsole()
   // Safari has no requestIdleCallback.
   const whenIdle = () => ("requestIdleCallback" in window ? requestIdleCallback(load) : setTimeout(load, 1000))
   if (document.readyState === "complete") whenIdle()
