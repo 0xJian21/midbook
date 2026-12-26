@@ -1,6 +1,7 @@
 import { execSync, spawn, type ChildProcess } from "node:child_process"
 import { expect, test } from "@playwright/test"
 import { auditSite } from "../scripts/web-audit.ts"
+import { CLIENT_ROUTES } from "../src/lib/clientRoutes.ts"
 
 // Runs the built dist through server/prod.ts (what `pnpm start` runs) on its own port, offline, with no operator env.
 // Not through pnpm: SIGTERM would stop only the wrapper, and the orphaned server would answer the next run with old code.
@@ -47,6 +48,57 @@ test("prod server mounts /api/quote and /api/ens behind the origin guard (offlin
 test("the built site passes the web audit", async () => {
   expect(await auditSite(base)).toEqual([])
 })
+
+test("every client route opens directly with 200 and never shows the not-found page", async ({ page }) => {
+  await page.route((url) => url.origin !== base, (route) => route.abort())
+  for (const route of CLIENT_ROUTES.map((r) => r.replace(":id", "x"))) {
+    for (const url of new Set([route, `${route.replace(/\/$/, "")}/?from=test`])) {
+      expect((await page.goto(base + url))!.status(), url).toBe(200)
+      await expect(page.locator("a, button, [data-testid=intro]").first(), url).toBeVisible()
+      await expect(page.getByTestId("not-found"), url).toHaveCount(0)
+    }
+  }
+})
+
+test("an unknown path is a real 404 with a way back", async ({ page }) => {
+  for (const url of ["/nope", "/app/nope?x=1"]) {
+    expect((await page.goto(base + url))!.status(), url).toBe(404)
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible()
+  }
+  await page.getByRole("link", { name: "Home" }).click()
+  await expect(page.getByTestId("hero")).toBeVisible()
+  expect((await fetch(`${base}/api/nope`)).headers.get("content-type")).toContain("application/json")
+})
+
+test("the hero shows before any script or stylesheet loads", async ({ page }) => {
+  await page.route("**/*.{js,css}", (route) => route.abort())
+  await page.goto(`${base}/`)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("An agent for your whole on-chain portfolio.")
+  await expect(page.getByTestId("hero-mascot")).toBeVisible()
+  // Styled: the console's button colour, not a bare link.
+  await expect(page.getByTestId("cta-app")).toHaveCSS("background-color", "rgb(110, 139, 255)")
+})
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`React takes over the prerendered landing without replacing it (motion: ${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    const errors: string[] = []
+    page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(m.text()))
+    page.on("pageerror", (e) => errors.push(String(e)))
+    await page.route((url) => url.origin !== base, (route) => route.abort())
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => Object.assign(window, { firstHero: document.querySelector("#top") }), { capture: true, once: true }))
+    await page.goto(`${base}/`)
+    // The coin buttons answer only once React is attached.
+    const eth = page.getByTestId("hb-coin-ETH")
+    await expect(async () => {
+      await eth.click()
+      await expect(eth).toHaveAttribute("aria-pressed", "true", { timeout: 200 })
+    }).toPass()
+    expect(await page.evaluate(() => (window as unknown as { firstHero: Element }).firstHero === document.querySelector("#top"))).toBe(true)
+    await expect(page.locator(".landing")).toHaveClass(reducedMotion === "reduce" ? /^(?!.*l-reveal)/ : /l-reveal/)
+    expect(errors).toEqual([])
+  })
+}
 
 test("no script in the landing's HTML violates the report-only CSP (SA-16)", async ({ page }) => {
   // Offline: only the server under test answers.

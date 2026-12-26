@@ -6,11 +6,11 @@ Env vars are named here, never valued. The names and their meaning are in `.env.
 
 ## What runs where
 
-`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (SPA fallback to `index.html`, JSON 404 for unknown `/api/*`) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `/api/quote` and `/api/ens`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`, `server/api/execute-route.ts`, `server/api/eth-read-route.ts`), so the origin check, rate limits, body caps, same-origin POST rule, audit post cap and execute guards are identical in dev and prod.
+`pnpm build` produces a static `dist/`. `pnpm start` (`tsx server/prod.ts`) is a small `node:http` server that serves `dist/` (`/` is the prerendered `index.html`, the other client routes in `src/lib/clientRoutes.ts` get `shell.html`, an unknown path gets a 404, and unknown `/api/*` a JSON 404) and mounts `/api/explain`, `/api/audit`, `/api/execute`, `/api/quote` and `/api/ens`. It uses the same route modules as the Vite dev plugins (`server/api/explain-route.ts`, `server/api/audit-route.ts`, `server/api/execute-route.ts`, `server/api/eth-read-route.ts`), so the origin check, rate limits, body caps, same-origin POST rule, audit post cap and execute guards are identical in dev and prod.
 
 It does not terminate TLS and has no proxy features: put nginx or Caddy in front (see below). `vite preview` is not a production server; use `pnpm start`.
 
-Settings (names only, see `.env.example`): `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server exits at startup if `dist/index.html` is missing. It logs one startup line (host and port) and error types only. SIGINT and SIGTERM close it cleanly.
+Settings (names only, see `.env.example`): `MIDBOOK_SERVER_HOST` (default `127.0.0.1`), `MIDBOOK_SERVER_PORT` (default `3000`; invalid or out-of-range uses the default), `MIDBOOK_DIST_DIR` (default `./dist`). The server exits at startup if `dist/index.html` or `dist/shell.html` is missing. It logs one startup line (host and port) and error types only. SIGINT and SIGTERM close it cleanly.
 
 ## What can be deployed
 
@@ -34,7 +34,7 @@ Notes:
 - `pnpm bot` runs `tsx server/telegram/run.ts`. The bot reads `process.env` only (it does not load `.env` itself), so the env must come from `EnvironmentFile=`. Do not rely on a `.env` in the checkout.
 - `RuntimeDirectory=midbook` creates `/run/midbook` before start, which satisfies "the lock path's directory exists". It is cleared on reboot, so a lock never outlives a reboot, while the offset lives under `StateDirectory` and persists. The env template points `TELEGRAM_LOCK_FILE` and `TELEGRAM_OFFSET_FILE` at them.
 - On a signal the bot exits at once and its exit hook frees the lock, so `systemctl restart` is safe. An update cut short by the exit is replayed (at-least-once).
-- Run `pnpm build` before (re)starting the API: it serves whatever is in `dist/` and refuses to start without `dist/index.html`. Keep it on a loopback host. Do not use `pnpm dev` or `vite preview` for a public site.
+- Run `pnpm build` before (re)starting the API: it serves whatever is in `dist/` and refuses to start without `dist/index.html` and `dist/shell.html`. Keep it on a loopback host. Do not use `pnpm dev` or `vite preview` for a public site.
 
 ## Copy-paste deploy
 
@@ -93,7 +93,8 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
    ```bash
    D=https://midbook.example.com
    curl -s -o /dev/null -w '%{http_code}\n' "$D/"                 # 200
-   curl -s -o /dev/null -w '%{http_code}\n' "$D/app"              # 200 (SPA fallback)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/app"              # 200 (client route, shell.html)
+   curl -s -o /dev/null -w '%{http_code}\n' "$D/nope"             # 404
    curl -s -o /dev/null -w '%{http_code}\n' "http://midbook.example.com/"  # 301 to https
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/nope"         # 404 JSON
    curl -s -o /dev/null -w '%{http_code}\n' "$D/api/audit"        # 200 (503 if the audit is offline or unconfigured)
@@ -142,7 +143,7 @@ Placeholders: domain `midbook.example.com`, user `midbook`, checkout `/srv/midbo
 
 ## Reverse proxy and TLS
 
-Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed). Either proxy everything (static and `/api/*`) to the Node server on loopback, or serve `dist/` from the proxy (with a fallback to `index.html` for the client router) and proxy only `/api/*`. Redirect HTTP to HTTPS.
+Terminate TLS on nginx or Caddy (whichever you confirm is, or can be, installed). Either proxy everything (static and `/api/*`) to the Node server on loopback, or serve `dist/` from the proxy (with `shell.html` for the client routes in `src/lib/clientRoutes.ts` and as the 404 page) and proxy only `/api/*`. Redirect HTTP to HTTPS.
 
 - Certificates: Let's Encrypt via certbot (nginx) is a typical path; Caddy obtains and renews certificates itself. This is general practice, not a claim about Hostinger tooling. The domain and its DNS must point at the VPS first; the domain is not known to this document.
 - Do not expose the Node process directly: bind it to `127.0.0.1` and open only 80 and 443 in the firewall. Confirm the firewall tooling on the box.

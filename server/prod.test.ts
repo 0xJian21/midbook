@@ -20,9 +20,11 @@ import { createProdServer } from "./prod-server.ts"
 import { SECURITY_HEADERS } from "./security-headers.ts"
 
 const INDEX = "<!doctype html><title>midbook</title>"
+const SHELL = "<!doctype html><title>midbook shell</title>"
 const dist = mkdtempSync(path.join(tmpdir(), "midbook-dist-"))
 mkdirSync(path.join(dist, "assets"))
 writeFileSync(path.join(dist, "index.html"), INDEX)
+writeFileSync(path.join(dist, "shell.html"), SHELL)
 writeFileSync(path.join(dist, "sitemap.xml"), "<urlset/>")
 writeFileSync(path.join(dist, "assets", "app-abc123.js"), "console.log(1)")
 writeFileSync(path.join(dist, "assets", "app-abc123.css"), "body{}")
@@ -140,21 +142,34 @@ describe("static", () => {
     }
   })
 
-  it("falls back to index.html for SPA routes", async () => {
+  it("serves the shell for client routes, with or without a trailing slash and a query", async () => {
     await start()
-    for (const url of ["/app", "/app?demo=1", "/app/deep/link"]) {
+    for (const url of ["/intro", "/slides", "/app", "/app/", "/app?demo=1", "/App", "/app/c/abc-123", "/app/c/a.b", "/app/portfolio/?tab=positions", "/app/lp", "/app/plugins", "/app/strategies", "/app/prediction", "/app/settings?s=plugins"]) {
       const r = await call("GET", url)
-      expect(r.status).toBe(200)
-      expect(r.body).toBe(INDEX)
-      expect(r.headers["cache-control"]).toBe("no-cache")
+      expect(r.status, url).toBe(200)
+      expect(r.body, url).toBe(SHELL)
+      expect(r.headers["cache-control"], url).toBe("no-cache")
+    }
+  })
+
+  it("404s an unknown path with the shell, so the client shows its not-found page", async () => {
+    await start()
+    for (const url of ["/nope", "/nope/", "/nope?x=/app", "/app/nope", "/app/c", "/app/c/a/b", "/app/portfolio/x", "/application", "/x/app", "/assets", "/index.html", "/shell.html", "/nope.html"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.headers["content-type"], url).toContain("text/html")
+      expect(r.body, url).toBe(SHELL)
+      expect(r.headers["cache-control"], url).toBe("no-cache")
     }
   })
 
   it("404s a missing file with an extension instead of serving the SPA page", async () => {
     await start()
-    const r = await call("GET", "/assets/missing.js")
-    expect(r.status).toBe(404)
-    expect(r.body).not.toContain("midbook")
+    for (const url of ["/assets/missing.js", "/llms.txt", "/feed.xml"]) {
+      const r = await call("GET", url)
+      expect(r.status, url).toBe(404)
+      expect(r.body, url).not.toContain("midbook")
+    }
   })
 
   it("gives unknown /api paths a JSON 404", async () => {

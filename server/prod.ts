@@ -7,8 +7,9 @@ const requested = Number(process.env.MIDBOOK_SERVER_PORT?.trim() || NaN)
 const listenPort = Number.isInteger(requested) && requested >= 1 && requested <= 65535 ? requested : 3000
 const distDir = path.resolve(process.env.MIDBOOK_DIST_DIR?.trim() || "dist")
 
-if (!existsSync(path.join(distDir, "index.html"))) {
-  console.error(`Missing ${path.join(distDir, "index.html")}. Run "pnpm build" first.`)
+for (const file of ["index.html", "shell.html"].map((f) => path.join(distDir, f))) {
+  if (existsSync(file)) continue
+  console.error(`Missing ${file}. Run "pnpm build" first.`)
   process.exit(1)
 }
 

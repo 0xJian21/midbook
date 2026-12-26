@@ -75,6 +75,7 @@ export function Orbit() {
           height={48}
           className="mascot-img"
           fetchPriority="high"
+          decoding="sync" // It is the largest paint: decoded with the first frame, not after it.
           data-testid="hero-mascot"
         />
       </div>

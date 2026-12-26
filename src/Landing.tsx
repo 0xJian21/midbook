@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { warmDemoWallet } from "@/lib/historyCache"
 import { loadConsole } from "@/loadConsole"
 import { ArrowRight, KeyRound, Lock, Send, ShieldCheck } from "lucide-react"
@@ -29,6 +29,8 @@ const SECTIONS = [
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+const noSubscription = () => () => {}
 
 function sectionEls() {
   return SECTIONS.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => el !== null)
@@ -238,9 +240,12 @@ const linkFocus = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ri
 
 export default function Landing() {
   useEffect(() => {
-    warmDemoWallet()
-    // Fetch the console while the visitor reads, so "Open the app" is instant.
-    const id = window.setTimeout(() => void loadConsole(), 1500)
+    // Fetch the console and the demo wallet's history (megabytes) while the visitor reads, so "Open the app" is
+    // instant. Not at once: they would compete with the landing's own fonts and data.
+    const id = window.setTimeout(() => {
+      warmDemoWallet()
+      void loadConsole()
+    }, 1500)
     return () => window.clearTimeout(id)
   }, [])
   const active = usePresenter()
@@ -248,7 +253,8 @@ export default function Landing() {
     document.documentElement.classList.add("l-snap")
     return () => document.documentElement.classList.remove("l-snap")
   }, [])
-  const [motion] = useState(() => !reducedMotion())
+  // The prerendered page cannot know the preference, so it assumes motion and this corrects it on load.
+  const motion = useSyncExternalStore(noSubscription, () => !reducedMotion(), () => true)
 
   return (
     <div className={`landing dark min-h-svh overflow-x-clip ${motion ? "l-reveal" : ""}`}>

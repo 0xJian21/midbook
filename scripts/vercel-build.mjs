@@ -1,5 +1,5 @@
 // Builds .vercel/output (Vercel Build Output API v3) for `vercel deploy --prebuilt`:
-// dist/ as static files, server/vercel.ts bundled as one Node function at /api, and an SPA fallback.
+// dist/ as static files, server/vercel.ts bundled as one Node function at /api, and the page routes of vercel-config.ts.
 // Run after `pnpm build`: node scripts/vercel-build.mjs
 import { execFileSync } from "node:child_process"
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
