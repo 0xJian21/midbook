@@ -67,7 +67,7 @@ export function Breakdown({ items, predictions }: { items: Item[]; predictions: 
             <span>
               {p.label}
               <span className="block font-figure text-xs text-muted-foreground">
-                {formatUsd(p.usd)} <span className="text-subtle">{pct(p.pct)}</span>
+                {formatUsd(p.usd)} <span className="text-muted-foreground">{pct(p.pct)}</span>
               </span>
             </span>
           </li>

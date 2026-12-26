@@ -163,3 +163,8 @@ test("no script in the landing's HTML violates the report-only CSP (SA-16)", asy
   await page.evaluate(() => document.head.append(Object.assign(document.createElement("script"), { textContent: "void 0" })))
   await expect.poll(violations).toEqual(["script-src-elem inline"])
 })
+
+test("portfolio labels use the dark theme's muted colour, which is readable on a card", async ({ page }) => {
+  await page.goto(`${base}/app/portfolio?demo=1`)
+  await expect(page.locator("dt", { hasText: "Net worth" })).toHaveCSS("color", "rgb(139, 153, 174)")
+})

@@ -129,14 +129,14 @@ export function StrategiesPanel({ picked, onPick, onPermissions }: { picked: str
       </div>
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-lg font-semibold">{s.name}</h3>
+          <h2 className="text-lg font-semibold">{s.name}</h2>
           <span className={`rounded-full px-2.5 py-0.5 text-xs ${s.status === "Active" ? "bg-status-healthy-bg text-status-healthy" : "bg-raised text-muted-foreground"}`}>{s.status}</span>
           <span className="text-sm text-muted-foreground">{s.connectors}</span>
         </div>
         <p className="text-[15px] leading-7 text-foreground/90">{s.summary}</p>
       </header>
       <section aria-label="How it runs" className="space-y-3">
-        <h4 className="text-sm font-semibold">How it runs</h4>
+        <h3 className="text-sm font-semibold">How it runs</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="strategy-steps" data-at={at}>
           {PHASES.map((ph) => {
             const steps = s.steps.map((st, i) => ({ st, i })).filter(({ st }) => st.phase === ph.id)
@@ -179,7 +179,7 @@ export function StrategiesPanel({ picked, onPick, onPermissions }: { picked: str
         </p>
       </section>
       <section aria-label="Inputs" className="space-y-2">
-        <h4 className="text-sm font-semibold">Inputs</h4>
+        <h3 className="text-sm font-semibold">Inputs</h3>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           {s.inputs.map(([k, v]) => (
             <div key={k} className="rounded-xl bg-background/60 px-3.5 py-2.5">

@@ -150,7 +150,7 @@ function PluginList({ connectors, onPick }: { connectors: Connector[]; onPick: (
 function Group({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h3 className="text-base font-semibold">{title}</h3>
+      <h2 className="text-base font-semibold">{title}</h2>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid={testId}>
         {children}
       </ul>
@@ -322,7 +322,7 @@ function ConnectFlow({ connector: c, all, onPick }: { connector: Connector; all:
           <div className="flex items-center gap-3">
             <Mark id={c.id} className="size-14 rounded-2xl" />
             <div className="min-w-0">
-              <h3 className="text-lg font-semibold">{c.name}</h3>
+              <h2 className="text-lg font-semibold">{c.name}</h2>
               <p className="text-xs text-muted-foreground" data-testid="plugin-state">
                 {isActive(c) ? `Active · ${ACTIVE_WORD[c.status]}` : "Not active yet"}
               </p>
@@ -396,7 +396,7 @@ function LinkWallet({ venue }: { venue: string }) {
   }
   return (
     <form onSubmit={submit} noValidate className="space-y-3 rounded-xl border border-border bg-background/40 p-4" data-testid="plugin-link">
-      <h4 className="text-sm font-semibold">Link account</h4>
+      <h3 className="text-sm font-semibold">Link account</h3>
       <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Account name" aria-label="Account name" maxLength={40} />
       <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={`Your ${venue} address`} aria-label={`${venue} address`} spellCheck={false} autoComplete="off" />
       <Button type="submit" className="w-full" disabled={!address.trim()} data-testid="plugin-link-add">
